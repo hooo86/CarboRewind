@@ -3,11 +3,15 @@
 #
 #   sudo ./deploy/install-server.sh --server-name carborewind.example.org \
 #        [--tls-cert fullchain.pem --tls-key privkey.pem] [--install-dir /opt/carborewind]
-#        [--local-ca]
+#        [--local-ca] [--restore carborewind-<date>.crsb]
 #
 # Without --tls-cert, a local certificate authority (tls/local-ca.crt, to import into the
 # browsers' trusted roots) signs the HTTPS certificate. --local-ca re-issues it that way
 # (e.g. to replace an older self-signed certificate that browsers refuse).
+#
+# --restore rebuilds the server from an encrypted server backup (Paramètres → Sauvegarde du
+# serveur): database, .env, tls/ and the agents' CA come back, so the agents reconnect by
+# themselves. Only into a new installation; the key (crsbk1_…) is asked for, never an argument.
 #
 # Idempotent: re-running it upgrades the stack (rebuild + migrations) and never overwrites
 # existing secrets, TLS material or the agents' CA.
@@ -18,6 +22,7 @@ SERVER_NAME=""
 TLS_CERT=""
 TLS_KEY=""
 LOCAL_CA=0
+RESTORE=""
 
 die() { echo "error: $*" >&2; exit 1; }
 say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -29,7 +34,8 @@ while [ $# -gt 0 ]; do
         --tls-key) TLS_KEY="${2:-}"; shift 2 ;;
         --install-dir) INSTALL_DIR="${2:-}"; shift 2 ;;
         --local-ca) LOCAL_CA=1; shift ;;
-        -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+        --restore) RESTORE="${2:-}"; shift 2 ;;
+        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
         *) die "unknown option $1" ;;
     esac
 done
@@ -43,6 +49,12 @@ fi
 command -v docker >/dev/null || die "Docker is required (https://docs.docker.com/engine/install/)"
 docker compose version >/dev/null 2>&1 || die "Docker Compose v2 plugin is required"
 command -v openssl >/dev/null || die "openssl is required"
+if [ -n "$RESTORE" ]; then
+    [ -r "$RESTORE" ] || die "--restore: cannot read $RESTORE"
+    RESTORE="$(cd "$(dirname "$RESTORE")" && pwd)/$(basename "$RESTORE")"
+    [ ! -f "$INSTALL_DIR/deploy/.env" ] \
+        || die "--restore only into a new installation ($INSTALL_DIR/deploy/.env already exists)"
+fi
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 umask 077
@@ -66,6 +78,29 @@ if [ "$SRC" != "$(cd "$INSTALL_DIR" && pwd)" ]; then
 fi
 cd "$INSTALL_DIR/deploy"
 COMPOSE=(docker compose -f docker-compose.prod.yml)
+
+RESTORE_DIR="$INSTALL_DIR/restore"
+if [ -n "$RESTORE" ]; then
+    # The decrypted archive holds every secret: removed whatever happens.
+    trap 'rm -rf "$RESTORE_DIR"' EXIT
+    say "restoring from $(basename "$RESTORE"): building the API image"
+    docker build -q -t carborewind-api:local ../backend >/dev/null
+    rm -rf "$RESTORE_DIR"
+    install -d -o 10001 -g 10001 -m 700 "$RESTORE_DIR"
+    install -o 10001 -g 10001 -m 600 "$RESTORE" "$RESTORE_DIR/archive.crsb"
+    read -rsp "Clé de restauration (crsbk1_…) : " RESTORE_KEY </dev/tty
+    echo
+    printf '%s\n' "$RESTORE_KEY" | docker run --rm -i --network none \
+        -v "$RESTORE_DIR:/restore" carborewind-api:local \
+        carborewind-api server-restore unpack /restore/archive.crsb /restore/unpacked \
+        || die "the archive could not be decrypted (wrong key or damaged file)"
+    unset RESTORE_KEY
+    install -m 600 "$RESTORE_DIR/unpacked/env" .env
+    rm -rf tls
+    cp -a "$RESTORE_DIR/unpacked/tls" tls
+    chown -R root:root tls .env
+    say "secrets and certificates restored (.env, tls/)"
+fi
 
 if [ ! -f .env ]; then
     say "generating secrets (.env, mode 0600)"
@@ -133,18 +168,34 @@ fi
 # The nginx master process reads the key as root at startup: owner-only is enough.
 chmod 600 tls/server.key
 
+# What the API puts into the encrypted server backup (it cannot read the root-only originals).
+rm -rf server-state
+install -d -o 10001 -g 10001 -m 700 server-state
+install -o 10001 -g 10001 -m 600 .env server-state/env
+cp -a tls server-state/tls
+chown -R 10001:10001 server-state/tls
+chmod -R u=rwX,go= server-state/tls
+
 say "building images (first run: several minutes)"
 "${COMPOSE[@]}" build --pull
 
 say "starting PostgreSQL and Redis"
 "${COMPOSE[@]}" up -d --wait db redis
 
+"${COMPOSE[@]}" run --rm --user root --entrypoint sh api -c \
+    'chown 10001:10001 /var/lib/carborewind/pki && chmod 700 /var/lib/carborewind/pki'
+
+if [ -n "$RESTORE" ]; then
+    say "restoring the database and the agents' certificate authority"
+    "${COMPOSE[@]}" run --rm -v "$RESTORE_DIR/unpacked:/restore:ro" api \
+        carborewind-api server-restore load /restore
+    rm -rf "$RESTORE_DIR"
+fi
+
 say "applying database migrations"
 "${COMPOSE[@]}" run --rm api alembic upgrade head
 
 say "agents' certificate authority"
-"${COMPOSE[@]}" run --rm --user root --entrypoint sh api -c \
-    'chown 10001:10001 /var/lib/carborewind/pki && chmod 700 /var/lib/carborewind/pki'
 if "${COMPOSE[@]}" run --rm --entrypoint sh api -c 'test -f /var/lib/carborewind/pki/ca.key'; then
     echo "    CA already present: kept"
 else
@@ -158,7 +209,7 @@ say "starting the whole stack"
 # nginx keeps the certificate it loaded at startup, and its bind mount still points to the
 # deploy/ directory replaced above: recreate it so a new or renewed certificate (re-run with
 # another --server-name, --tls-cert or --local-ca) is actually served.
-"${COMPOSE[@]}" up -d --force-recreate --no-deps proxy
+"${COMPOSE[@]}" up -d --force-recreate --no-deps proxy api
 
 say "health check"
 for _ in $(seq 1 30); do

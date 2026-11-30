@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { AgentSettingsForm } from "../components/AgentSettingsForm";
 import { RestoreTestSettingsTab } from "../components/RestoreTests";
+import { ServerBackupTab } from "../components/ServerBackup";
 import { TelegramSection } from "../components/Telegram";
 import { MonitoringSettingsForm } from "./MonitoringPage";
 import { PolicyCard } from "./UsersPage";
@@ -578,6 +579,7 @@ const TABS = [
   "monitoring",
   "security",
   "restoreTest",
+  "serverBackup",
   "agent",
 ] as const;
 type Tab = (typeof TABS)[number];
@@ -644,6 +646,7 @@ export function SettingsPage() {
       {tab === "security" && <PolicyCard />}
 
       {tab === "restoreTest" && <RestoreTestSettingsTab />}
+      {tab === "serverBackup" && <ServerBackupTab />}
       {tab === "agent" && <AgentTab />}
     </>
   );

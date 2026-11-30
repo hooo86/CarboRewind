@@ -10,10 +10,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import getpass
+import os
 import secrets
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -275,6 +277,52 @@ async def run_scheduler(interval: float, once: bool) -> int:
         await engine.dispose()
 
 
+def _restore_key() -> str:
+    """The private key of the server backups: CARBOREWIND_RESTORE_KEY, else stdin (piped)
+    or a hidden prompt. Never an argument: it would show in the process list."""
+    value = os.environ.get("CARBOREWIND_RESTORE_KEY", "")
+    if value:
+        return value
+    if sys.stdin.isatty():
+        return getpass.getpass("Clé de restauration (crsbk1_…) : ")
+    return sys.stdin.readline()
+
+
+def _server_restore(step: str, path: Path, dest: Path | None) -> int:
+    from . import server_backup
+
+    try:
+        if step == "load":
+            settings = get_settings()
+            if settings.database_url is None:
+                print("error: CARBOREWIND_DATABASE_URL is not set", file=sys.stderr)
+                return 1
+            counts = server_backup.load(
+                path, settings.database_url.get_secret_value(), settings.pki_dir
+            )
+            print(f"database restored: {sum(counts.values())} row(s) in {len(counts)} table(s)")
+            return 0
+        key = _restore_key()
+        if step == "verify":
+            private = server_backup.parse_private(key)
+            with path.open("rb") as source:
+                size = sum(len(c) for c in server_backup.decrypt(source, private))
+            print(f"archive OK: {size} byte(s) of compressed content, key accepted")
+            return 0
+        if dest is None:
+            print("error: unpack needs a destination directory", file=sys.stderr)
+            return 2
+        manifest = server_backup.unpack(path, key, dest)
+        print(
+            f"archive of {manifest['created_at']} (schema {manifest['revision']}) "
+            f"unpacked into {dest}"
+        )
+        return 0
+    except (server_backup.ServerBackupError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="carborewind-api")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -299,6 +347,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         default="primary",
         help="standby: agent of the clone kept in line for a disaster (never backs up)",
     )
+    restore = sub.add_parser(
+        "server-restore", help="restore the CarboRewind server from an encrypted archive"
+    )
+    restore.add_argument("step", choices=("verify", "unpack", "load"))
+    restore.add_argument("path", help="archive (verify, unpack) or unpacked directory (load)")
+    restore.add_argument("dest", nargs="?", help="unpack: directory to create")
     backup = sub.add_parser("backup", help="queue a backup of one account")
     backup.add_argument("email")
     backup.add_argument("--full", action="store_true", help="force a full backup")
@@ -317,6 +371,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return asyncio.run(run_scheduler(args.interval, args.once))
     if args.command == "audit-verify":
         return asyncio.run(audit_verify())
+    if args.command == "server-restore":
+        return _server_restore(args.step, Path(args.path), Path(args.dest) if args.dest else None)
     if args.command == "pki-init":
         directory = get_settings().pki_dir
         try:

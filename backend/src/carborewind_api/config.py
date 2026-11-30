@@ -69,6 +69,9 @@ class Settings(BaseSettings):
 
     # --- agents (mTLS terminated by the reverse proxy)
     pki_dir: Path = Path("/var/lib/carborewind/pki")
+    # Copy of the server's .env and tls/ directory (made by install-server.sh), put into the
+    # encrypted server backup so that a new installation gets everything back.
+    server_state_dir: Path = Path("/etc/carborewind-server")
     agent_cert_days: int = Field(default=90, ge=1, le=825)
     agent_enrollment_minutes: int = Field(default=60, ge=5, le=7 * 24 * 60)
     # Headers set by the proxy after verifying the client certificate against our CA

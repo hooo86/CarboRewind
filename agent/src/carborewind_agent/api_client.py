@@ -261,6 +261,25 @@ class AgentApi:
         """Content of one archived message, for the interface (base64)."""
         self._post(f"/jobs/{job_id}/fetch-complete", {"data": base64.b64encode(data).decode()})
 
+    def server_backup_download(self, job_id: str, sink: Any) -> None:
+        """Stream the encrypted archive of the server into ``sink`` (``write(bytes)``)."""
+        try:
+            with self._http.stream(
+                "GET",
+                f"/api/agent/jobs/{job_id}/server-backup",
+                timeout=httpx.Timeout(60, read=900),
+            ) as response:
+                if response.status_code >= 400:
+                    response.read()
+                    raise ApiError(response.status_code, response.text[:200])
+                for chunk in response.iter_bytes(1024 * 1024):
+                    sink.write(chunk)
+        except httpx.TransportError as exc:
+            raise ApiError(0, f"download interrupted: {exc}") from exc
+
+    def server_backup_complete(self, job_id: str, payload: dict[str, Any]) -> None:
+        self._post(f"/jobs/{job_id}/server-backup-complete", payload)
+
     def release(self, job_id: str) -> None:
         """Hand a running job back (the agent is stopping): resumed at once, not counted."""
         self._post(f"/jobs/{job_id}/release", retry=False)

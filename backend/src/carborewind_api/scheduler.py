@@ -37,6 +37,7 @@ from . import (
     migration_jobs,
     monitoring,
     restore_test,
+    server_backup,
     standby,
     storage_settings,
 )
@@ -370,7 +371,8 @@ async def enqueue_replicate(db: AsyncSession, now: datetime, report: TickReport)
     )
     changed = await db.scalar(
         select(func.max(Job.finished_at)).where(
-            Job.kind.in_([JobKind.BACKUP, JobKind.PURGE]), Job.status == JobStatus.SUCCEEDED
+            Job.kind.in_([JobKind.BACKUP, JobKind.PURGE, JobKind.SERVER_BACKUP]),
+            Job.status == JobStatus.SUCCEEDED,
         )
     )
     if changed is None or (done is not None and changed <= done):
@@ -395,6 +397,7 @@ async def tick(db: AsyncSession, now: datetime, *, retention: bool = True) -> Ti
     report.verify_jobs = await monitoring.enqueue_verify(db, now)
     await restore_test.enqueue_due(db, now)
     report.jobs_queued += await migration_jobs.enqueue_auto_sync(db, now)
+    report.jobs_queued += await server_backup.enqueue_due(db, now)
     try:
         await blacklist.due_check(db, now)
     except Exception as exc:  # DNS trouble must not stop the scheduler

@@ -22,6 +22,7 @@ from .purge import run_purge
 from .replicate import ReplicaError, replicate
 from .repository import Repository, RepositoryError
 from .restore import AccountRestore, RestoreError
+from .server_store import ServerStoreError, store
 from .standby import StandbyError, StandbySync
 from .storage import describe
 
@@ -452,6 +453,8 @@ class Worker:
             runner = self._run_fetch
         elif job["kind"] == "standby_sync" and self._standby is not None:
             runner = self._run_standby
+        elif job["kind"] == "server_backup" and self._repo is not None:
+            runner = self._run_server_backup
         else:
             self._api.fail(job_id, f"unsupported job kind {job['kind']}", retryable=False)
             return True
@@ -490,6 +493,7 @@ class Worker:
             RepositoryError,
             ArchiveError,
             StandbyError,
+            ServerStoreError,
         ) as exc:
             stop_beat.set()
             log.error("job %s failed: %s", job_id, exc)
@@ -497,7 +501,10 @@ class Worker:
             if isinstance(exc, SoapFaultError):
                 retryable = exc.code not in PERMANENT_FAULTS
             else:
-                retryable = isinstance(exc, ImapError) and exc.retryable
+                # A cut download (server restarted, network) is worth another try.
+                retryable = (isinstance(exc, ImapError) and exc.retryable) or isinstance(
+                    exc, ServerStoreError
+                )
             self._api.fail(job_id, str(exc), retryable=retryable)
         except Exception as exc:  # unexpected: retry, the checkpoint limits the cost
             stop_beat.set()
@@ -614,6 +621,33 @@ class Worker:
             result.copied_bytes,
             result.deleted,
             len(result.errors),
+        )
+
+    def _run_server_backup(
+        self, job: dict[str, Any], checkpoint: Callable[[dict[str, Any]], None]
+    ) -> None:
+        """Download the server's encrypted archive onto the repository share (NAS 01)."""
+        assert self._repo is not None  # noqa: S101 - checked by the caller
+        self._repo.min_free_bytes = self.space_floor(self._repo.root)
+        self._repo.check_space()
+        params = job["params"]
+        try:
+            result = store(
+                self._repo.root,
+                str(params["name"]),
+                int(params.get("keep") or 14),
+                lambda sink: self._api.server_backup_download(job["job_id"], sink),
+            )
+        except ApiError as exc:
+            raise ServerStoreError(f"download failed: {exc}") from exc
+        self._api.server_backup_complete(job["job_id"], result)
+        log.info(
+            "job %s done: server backup %s (%s bytes) in %s, %s old archive(s) removed",
+            job["job_id"],
+            result["file"],
+            result["bytes"],
+            result["location"],
+            len(result["deleted"]),
         )
 
     def _run_standby(

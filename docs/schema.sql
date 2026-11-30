@@ -863,4 +863,12 @@ ALTER TABLE migration_batches ADD CONSTRAINT ck_migration_batches_auto_sync_rang
 
 UPDATE alembic_version SET version_num='0026' WHERE alembic_version.version_num = '0025';
 
+-- Running upgrade 0026 -> 0027
+
+ALTER TABLE jobs DROP CONSTRAINT ck_jobs_job_kind;
+
+ALTER TABLE jobs ADD CONSTRAINT ck_jobs_job_kind CHECK (kind IN ('backup', 'restore', 'config_backup', 'verify', 'purge', 'migrate', 'replicate', 'archive', 'fetch', 'standby_sync', 'server_backup'));
+
+UPDATE alembic_version SET version_num='0027' WHERE alembic_version.version_num = '0026';
+
 COMMIT;

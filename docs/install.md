@@ -225,7 +225,7 @@ sudo docker compose -f docker-compose.prod.yml run --rm api carborewind-api audi
 | Journaux agent | `journalctl -u carborewind-agent` |
 | Mise à jour du serveur | extraire la nouvelle archive puis relancer `install-server.sh` |
 | Mise à jour de l'agent | `sudo apt install ./carborewind-agent_<nouvelle>_amd64.deb` (la configuration `agent.env` est conservée) |
-| Sauvegarde de la base CarboRewind | `docker compose -f docker-compose.prod.yml exec db pg_dump -U carborewind carborewind > carborewind.sql` |
+| Sauvegarde du serveur CarboRewind | Paramètres → Sauvegarde du serveur (chiffrée, sur le NAS, voir `docs/server-backup.md`) |
 | Révoquer un agent | API `POST /api/agents/{id}/revoke` (super-admin) |
 
 **À sauvegarder hors site** : `/opt/carborewind/deploy/.env`, le volume Docker `carborewind_pki`

@@ -516,3 +516,80 @@ def test_api_retries_while_the_server_restarts() -> None:
     with pytest.raises(ApiError) as err:
         down._post("/x")
     assert err.value.status == 0 and "unreachable" in str(err.value)
+
+
+def test_server_backup_job_stores_the_archive_with_retention(
+    tmp_path: Path, settings: AgentSettings, carbonio: CarbonioClient, engine: AccountBackup
+) -> None:
+    repo = Repository.init(tmp_path / "r2", generate_key())
+    server_dir = repo.root / "server"
+    server_dir.mkdir()
+    for day in ("20261101", "20261102", "20261103"):
+        (server_dir / f"carborewind-{day}-022000.crsb").write_bytes(b"CRSB1\nold")
+    (server_dir / "notes.txt").write_text("kept: not an archive")
+    archive = b"CRSB1\n" + os.urandom(3 * 1024 * 1024)
+
+    def job(name: str) -> dict[str, Any]:
+        return {
+            "job_id": "s-1",
+            "kind": "server_backup",
+            "attempt": 1,
+            "lease_seconds": 30,
+            "params": {"name": name, "keep": 2},
+            "checkpoint": None,
+        }
+
+    api = FakeApi([job("carborewind-20261130-022000.crsb")])
+    base = api.handler
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/server-backup"):
+            api.calls.append((request.url.path.removeprefix("/api/agent"), None))
+            return httpx.Response(200, content=archive)
+        return base(request)
+
+    api.handler = handler  # type: ignore[method-assign]
+    worker = Worker(
+        AgentApi(settings, http=api.client()), carbonio, engine, repo=repo, sleep=lambda _: True
+    )
+    assert worker.run_once()
+    path, body = api.calls[-1]
+    assert path == "/jobs/s-1/server-backup-complete"
+    assert body["bytes"] == len(archive) and len(body["sha256"]) == 64
+    assert sorted(p.name for p in server_dir.iterdir()) == [
+        "carborewind-20261103-022000.crsb",
+        "carborewind-20261130-022000.crsb",
+        "notes.txt",
+    ]
+    assert (server_dir / "carborewind-20261130-022000.crsb").read_bytes() == archive
+    assert sorted(body["deleted"]) == [
+        "carborewind-20261101-022000.crsb",
+        "carborewind-20261102-022000.crsb",
+    ]
+
+    # The server answers an error: no file left, the job is retried.
+    api = FakeApi([job("carborewind-20261201-022000.crsb")])
+    base2 = api.handler
+
+    def refusing(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/server-backup"):
+            return httpx.Response(409, text="env is missing")
+        return base2(request)
+
+    api.handler = refusing  # type: ignore[method-assign]
+    worker = Worker(
+        AgentApi(settings, http=api.client()), carbonio, engine, repo=repo, sleep=lambda _: True
+    )
+    assert worker.run_once()
+    path, body = api.calls[-1]
+    assert path == "/jobs/s-1/fail" and body["retryable"] and "env is missing" in body["error"]
+    assert not any(p.name.startswith(".tmp") for p in server_dir.iterdir())
+    assert not (server_dir / "carborewind-20261201-022000.crsb").exists()
+
+    # A bad name is refused.
+    api = FakeApi([job("../../etc/passwd")])
+    worker = Worker(
+        AgentApi(settings, http=api.client()), carbonio, engine, repo=repo, sleep=lambda _: True
+    )
+    assert worker.run_once()
+    assert api.calls[-1][0] == "/jobs/s-1/fail"

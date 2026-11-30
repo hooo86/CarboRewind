@@ -3938,7 +3938,8 @@
           "replicate",
           "archive",
           "fetch",
-          "standby_sync"
+          "standby_sync",
+          "server_backup"
         ],
         "title": "JobKind",
         "type": "string"
@@ -4138,6 +4139,24 @@
         ],
         "title": "JobStatus",
         "type": "string"
+      },
+      "KeyOut": {
+        "properties": {
+          "key_id": {
+            "title": "Key Id",
+            "type": "string"
+          },
+          "private_key": {
+            "title": "Private Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "private_key",
+          "key_id"
+        ],
+        "title": "KeyOut",
+        "type": "object"
       },
       "LegalHoldIn": {
         "additionalProperties": false,
@@ -7711,29 +7730,6 @@
         "title": "RunJobOut",
         "type": "object"
       },
-      "RunOut": {
-        "properties": {
-          "jobs": {
-            "title": "Jobs",
-            "type": "integer"
-          },
-          "mode": {
-            "title": "Mode",
-            "type": "string"
-          },
-          "run": {
-            "title": "Run",
-            "type": "string"
-          }
-        },
-        "required": [
-          "run",
-          "mode",
-          "jobs"
-        ],
-        "title": "RunOut",
-        "type": "object"
-      },
       "RunRequest": {
         "additionalProperties": false,
         "properties": {
@@ -7766,6 +7762,150 @@
           }
         },
         "title": "SecurityPolicyIn",
+        "type": "object"
+      },
+      "ServerBackupOut": {
+        "properties": {
+          "copy2": {
+            "title": "Copy2",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "keep": {
+            "title": "Keep",
+            "type": "integer"
+          },
+          "key_created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Created At"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "key_set": {
+            "title": "Key Set",
+            "type": "boolean"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "next_run": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/carborewind_api__api__server_backup_api__RunOut"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "schedule": {
+            "title": "Schedule",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "schedule",
+          "timezone",
+          "keep",
+          "key_set",
+          "key_id",
+          "key_created_at",
+          "last",
+          "next_run",
+          "copy2",
+          "runs"
+        ],
+        "title": "ServerBackupOut",
+        "type": "object"
+      },
+      "ServerBackupResultIn": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "minimum": 0.0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "deleted": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Deleted",
+            "type": "array"
+          },
+          "file": {
+            "maxLength": 255,
+            "title": "File",
+            "type": "string"
+          },
+          "kept": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Kept",
+            "type": "integer"
+          },
+          "location": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Location",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "bytes",
+          "sha256"
+        ],
+        "title": "ServerBackupResultIn",
         "type": "object"
       },
       "ServerLogOut": {
@@ -9876,6 +10016,29 @@
         "title": "PolicyPatch",
         "type": "object"
       },
+      "carborewind_api__api__archives__RunOut": {
+        "properties": {
+          "jobs": {
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "run": {
+            "title": "Run",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run",
+          "mode",
+          "jobs"
+        ],
+        "title": "RunOut",
+        "type": "object"
+      },
       "carborewind_api__api__audit__VerifyOut": {
         "properties": {
           "broken_id": {
@@ -10621,6 +10784,136 @@
           }
         },
         "title": "PolicyPatch",
+        "type": "object"
+      },
+      "carborewind_api__api__server_backup_api__RunOut": {
+        "properties": {
+          "bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bytes"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "manual": {
+            "default": false,
+            "title": "Manual",
+            "type": "boolean"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at",
+          "finished_at",
+          "error"
+        ],
+        "title": "RunOut",
+        "type": "object"
+      },
+      "carborewind_api__api__server_backup_api__SettingsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "keep": {
+            "default": 14,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Keep",
+            "type": "integer"
+          },
+          "schedule": {
+            "default": "20 2 * * *",
+            "maxLength": 100,
+            "title": "Schedule",
+            "type": "string"
+          },
+          "timezone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "title": "SettingsIn",
         "type": "object"
       },
       "carborewind_api__api__standby_api__SettingsIn": {
@@ -11925,6 +12218,89 @@
         ]
       }
     },
+    "/api/agent/jobs/{job_id}/server-backup": {
+      "get": {
+        "description": "The encrypted archive of the CarboRewind server, for the agent to store on the NAS.",
+        "operationId": "server_backup_stream_api_agent_jobs__job_id__server_backup_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Server Backup Stream",
+        "tags": [
+          "agent protocol"
+        ]
+      }
+    },
+    "/api/agent/jobs/{job_id}/server-backup-complete": {
+      "post": {
+        "operationId": "server_backup_complete_api_agent_jobs__job_id__server_backup_complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServerBackupResultIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Server Backup Complete",
+        "tags": [
+          "agent protocol"
+        ]
+      }
+    },
     "/api/agent/jobs/{job_id}/standby-complete": {
       "post": {
         "description": "The standby Carbonio now holds this snapshot of the account.",
@@ -13137,7 +13513,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunOut"
+                  "$ref": "#/components/schemas/carborewind_api__api__archives__RunOut"
                 }
               }
             },
@@ -17225,6 +17601,109 @@
         "summary": "Start Restore",
         "tags": [
           "restores"
+        ]
+      }
+    },
+    "/api/server-backup": {
+      "get": {
+        "operationId": "get_server_backup_api_server_backup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerBackupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Server Backup",
+        "tags": [
+          "server backup"
+        ]
+      },
+      "put": {
+        "operationId": "update_server_backup_api_server_backup_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/carborewind_api__api__server_backup_api__SettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerBackupOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Server Backup",
+        "tags": [
+          "server backup"
+        ]
+      }
+    },
+    "/api/server-backup/key": {
+      "post": {
+        "description": "A new key pair: archives made from now on need this private key to be restored\n(older archives still need the key they were made with).",
+        "operationId": "create_key_api_server_backup_key_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Key",
+        "tags": [
+          "server backup"
+        ]
+      }
+    },
+    "/api/server-backup/run": {
+      "post": {
+        "operationId": "run_now_api_server_backup_run_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/carborewind_api__api__server_backup_api__RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Run Now",
+        "tags": [
+          "server backup"
         ]
       }
     },

@@ -11,6 +11,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   révoqués : l'agent s'authentifie de nouveau et refait l'appel une fois, au lieu d'échouer.
 
 ### Added
+- **Sauvegarde du serveur CarboRewind** (Paramètres → Sauvegarde du serveur, migration 0027) :
+  archive chiffrée de la base, du `.env`, de `tls/` et de l'autorité des agents, programmée
+  (tous les jours à 2 h 20 par défaut) ou à la demande, déposée par l'agent sur le NAS 01
+  (`<dépôt>/server/`) et recopiée sur le NAS 02 par la copie 02 ; rétention réglable ; alerte
+  « job en échec » en cas d'échec ou si aucun agent ne la prend en 6 h. Chiffrement X25519 +
+  AES-256-GCM : la clé privée est fournie une seule fois dans l'interface, le serveur ne garde
+  que la clé publique. Restauration complète sur une VM neuve avec
+  `install-server.sh --restore <archive>` (voir `docs/server-backup.md`).
 - **Pare-feu (pfSense / pfBlockerNG)** : bouton **Bloquer** à côté de chaque adresse (IP
   bloquées, origine du spam) et onglet Blocages → Pare-feu pour bloquer une adresse ou un réseau
   à la main, pour une durée ou sans limite (migration 0026). CarboRewind publie la liste dans un

@@ -18,6 +18,7 @@ from typing import Annotated, Any, Literal
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -31,6 +32,7 @@ from .. import (
     mail_traffic,
     monitoring,
     restore_test,
+    server_backup,
     standby,
     storage_settings,
 )
@@ -1654,7 +1656,70 @@ async def fetch_complete(
     job.status, job.finished_at, job.lease_expires_at = JobStatus.SUCCEEDED, datetime.now(UTC), None
 
 
+@router.get("/jobs/{job_id}/server-backup", response_class=StreamingResponse)
+async def server_backup_stream(
+    job_id: uuid.UUID, agent: CurrentAgent, db: DbSession, settings: AppSettings
+) -> StreamingResponse:
+    """The encrypted archive of the CarboRewind server, for the agent to store on the NAS."""
+    job = await _own_running_job(db, agent, job_id)
+    if job.kind is not JobKind.SERVER_BACKUP:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "not a server backup job")
+    cfg = await server_backup.load_settings(db)
+    if not cfg.public_key:
+        raise HTTPException(status.HTTP_409_CONFLICT, "no encryption key")
+    if not (settings.server_state_dir / "env").is_file():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"{settings.server_state_dir}/env is missing: re-run install-server.sh",
+        )
+    await db.commit()  # the stream holds its own connection; release this one's locks
+    return StreamingResponse(
+        server_backup.produce(settings, cfg.public_key, datetime.now(UTC)),
+        media_type="application/octet-stream",
+        headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"},
+    )
+
+
+class ServerBackupResultIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file: str = Field(max_length=255)
+    bytes: int = Field(ge=0)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    location: str = Field(default="", max_length=500)
+    kept: int = Field(default=0, ge=0)
+    deleted: list[str] = Field(default_factory=list, max_length=500)
+
+
+@router.post("/jobs/{job_id}/server-backup-complete", status_code=status.HTTP_204_NO_CONTENT)
+async def server_backup_complete(
+    job_id: uuid.UUID, body: ServerBackupResultIn, agent: CurrentAgent, db: DbSession
+) -> None:
+    job = await db.get(Job, job_id, with_for_update=True)
+    if job is not None and job.status is JobStatus.SUCCEEDED and job.agent_id == agent.id:
+        return  # idempotent
+    job = await _own_running_job(db, agent, job_id)
+    if job.kind is not JobKind.SERVER_BACKUP:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "not a server backup job")
+    job.progress = body.model_dump()
+    job.error = None
+    job.status, job.finished_at, job.lease_expires_at = JobStatus.SUCCEEDED, datetime.now(UTC), None
+    await server_backup.record_success(db, job, body.model_dump())
+    await _audit(
+        db,
+        agent,
+        "server_backup.complete",
+        Outcome.SUCCESS,
+        target_type="job",
+        target_id=str(job.id),
+        details={"file": body.file, "bytes": body.bytes, "sha256": body.sha256},
+    )
+
+
 async def _notify_failure(db: DbSession, job: Job) -> None:
+    if job.kind is JobKind.SERVER_BACKUP:
+        await server_backup.record_failure(db, job)
+        return
     if job.kind is JobKind.FETCH:
         return  # the user waiting in the interface sees the error
     if job.kind is JobKind.STANDBY_SYNC:

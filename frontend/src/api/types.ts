@@ -1267,3 +1267,30 @@ export interface Firewall {
   counts: Record<string, number>;
   paths: Record<string, string>;
 }
+
+export interface ServerBackupRun {
+  id: string;
+  status: string;
+  created_at: string;
+  finished_at: string | null;
+  error: string | null;
+  file?: string | null;
+  bytes?: number | null;
+  sha256?: string | null;
+  location?: string | null;
+  manual: boolean;
+}
+
+export interface ServerBackup {
+  enabled: boolean;
+  schedule: string;
+  timezone: string;
+  keep: number;
+  key_set: boolean;
+  key_id: string | null;
+  key_created_at: string | null;
+  last: Record<string, unknown> | null;
+  next_run: string | null;
+  copy2: boolean;
+  runs: ServerBackupRun[];
+}

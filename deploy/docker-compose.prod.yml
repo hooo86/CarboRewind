@@ -41,7 +41,10 @@ services:
       # CARBOREWIND_AGENT_PROXY_SECRET instead (see nginx/carborewind.conf.template).
       CARBOREWIND_AGENT_PROXY_IPS: "[]"
       FORWARDED_ALLOW_IPS: "*"
-    volumes: [pki:/var/lib/carborewind/pki]
+    volumes:
+      - pki:/var/lib/carborewind/pki
+      # Copy of .env and tls/ (install-server.sh), included in the encrypted server backup.
+      - ./server-state:/etc/carborewind-server:ro
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }

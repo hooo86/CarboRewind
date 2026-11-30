@@ -134,6 +134,7 @@ class JobKind(enum.StrEnum):
     ARCHIVE = "archive"  # move old messages of one account into the archive
     FETCH = "fetch"  # read one archived message for the interface
     STANDBY_SYNC = "standby_sync"  # replay a snapshot into the standby Carbonio
+    SERVER_BACKUP = "server_backup"  # encrypted copy of the CarboRewind server onto the NAS
 
 
 class JobStatus(enum.StrEnum):

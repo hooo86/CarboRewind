@@ -11,6 +11,8 @@ import type {
   SavedView,
   ArchivedMailbox,
   RestoreTests,
+  ServerBackup,
+  ServerBackupRun,
   RestoreTestSettings,
   TelegramSettings,
   TelegramSettingsInput,
@@ -477,6 +479,20 @@ export const api = {
       "GET",
       "/api/settings/telegram/chats",
     ),
+  serverBackup: () => request<ServerBackup>("GET", "/api/server-backup"),
+  saveServerBackup: (body: {
+    enabled: boolean;
+    schedule: string;
+    timezone: string;
+    keep: number;
+  }) => request<ServerBackup>("PUT", "/api/server-backup", body),
+  serverBackupKey: () =>
+    request<{ private_key: string; key_id: string }>(
+      "POST",
+      "/api/server-backup/key",
+    ),
+  runServerBackup: () =>
+    request<ServerBackupRun>("POST", "/api/server-backup/run"),
   restoreTests: () =>
     request<RestoreTests>("GET", "/api/monitoring/restore-tests"),
   saveRestoreTests: (body: RestoreTestSettings) =>

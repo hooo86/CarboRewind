@@ -17,6 +17,7 @@ from carborewind_api import firewall
 from carborewind_api.config import Settings
 from carborewind_api.db.models import (
     Agent,
+    AgentStatus,
     AppSetting,
     AuditEvent,
     FirewallBlock,
@@ -64,6 +65,12 @@ def api(migrated: str, tmp_path: Path, engine: Engine) -> Iterator[TestClient]:
         s.execute(delete(AppSetting).where(AppSetting.key == firewall.KEY))
     with TestClient(create_app(settings), base_url="https://testserver") as client:
         yield client
+    with Session(engine) as s, s.begin():  # leave no extra agent behind
+        s.execute(
+            update(Agent)
+            .where(Agent.status == AgentStatus.ACTIVE)
+            .values(status=AgentStatus.REVOKED)
+        )
 
 
 def test_blocks_whitelist_and_feed(api: TestClient, engine: Engine) -> None:
