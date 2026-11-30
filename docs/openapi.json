@@ -2027,6 +2027,26 @@
         "title": "AuthSource",
         "type": "string"
       },
+      "AutoSyncIn": {
+        "additionalProperties": false,
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "maximum": 10080.0,
+                "minimum": 15.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          }
+        },
+        "title": "AutoSyncIn",
+        "type": "object"
+      },
       "BackupRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2147,6 +2167,29 @@
           "auth_mode": {
             "$ref": "#/components/schemas/MigrationAuth"
           },
+          "auto_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Sync At"
+          },
+          "auto_sync_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Sync Minutes"
+          },
           "counts": {
             "additionalProperties": {
               "type": "integer"
@@ -2174,6 +2217,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "next_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Sync At"
           },
           "options": {
             "additionalProperties": true,
@@ -2234,6 +2289,29 @@
           "auth_mode": {
             "$ref": "#/components/schemas/MigrationAuth"
           },
+          "auto_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Sync At"
+          },
+          "auto_sync_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Sync Minutes"
+          },
           "counts": {
             "additionalProperties": {
               "type": "integer"
@@ -2254,6 +2332,18 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "next_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Sync At"
           },
           "options": {
             "additionalProperties": true,
@@ -2351,18 +2441,52 @@
         "title": "BlacklistSettingsIn",
         "type": "object"
       },
-      "BlockIn": {
-        "additionalProperties": false,
+      "BlockOut": {
         "properties": {
-          "force": {
-            "default": false,
-            "title": "Force",
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "expired": {
+            "title": "Expired",
             "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
           },
           "reason": {
             "anyOf": [
               {
-                "maxLength": 300,
                 "type": "string"
               },
               {
@@ -2371,17 +2495,22 @@
             ],
             "title": "Reason"
           },
-          "value": {
-            "maxLength": 320,
-            "minLength": 3,
-            "title": "Value",
-            "type": "string"
+          "whitelisted": {
+            "title": "Whitelisted",
+            "type": "boolean"
           }
         },
         "required": [
-          "value"
+          "id",
+          "network",
+          "reason",
+          "created_by",
+          "created_at",
+          "expires_at",
+          "expired",
+          "whitelisted"
         ],
-        "title": "BlockIn",
+        "title": "BlockOut",
         "type": "object"
       },
       "BlockedIp": {
@@ -2423,6 +2552,11 @@
           "failed_smtp": {
             "title": "Failed Smtp",
             "type": "integer"
+          },
+          "firewall": {
+            "default": false,
+            "title": "Firewall",
+            "type": "boolean"
           },
           "first_seen": {
             "format": "date-time",
@@ -3137,6 +3271,118 @@
         "title": "FailureIn",
         "type": "object"
       },
+      "FeedSettingsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_sources": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Allowed Sources",
+            "type": "array"
+          },
+          "exclude": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Exclude",
+            "type": "array"
+          },
+          "include_suspended": {
+            "default": true,
+            "title": "Include Suspended",
+            "type": "boolean"
+          },
+          "suspended_days": {
+            "default": 7,
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Suspended Days",
+            "type": "integer"
+          }
+        },
+        "title": "FeedSettingsIn",
+        "type": "object"
+      },
+      "FeedSettingsOut": {
+        "properties": {
+          "allowed_sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Sources",
+            "type": "array"
+          },
+          "exclude": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Exclude",
+            "type": "array"
+          },
+          "include_suspended": {
+            "title": "Include Suspended",
+            "type": "boolean"
+          },
+          "last_fetch": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Fetch"
+          },
+          "suspended_days": {
+            "title": "Suspended Days",
+            "type": "integer"
+          },
+          "token_created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Created At"
+          },
+          "token_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Hint"
+          },
+          "token_set": {
+            "title": "Token Set",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "include_suspended",
+          "suspended_days",
+          "exclude",
+          "allowed_sources",
+          "token_set",
+          "token_hint",
+          "token_created_at",
+          "last_fetch"
+        ],
+        "title": "FeedSettingsOut",
+        "type": "object"
+      },
       "FetchedIn": {
         "additionalProperties": false,
         "properties": {
@@ -3150,6 +3396,50 @@
           "data"
         ],
         "title": "FetchedIn",
+        "type": "object"
+      },
+      "FirewallOut": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockOut"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "paths": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "object"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/FeedSettingsOut"
+          },
+          "whitelist": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Whitelist",
+            "type": "array"
+          }
+        },
+        "required": [
+          "blocks",
+          "settings",
+          "whitelist",
+          "counts",
+          "paths"
+        ],
+        "title": "FirewallOut",
         "type": "object"
       },
       "FolderIn": {
@@ -8141,6 +8431,11 @@
             "title": "Count",
             "type": "integer"
           },
+          "firewall": {
+            "default": false,
+            "title": "Firewall",
+            "type": "boolean"
+          },
           "ip": {
             "title": "Ip",
             "type": "string"
@@ -8772,6 +9067,19 @@
         "title": "TestResult",
         "type": "object"
       },
+      "TokenOut": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "TokenOut",
+        "type": "object"
+      },
       "TotpSetupOut": {
         "properties": {
           "qr_svg": {
@@ -8793,22 +9101,6 @@
           "qr_svg"
         ],
         "title": "TotpSetupOut",
-        "type": "object"
-      },
-      "UnblockIn": {
-        "additionalProperties": false,
-        "properties": {
-          "value": {
-            "maxLength": 320,
-            "minLength": 3,
-            "title": "Value",
-            "type": "string"
-          }
-        },
-        "required": [
-          "value"
-        ],
-        "title": "UnblockIn",
         "type": "object"
       },
       "UserCreate": {
@@ -9650,6 +9942,96 @@
         "title": "VerifyOut",
         "type": "object"
       },
+      "carborewind_api__api__firewall__BlockIn": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days"
+          },
+          "ip": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Ip",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "ip"
+        ],
+        "title": "BlockIn",
+        "type": "object"
+      },
+      "carborewind_api__api__firewall__UnblockIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ip": {
+            "maxLength": 64,
+            "minLength": 2,
+            "title": "Ip",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ip"
+        ],
+        "title": "UnblockIn",
+        "type": "object"
+      },
+      "carborewind_api__api__mail__BlockIn": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "BlockIn",
+        "type": "object"
+      },
       "carborewind_api__api__mail__Overview": {
         "properties": {
           "agents": {
@@ -9741,6 +10123,22 @@
           "agents"
         ],
         "title": "Overview",
+        "type": "object"
+      },
+      "carborewind_api__api__mail__UnblockIn": {
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "UnblockIn",
         "type": "object"
       },
       "carborewind_api__api__monitoring__Overview": {
@@ -13808,6 +14206,228 @@
         ]
       }
     },
+    "/api/feeds/firewall/{token}/{name}": {
+      "get": {
+        "description": "The addresses to block, one per line (pfBlockerNG IP feed).",
+        "operationId": "feed_api_feeds_firewall__token___name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "enum": [
+                "ipv4.txt",
+                "ipv6.txt",
+                "all.txt"
+              ],
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Feed",
+        "tags": [
+          "firewall"
+        ]
+      }
+    },
+    "/api/firewall": {
+      "get": {
+        "operationId": "get_firewall_api_firewall_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FirewallOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Firewall",
+        "tags": [
+          "firewall"
+        ]
+      }
+    },
+    "/api/firewall/blocks": {
+      "post": {
+        "description": "Block an address or a network on the firewall (published in the feed).",
+        "operationId": "block_api_firewall_blocks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/carborewind_api__api__firewall__BlockIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BlockOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Block",
+        "tags": [
+          "firewall"
+        ]
+      }
+    },
+    "/api/firewall/blocks/remove": {
+      "post": {
+        "operationId": "unblock_api_firewall_blocks_remove_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/carborewind_api__api__firewall__UnblockIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unblock",
+        "tags": [
+          "firewall"
+        ]
+      }
+    },
+    "/api/firewall/settings": {
+      "put": {
+        "operationId": "update_settings_api_firewall_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Settings",
+        "tags": [
+          "firewall"
+        ]
+      }
+    },
+    "/api/firewall/token": {
+      "delete": {
+        "operationId": "delete_token_api_firewall_token_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Delete Token",
+        "tags": [
+          "firewall"
+        ]
+      },
+      "post": {
+        "description": "A new feed token (the previous URL stops working).",
+        "operationId": "create_token_api_firewall_token_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Token",
+        "tags": [
+          "firewall"
+        ]
+      }
+    },
     "/api/jobs": {
       "get": {
         "description": "Jobs on the caller's domains: filters, sort, pages.",
@@ -14424,7 +15044,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BlockIn"
+                "$ref": "#/components/schemas/carborewind_api__api__mail__BlockIn"
               }
             }
           },
@@ -14467,7 +15087,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UnblockIn"
+                "$ref": "#/components/schemas/carborewind_api__api__mail__UnblockIn"
               }
             }
           },
@@ -14842,7 +15462,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/BlockIn"
+                "$ref": "#/components/schemas/carborewind_api__api__mail__BlockIn"
               }
             }
           },
@@ -14885,7 +15505,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UnblockIn"
+                "$ref": "#/components/schemas/carborewind_api__api__mail__UnblockIn"
               }
             }
           },
@@ -15170,6 +15790,60 @@
           }
         },
         "summary": "Update Batch",
+        "tags": [
+          "migrations"
+        ]
+      }
+    },
+    "/api/migrations/batches/{batch_id}/auto-sync": {
+      "put": {
+        "description": "Synchronise the batch again every ``minutes`` (only new messages are copied); the first\nrun starts within a minute when the batch never ran automatically.",
+        "operationId": "set_auto_sync_api_migrations_batches__batch_id__auto_sync_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoSyncIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Auto Sync",
         "tags": [
           "migrations"
         ]

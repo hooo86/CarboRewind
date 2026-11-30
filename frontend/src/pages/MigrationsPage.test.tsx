@@ -148,6 +148,12 @@ function open(path: string, role = user("super_admin")) {
       skipped: [{ id: "m3", source: "cy@old.test", reason: "no destination" }],
     },
     "POST /api/migrations/batches/b1/cancel": { cancelled: 1 },
+    "PUT /api/migrations/batches/b1/auto-sync": (c: { body: unknown }) => ({
+      body: {
+        ...batch,
+        auto_sync_minutes: (c.body as { minutes: number | null }).minutes,
+      },
+    }),
     "PATCH /api/migrations/mailboxes/m3": { ...batch.mailboxes[2] },
     "GET /api/accounts": {
       items: [{ id: "a3", email: "cy@new.test" }],
@@ -367,6 +373,39 @@ describe("migrations pages", () => {
         target_email: "cy@new.test",
       }),
     );
+  });
+
+  it("synchronises a batch automatically", async () => {
+    const calls = open("/migrations/b1");
+    const panel = must(
+      (
+        await screen.findByRole("heading", {
+          name: "Automatic synchronisation",
+        })
+      ).closest("section"),
+    );
+    const every = within(panel).getByLabelText("Every");
+    expect(every).toBeDisabled();
+    fireEvent.click(within(panel).getByLabelText("Enable"));
+    fireEvent.change(every, { target: { value: "10" } });
+    fireEvent.change(within(panel).getByLabelText("Unit"), {
+      target: { value: "minutes" },
+    });
+    expect(
+      within(panel).getByText(/between 15 minutes and 7 days/),
+    ).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.change(every, { target: { value: "2" } });
+    fireEvent.change(within(panel).getByLabelText("Unit"), {
+      target: { value: "hours" },
+    });
+    fireEvent.click(within(panel).getByRole("button", { name: "Save" }));
+    expect(
+      await within(panel).findByText("Automatic synchronisation saved."),
+    ).toBeInTheDocument();
+    expect(calls.find((c) => c.url.endsWith("/auto-sync"))?.body).toEqual({
+      minutes: 120,
+    });
   });
 
   it("asks for a file before importing", async () => {

@@ -300,7 +300,12 @@ describe("security and spam origin", () => {
       .getByText("198.51.100.7")
       .closest("tr") as HTMLElement;
     expect(within(quiet).getByText("not blocked")).toBeInTheDocument();
-    expect(within(quiet).queryByRole("button")).toBeNull(); // nothing to unblock
+    // Nothing to unblock in Carbonio; it can still be blocked on the firewall.
+    expect(
+      within(quiet)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Block"]);
     expect(within(quiet).getByText(/between .* and /)).toBeInTheDocument();
     expect(
       within(blocked).getByText("42 webmail/IMAP · 3 SMTP"),

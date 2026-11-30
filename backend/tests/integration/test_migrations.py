@@ -634,3 +634,56 @@ def test_no_secret_key(migrated: str, engine: Engine) -> None:
         assert r.status_code == 409
         with Session(engine) as s:
             assert not s.scalar(select(Account).limit(0))
+
+
+def test_auto_sync(api: TestClient, engine: Engine, world: dict[str, Any], migrated: str) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from carborewind_api.db.models import MigrationBatch
+
+    from .test_scheduler import run_tick
+
+    h, tag, old = world["admin"], world["tag"], world["old"]
+    src = make_source(api, h)
+    batch = make_batch(api, h, src)
+    rows = [{"source_email": f"ana{tag}@{old}", "password": "pw-ana"}]
+    api.post(f"/api/migrations/batches/{batch}/mailboxes", json={"rows": rows}, headers=h)
+    url = f"/api/migrations/batches/{batch}/auto-sync"
+    assert api.put(url, json={"minutes": 5}, headers=h).status_code == 422
+    r = api.put(url, json={"minutes": 60}, headers=h)
+    assert r.status_code == 200 and r.json()["auto_sync_minutes"] == 60
+    assert r.json()["next_sync_at"] is None
+
+    def jobs() -> list[Job]:
+        with Session(engine) as s:
+            return list(
+                s.scalars(
+                    select(Job).where(
+                        Job.kind == JobKind.MIGRATE, Job.params["batch_id"].astext == batch
+                    )
+                )
+            )
+
+    now = datetime.now(UTC)
+    run_tick(migrated, now, retention=False)
+    first = jobs()
+    assert len(first) == 1 and first[0].params["auto"] is True
+    assert first[0].params["dry_run"] is False
+    # Still running: the next tick does not queue another copy, even once the interval is over.
+    run_tick(migrated, now + timedelta(hours=2), retention=False)
+    assert len(jobs()) == 1
+    with Session(engine) as s, s.begin():
+        s.execute(update(Job).where(Job.id == first[0].id).values(status=JobStatus.SUCCEEDED))
+    run_tick(migrated, now + timedelta(minutes=30), retention=False)
+    assert len(jobs()) == 1  # interval not over
+    run_tick(migrated, now + timedelta(minutes=61), retention=False)
+    assert len(jobs()) == 2
+    body = api.get(f"/api/migrations/batches/{batch}", headers=h).json()
+    assert body["next_sync_at"] is not None
+    # Off.
+    assert api.put(url, json={"minutes": None}, headers=h).json()["auto_sync_minutes"] is None
+    with Session(engine) as s:
+        row = s.get(MigrationBatch, uuid.UUID(batch))
+        assert row is not None and row.auto_sync_at is None
+    viewer = login(api, engine, Role.VIEWER)
+    assert api.put(url, json={"minutes": 60}, headers=viewer).status_code == 403

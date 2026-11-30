@@ -73,6 +73,23 @@ au dernier point de contrôle. Si un dossier n'a pas d'état exploitable (premi�
 boîte qui contient déjà du courrier, ou `UIDVALIDITY` changé par le serveur source), chaque
 message est d'abord cherché par `Message-ID` dans le dossier cible : pas de doublon.
 
+## Synchronisation automatique
+
+Sur la page d'un lot, **Synchronisation automatique** relance la copie de toutes ses boîtes
+toutes les N minutes, heures ou jours (de 15 minutes à 7 jours, migration 0026). Grâce à
+l'incrémental, seuls les nouveaux messages sont copiés : pratique pendant la bascule, tant que
+l'ancien serveur reçoit encore du courrier.
+
+- Le planificateur vérifie chaque minute les lots dont l'intervalle est écoulé ; la première
+  synchronisation part dans la minute qui suit l'activation.
+- Une synchronisation ne démarre pas tant qu'une copie du lot est en attente ou en cours :
+  l'intervalle se compte à partir du début de la précédente.
+- Les boîtes non prêtes (sans destination, sans mot de passe) sont ignorées, comme pour une copie
+  lancée à la main.
+- La notification « Lot de migration terminé » n'est envoyée après une synchronisation
+  automatique que si une boîte est en échec.
+- API : `PUT /api/migrations/batches/{id}/auto-sync` avec `{"minutes": 60}` (`null` : arrêt).
+
 ## Sécurité
 
 - Le serveur source n'est **jamais modifié** : dossiers ouverts en lecture seule (`EXAMINE`),

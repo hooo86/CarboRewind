@@ -32,7 +32,9 @@ from . import (
     archiving,
     audit,
     blacklist,
+    firewall,
     mail_traffic,
+    migration_jobs,
     monitoring,
     restore_test,
     standby,
@@ -392,6 +394,7 @@ async def tick(db: AsyncSession, now: datetime, *, retention: bool = True) -> Ti
     report.jobs_queued += await standby.enqueue_due(db, now)
     report.verify_jobs = await monitoring.enqueue_verify(db, now)
     await restore_test.enqueue_due(db, now)
+    report.jobs_queued += await migration_jobs.enqueue_auto_sync(db, now)
     try:
         await blacklist.due_check(db, now)
     except Exception as exc:  # DNS trouble must not stop the scheduler
@@ -400,6 +403,7 @@ async def tick(db: AsyncSession, now: datetime, *, retention: bool = True) -> Ti
         report.notifications_queued += await monitoring.periodic_alerts(db, now)
         await monitoring.prune(db, now)
         await mail_traffic.prune(db, now)
+        await firewall.prune(db, now)
         await archiving.prune_fetched(db, now)
         await archiving.apply_retention(db, now)
         await apply_retention(db, report)

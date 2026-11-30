@@ -14,6 +14,7 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { LoadView, errorMessage, useLoad } from "../components/common";
+import { AutoSyncBadge } from "../components/AutoSync";
 import { NoticeBar, type Notice } from "../components/notices";
 import { formatDate } from "../utils/format";
 
@@ -556,7 +557,8 @@ export function MigrationsPage() {
                     {list.map((b) => (
                       <tr key={b.id}>
                         <td>
-                          <Link to={`/migrations/${b.id}`}>{b.name}</Link>
+                          <Link to={`/migrations/${b.id}`}>{b.name}</Link>{" "}
+                          <AutoSyncBadge minutes={b.auto_sync_minutes} />
                         </td>
                         <td>{b.source_name}</td>
                         <td>

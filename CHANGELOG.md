@@ -11,6 +11,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   révoqués : l'agent s'authentifie de nouveau et refait l'appel une fois, au lieu d'échouer.
 
 ### Added
+- **Pare-feu (pfSense / pfBlockerNG)** : bouton **Bloquer** à côté de chaque adresse (IP
+  bloquées, origine du spam) et onglet Blocages → Pare-feu pour bloquer une adresse ou un réseau
+  à la main, pour une durée ou sans limite (migration 0026). CarboRewind publie la liste dans un
+  flux texte IPv4 / IPv6 que pfBlockerNG télécharge (`/api/feeds/firewall/<jeton>/ipv4.txt`) :
+  jeton aléatoire dont seul le condensé est gardé, téléchargement limitable à l'adresse de
+  pfSense, date du dernier téléchargement affichée. Option : y ajouter les adresses publiques
+  suspendues par Carbonio. La **liste blanche** (adresses de confiance de Carbonio et exclusions)
+  n'y figure jamais : un réseau bloqué est découpé autour d'elle.
+- **Synchronisation automatique d'un lot de migration** : nouvelle copie incrémentale de toutes
+  les boîtes du lot toutes les N minutes, heures ou jours (15 minutes à 7 jours), jamais pendant
+  qu'une copie du lot est en cours ; notification seulement en cas d'échec.
 - **Mots de passe des boîtes** : l'inventaire relève la date du dernier changement et la durée
   maximale (`zimbraPasswordModifiedTime`, `zimbraPasswordMaxAgeDays` du compte ou de sa classe
   de service) ; colonne « Expiration du mot de passe », filtre prêt à l'emploi, alerte du

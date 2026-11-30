@@ -7,7 +7,7 @@ the claim answer (mutual TLS); they are never stored in the job row.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -15,6 +15,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings
 from .db.models import (
+    Account,
+    AccountStatus,
     Job,
     JobKind,
     JobStatus,
@@ -24,6 +26,8 @@ from .db.models import (
     MigrationSource,
 )
 from .notifications import SecretKeyError, decrypt, notify
+
+ACTIVE = (JobStatus.QUEUED, JobStatus.RUNNING)
 
 
 class MigrationSpecError(Exception):
@@ -152,6 +156,8 @@ async def notify_batch_done(db: AsyncSession, job: Job) -> bool:
             failed += 1
         copied += int(stats.get("total_copied", 0))
         errors += int(stats.get("failed", 0))
+    if job.params.get("auto") and not failed:
+        return False  # automatic synchronisation: only failures are worth a message
     return await notify(
         db,
         "migration_done",
@@ -162,6 +168,105 @@ async def notify_batch_done(db: AsyncSession, job: Job) -> bool:
         copied=copied,
         errors=errors,
     )
+
+
+async def mailbox_rows(
+    db: AsyncSession, batch_ids: list[uuid.UUID]
+) -> list[tuple[MigrationMailbox, Account | None, Job | None]]:
+    rows = await db.execute(
+        select(MigrationMailbox, Account, Job)
+        .outerjoin(Account, Account.id == MigrationMailbox.target_account_id)
+        .outerjoin(Job, Job.id == MigrationMailbox.last_job_id)
+        .where(MigrationMailbox.batch_id.in_(batch_ids))
+        .order_by(MigrationMailbox.source_email, Account.email)
+    )
+    return [(m, a, j) for m, a, j in rows]
+
+
+async def queue_copies(
+    db: AsyncSession,
+    batch: MigrationBatch,
+    source: MigrationSource,
+    *,
+    wanted: set[uuid.UUID] | None = None,
+    dry_run: bool = False,
+    created_by: uuid.UUID | None = None,
+    auto: bool = False,
+) -> tuple[int, list[dict[str, str]]]:
+    """Queue one copy (or connection test) per mailbox ready for it: (queued, skipped)."""
+    queued = 0
+    skipped: list[dict[str, str]] = []
+    for mailbox, account, job in await mailbox_rows(db, [batch.id]):
+        if wanted is not None and mailbox.id not in wanted:
+            continue
+        reason = None
+        if account is None:
+            reason = "no destination"
+        elif account.status is AccountStatus.DELETED:
+            reason = "destination deleted"
+        elif source.auth_mode is MigrationAuth.PASSWORD and not mailbox.password_enc:
+            reason = "no password"
+        elif job is not None and job.status in ACTIVE:
+            reason = "already queued or running"
+        if reason or account is None:
+            skipped.append(
+                {"id": str(mailbox.id), "source": mailbox.source_email, "reason": reason or ""}
+            )
+            continue
+        new_job = Job(
+            kind=JobKind.MIGRATE,
+            status=JobStatus.QUEUED,
+            account_id=account.id,
+            created_by=created_by,
+            priority=60 if dry_run else 120,  # tests before copies, after backups
+            max_attempts=1 if dry_run else 5,
+            params={
+                "batch_id": str(batch.id),
+                "mailbox_id": str(mailbox.id),
+                "source_email": mailbox.source_email,
+                "dry_run": dry_run,
+                **({"auto": True} if auto else {}),
+            },
+        )
+        db.add(new_job)
+        await db.flush()
+        mailbox.last_job_id = new_job.id
+        queued += 1
+    return queued, skipped
+
+
+async def enqueue_auto_sync(db: AsyncSession, now: datetime) -> int:
+    """Start the incremental synchronisation of every batch whose interval is over.
+
+    A batch with copies still queued or running waits for them: its next run starts the
+    interval after the previous one started, or at the next tick once they are over.
+    """
+    total = 0
+    batches = await db.scalars(
+        select(MigrationBatch).where(MigrationBatch.auto_sync_minutes.is_not(None))
+    )
+    for batch in batches:
+        minutes = int(batch.auto_sync_minutes or 0)
+        if batch.auto_sync_at is not None and batch.auto_sync_at + timedelta(minutes=minutes) > now:
+            continue
+        busy = await db.scalar(
+            select(func.count())
+            .select_from(Job)
+            .where(
+                Job.kind == JobKind.MIGRATE,
+                Job.status.in_(ACTIVE),
+                Job.params["batch_id"].astext == str(batch.id),
+            )
+        )
+        if busy:
+            continue
+        source = await db.get(MigrationSource, batch.source_id)
+        if source is None:  # pragma: no cover - FK RESTRICT
+            continue
+        queued, _ = await queue_copies(db, batch, source, auto=True)
+        batch.auto_sync_at = now
+        total += queued
+    return total
 
 
 def utcnow() -> datetime:

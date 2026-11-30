@@ -48,6 +48,9 @@ import type {
   MonitoringSettings,
   MailOverview,
   MailPeriod,
+  Firewall,
+  FirewallBlock,
+  FirewallFeedSettings,
   MigrationBatch,
   MigrationBatchDetail,
   MigrationMailbox,
@@ -300,6 +303,10 @@ export const api = {
     id
       ? request<MigrationBatch>("PUT", `/api/migrations/batches/${id}`, body)
       : request<MigrationBatch>("POST", "/api/migrations/batches", body),
+  setAutoSync: (id: string, minutes: number | null) =>
+    request<MigrationBatch>("PUT", `/api/migrations/batches/${id}/auto-sync`, {
+      minutes,
+    }),
   deleteMigrationBatch: (id: string) =>
     request<undefined>("DELETE", `/api/migrations/batches/${id}`),
   importMigrationFile: (id: string, file: Blob, targetDomain?: string) =>
@@ -506,6 +513,24 @@ export const api = {
       limit,
     }),
   loginFilter: () => request<LoginFilter>("GET", "/api/mail/login-filter"),
+  firewall: () => request<Firewall>("GET", "/api/firewall"),
+  firewallBlock: (ip: string, reason?: string, days?: number | null) =>
+    request<FirewallBlock>("POST", "/api/firewall/blocks", {
+      ip,
+      reason: reason || null,
+      days: days || null,
+    }),
+  firewallUnblock: (ip: string) =>
+    request<undefined>("POST", "/api/firewall/blocks/remove", { ip }),
+  firewallSettings: (body: {
+    include_suspended: boolean;
+    suspended_days: number;
+    exclude: string[];
+    allowed_sources: string[];
+  }) => request<FirewallFeedSettings>("PUT", "/api/firewall/settings", body),
+  firewallToken: () =>
+    request<{ token: string }>("POST", "/api/firewall/token"),
+  firewallRevoke: () => request<undefined>("DELETE", "/api/firewall/token"),
   ipAction: (action: "trust" | "untrust", ip: string) =>
     request<IpAction>("POST", `/api/mail/login-filter/${action}`, { ip }),
   blocklist: () => request<Blocklist>("GET", "/api/mail/blocklist"),

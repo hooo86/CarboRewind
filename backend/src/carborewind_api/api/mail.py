@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import desc, func, select
 
-from .. import audit, blocklist, mail_traffic, rdns
+from .. import audit, blocklist, firewall, mail_traffic, rdns
 from ..authz import Permission
 from ..db.models import (
     Account,
@@ -290,6 +290,8 @@ class BlockedIp(BaseModel):
     trusted: bool = False
     # A "trust" or "untrust" of this address is waiting for the agent.
     pending: str | None = None
+    # In CarboRewind's firewall list (pfBlockerNG feed).
+    firewall: bool = False
 
 
 LogStatus = Literal["ok", "denied", "missing", "agent_outdated", "not_reporting"]
@@ -391,6 +393,7 @@ async def login_security(
         for a in await db.scalars(select(IpAction).where(IpAction.status == "pending"))
     }
     log_status, log_path = await _log_status(db, now)
+    blocked_fw = await firewall.blocked_set(db, now)
 
     def accounts(nested: Any) -> list[str]:
         seen: list[str] = []
@@ -426,6 +429,7 @@ async def login_security(
                 accounts=accounts(r.accounts),
                 trusted=_covered(r.ip, safe),
                 pending=pending.get(r.ip),
+                firewall=firewall.contains(blocked_fw, r.ip),
             )
             for r in rows
         ],
@@ -581,6 +585,7 @@ class SpamSourceIp(BaseModel):
     ip: str
     ptr: str | None
     count: int
+    firewall: bool = False
 
 
 class SpamSenderOut(BaseModel):
@@ -643,6 +648,7 @@ async def spam_sources(
             addresses[sender.lower()] = addresses.get(sender.lower(), 0) + count
     top = sorted(per_ip, key=lambda ip: (-per_ip[ip], ip))[:MAX_SPAM_IPS]
     names = await rdns.resolve(top)
+    blocked_fw = await firewall.blocked_set(db, now)
     groups: dict[str | None, SpamSource] = {}
     group_senders: dict[str | None, dict[str, int]] = {}
     for ip in top:
@@ -652,7 +658,11 @@ async def spam_sources(
             domain, SpamSource(domain=domain, count=0, ips=[], sender_domains=[])
         )
         group.count += per_ip[ip]
-        group.ips.append(SpamSourceIp(ip=ip, ptr=ptr, count=per_ip[ip]))
+        group.ips.append(
+            SpamSourceIp(
+                ip=ip, ptr=ptr, count=per_ip[ip], firewall=firewall.contains(blocked_fw, ip)
+            )
+        )
         tally = group_senders.setdefault(domain, {})
         for address, n in ip_addresses[ip].items():
             tally[address] = tally.get(address, 0) + n

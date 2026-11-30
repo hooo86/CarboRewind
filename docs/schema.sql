@@ -840,4 +840,27 @@ ALTER TABLE account_actions ADD CONSTRAINT ck_account_actions_action_known CHECK
 
 UPDATE alembic_version SET version_num='0025' WHERE alembic_version.version_num = '0024';
 
+-- Running upgrade 0025 -> 0026
+
+CREATE TABLE firewall_blocks (
+    id UUID NOT NULL,
+    network VARCHAR(64) NOT NULL,
+    reason TEXT,
+    created_by UUID,
+    created_by_name VARCHAR(255),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    expires_at TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT pk_firewall_blocks PRIMARY KEY (id),
+    CONSTRAINT fk_firewall_blocks_created_by_users FOREIGN KEY(created_by) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT uq_firewall_blocks_network UNIQUE (network)
+);
+
+ALTER TABLE migration_batches ADD COLUMN auto_sync_minutes INTEGER;
+
+ALTER TABLE migration_batches ADD COLUMN auto_sync_at TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE migration_batches ADD CONSTRAINT ck_migration_batches_auto_sync_range CHECK (auto_sync_minutes IS NULL OR auto_sync_minutes BETWEEN 15 AND 10080);
+
+UPDATE alembic_version SET version_num='0026' WHERE alembic_version.version_num = '0025';
+
 COMMIT;

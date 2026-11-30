@@ -20,6 +20,7 @@ import {
   errorMessage,
   useLoad,
 } from "../components/common";
+import { AutoSyncPanel } from "../components/AutoSync";
 import { NoticeBar, type Notice } from "../components/notices";
 import { formatBytes, formatDate } from "../utils/format";
 import { BatchForm } from "./MigrationsPage";
@@ -598,6 +599,7 @@ export function MigrationBatchPage() {
                 />
               )}
               <NoticeBar notice={notice} />
+              <AutoSyncPanel key={b.id} batch={b} onSaved={reload} />
               <AddPanel
                 batchId={b.id}
                 domains={domains.state === "ready" ? domains.data.items : []}

@@ -8,6 +8,7 @@ import { useAuth } from "../auth/AuthContext";
 import { BlacklistSettingsTab } from "../components/Blacklist";
 import { BlocklistPanel } from "../components/Blocklist";
 import { LoadView, errorMessage, useLoad } from "../components/common";
+import { FirewallPanel } from "../components/Firewall";
 import { NoticeBar, type Notice } from "../components/notices";
 import {
   BlockedIpsPanel,
@@ -22,6 +23,7 @@ const TABS = [
   "trusted",
   "spam",
   "ips",
+  "firewall",
   "accounts",
   "limits",
   "dnsbl",
@@ -152,6 +154,8 @@ export function BlockingPage() {
           </section>
         </>
       )}
+
+      {tab === "firewall" && <FirewallPanel />}
 
       {tab === "accounts" && <LockedAccounts />}
 

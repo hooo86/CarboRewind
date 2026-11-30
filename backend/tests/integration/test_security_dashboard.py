@@ -181,7 +181,12 @@ def test_spam_sources_grouped_by_network(api: TestClient, engine: Engine) -> Non
     assert spammer["count"] == 12  # 7 via .9 and 5 via .10
     assert [i["ip"] for i in spammer["ips"]] == ["203.0.113.9", "203.0.113.10"]
     assert spammer["sender_domains"] == ["deals.example", "other.example"]
-    assert by_domain[None]["ips"][0] == {"ip": "192.0.2.55", "ptr": None, "count": 4}
+    assert by_domain[None]["ips"][0] == {
+        "ip": "192.0.2.55",
+        "ptr": None,
+        "count": 4,
+        "firewall": False,
+    }
     assert out["sources"][0]["domain"] == "spammer.co.uk"
     assert out["sender_domains"][0] == {"domain": "deals.example", "count": 5}
     assert "x.example" not in {d["domain"] for d in out["sender_domains"]}

@@ -657,6 +657,16 @@ class MigrationBatch(Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = _created_at()
+    # Automatic incremental synchronisation every N minutes (NULL: off), and its last run.
+    auto_sync_minutes: Mapped[int | None] = mapped_column(Integer)
+    auto_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint(
+            "auto_sync_minutes IS NULL OR auto_sync_minutes BETWEEN 15 AND 10080",
+            name="auto_sync_range",
+        ),
+    )
 
 
 class MigrationMailbox(Base):
@@ -942,6 +952,23 @@ class IpAction(Base):
         CheckConstraint("action IN ('trust', 'untrust')", name="action_known"),
         CheckConstraint("status IN ('pending', 'done', 'failed')", name="status_known"),
     )
+
+
+class FirewallBlock(Base):
+    """An address or network blocked by hand, published to the firewall (pfBlockerNG feed)."""
+
+    __tablename__ = "firewall_blocks"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    network: Mapped[str] = mapped_column(String(64), unique=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_by_name: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = _created_at()
+    # NULL: until removed by hand.
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class AccountAction(Base):

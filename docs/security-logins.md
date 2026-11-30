@@ -38,6 +38,50 @@ su - zextras -c "zmmailboxdctl restart"
 « bloquée » (rouge) = blocage dans la dernière heure ; « bloquée N fois » = blocages plus anciens
 sur la période.
 
+## Bloquer une adresse sur le pare-feu (pfSense / pfBlockerNG)
+
+Carbonio ne bloque une adresse que temporairement, et seulement après des mots de passe erronés.
+Pour bloquer une adresse **sur le pare-feu**, avant qu'elle atteigne le serveur :
+
+- bouton **Bloquer** à côté d'une adresse (IP bloquées, Origine du spam), ou
+- menu **Blocages → Pare-feu (pfSense)** : une adresse ou un réseau (CIDR, au plus large /8 en
+  IPv4, /32 en IPv6), un motif, une durée (permanente, ou 1 à 90 jours).
+
+CarboRewind ne se connecte pas à pfSense : il publie une liste texte (une adresse ou un réseau
+par ligne) que **pfBlockerNG télécharge** à son rythme :
+
+```
+https://carborewind.lnhc.dz/api/feeds/firewall/<jeton>/ipv4.txt
+https://carborewind.lnhc.dz/api/feeds/firewall/<jeton>/ipv6.txt
+```
+
+- **Jeton** : généré dans l'onglet Pare-feu, affiché une seule fois ; CarboRewind n'en garde que
+  le SHA-256. En générer un nouveau invalide l'ancien. Un jeton faux, absent ou une adresse
+  source non autorisée reçoivent la même réponse 404.
+- **Adresses autorisées** : limitez le téléchargement à l'adresse de pfSense **telle que
+  CarboRewind la voit** — celle affichée dans « Dernier téléchargement », souvent l'adresse de
+  pfSense sur le réseau du serveur plutôt que celle de son interface d'administration. Laissez
+  vide pour le premier téléchargement, puis renseignez-la.
+- **Contenu** : les adresses bloquées à la main non expirées, et (option, active par défaut) les
+  adresses **publiques** que Carbonio a suspendues ces 7 derniers jours (réglable). Les adresses
+  privées, de bouclage ou réservées ne sont jamais ajoutées automatiquement.
+- **Liste blanche, toujours exclue** : les adresses de confiance de Carbonio
+  (`zimbraHttpThrottleSafeIPs`) et les exclusions de l'onglet Pare-feu. Une adresse en liste
+  blanche ne peut pas être bloquée ; un réseau bloqué qui contient une adresse en liste blanche
+  est découpé autour d'elle.
+- La date, l'adresse et le nombre d'entrées du **dernier téléchargement** sont affichés : ils
+  permettent de vérifier que pfBlockerNG lit bien la liste.
+
+Configuration de pfBlockerNG :
+
+1. Importez l'autorité locale de CarboRewind (`tls/local-ca.crt`) dans **System → Cert Manager
+   → CAs → Add** (« Import an existing Certificate Authority ») en cochant **Add this Certificate
+   Authority to the Operating System Trust Store** : sinon le téléchargement HTTPS échoue.
+2. **Firewall → pfBlockerNG → IP → IPv4 → Add** : nom `CarboRewind`, action **Deny Inbound**
+   (ou **Deny Both**), source au format **Auto** avec l'URL IPv4, état **ON**, fréquence
+   **Every hour**. Même chose dans l'onglet IPv6 si besoin.
+3. **Firewall → pfBlockerNG → Update → Run** pour un premier chargement.
+
 ## Droits nécessaires
 
 L'agent doit pouvoir lire `mailbox.log` :

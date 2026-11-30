@@ -20,7 +20,7 @@ from __future__ import annotations
 import ipaddress
 import re
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
-from .. import audit
+from .. import audit, migration_jobs
 from ..authz import Permission
 from ..config import Settings
 from ..db.models import (
@@ -297,6 +297,10 @@ class BatchOut(BaseModel):
     options: dict[str, Any]
     created_at: datetime
     counts: dict[str, int]
+    # Automatic synchronisation every N minutes (None: off), last start, next start.
+    auto_sync_minutes: int | None = None
+    auto_sync_at: datetime | None = None
+    next_sync_at: datetime | None = None
 
 
 class MailboxOut(BaseModel):
@@ -336,17 +340,7 @@ async def _flush_unique(db: DbSession, message: str) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, message) from exc
 
 
-async def _mailbox_rows(
-    db: DbSession, batch_ids: list[uuid.UUID]
-) -> list[tuple[MigrationMailbox, Account | None, Job | None]]:
-    rows = await db.execute(
-        select(MigrationMailbox, Account, Job)
-        .outerjoin(Account, Account.id == MigrationMailbox.target_account_id)
-        .outerjoin(Job, Job.id == MigrationMailbox.last_job_id)
-        .where(MigrationMailbox.batch_id.in_(batch_ids))
-        .order_by(MigrationMailbox.source_email, Account.email)
-    )
-    return [(m, a, j) for m, a, j in rows]
+_mailbox_rows = migration_jobs.mailbox_rows
 
 
 def _status(job: Job | None) -> str:
@@ -383,6 +377,13 @@ def _batch_out(
         options=batch.options,
         created_at=batch.created_at,
         counts=_counts(rows),
+        auto_sync_minutes=batch.auto_sync_minutes,
+        auto_sync_at=batch.auto_sync_at,
+        next_sync_at=(
+            (batch.auto_sync_at + timedelta(minutes=batch.auto_sync_minutes))
+            if batch.auto_sync_minutes and batch.auto_sync_at
+            else None
+        ),
     )
 
 
@@ -466,6 +467,30 @@ async def update_batch(
     batch.options = body.options.model_dump(mode="json")
     await _flush_unique(db, "a batch with this name already exists")
     await _audit(db, principal, request, "migration.batch_update", target=batch.id)
+    return _batch_out(batch, source, await _mailbox_rows(db, [batch.id]))
+
+
+class AutoSyncIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # None: off. From 15 minutes to 7 days.
+    minutes: int | None = Field(default=None, ge=15, le=10080)
+
+
+@router.put("/batches/{batch_id}/auto-sync", response_model=BatchOut)
+async def set_auto_sync(
+    batch_id: uuid.UUID, body: AutoSyncIn, principal: Admin, db: DbSession, request: Request
+) -> BatchOut:
+    """Synchronise the batch again every ``minutes`` (only new messages are copied); the first
+    run starts within a minute when the batch never ran automatically."""
+    batch, source = await _batch(db, batch_id)
+    batch.auto_sync_minutes = body.minutes
+    if body.minutes is None:
+        batch.auto_sync_at = None
+    await db.flush()
+    await _audit(
+        db, principal, request, "migration.auto_sync", target=batch.id, minutes=body.minutes
+    )
     return _batch_out(batch, source, await _mailbox_rows(db, [batch.id]))
 
 
@@ -840,45 +865,14 @@ async def start(
 ) -> StartResult:
     """Queue one copy (or connection test with ``dry_run``) per mailbox."""
     batch, source = await _batch(db, batch_id)
-    rows = await _mailbox_rows(db, [batch.id])
-    wanted = set(body.mailbox_ids) if body.mailbox_ids is not None else None
-    queued = 0
-    skipped: list[dict[str, str]] = []
-    for mailbox, account, job in rows:
-        if wanted is not None and mailbox.id not in wanted:
-            continue
-        reason = None
-        if account is None:
-            reason = "no destination"
-        elif account.status is AccountStatus.DELETED:
-            reason = "destination deleted"
-        elif source.auth_mode is MigrationAuth.PASSWORD and not mailbox.password_enc:
-            reason = "no password"
-        elif job is not None and job.status in ACTIVE:
-            reason = "already queued or running"
-        if reason or account is None:
-            skipped.append(
-                {"id": str(mailbox.id), "source": mailbox.source_email, "reason": reason or ""}
-            )
-            continue
-        new_job = Job(
-            kind=JobKind.MIGRATE,
-            status=JobStatus.QUEUED,
-            account_id=account.id,
-            created_by=principal.user.id,
-            priority=60 if body.dry_run else 120,  # tests before copies, after backups
-            max_attempts=1 if body.dry_run else 5,
-            params={
-                "batch_id": str(batch.id),
-                "mailbox_id": str(mailbox.id),
-                "source_email": mailbox.source_email,
-                "dry_run": body.dry_run,
-            },
-        )
-        db.add(new_job)
-        await db.flush()
-        mailbox.last_job_id = new_job.id
-        queued += 1
+    queued, skipped = await migration_jobs.queue_copies(
+        db,
+        batch,
+        source,
+        wanted=set(body.mailbox_ids) if body.mailbox_ids is not None else None,
+        dry_run=body.dry_run,
+        created_by=principal.user.id,
+    )
     await _audit(
         db,
         principal,

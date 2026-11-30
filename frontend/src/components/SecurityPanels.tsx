@@ -12,6 +12,7 @@ import type {
 } from "../api/types";
 import { formatDate, formatRelative } from "../utils/format";
 import { SenderBlockButtons } from "./Blocklist";
+import { FirewallBlockButton } from "./Firewall";
 import { LoadView, StatusBadge, errorMessage, useLoad } from "./common";
 import { NoticeBar, type Notice } from "./notices";
 
@@ -275,6 +276,26 @@ export function BlockedIpsPanel({
                               />
                             )
                           )}
+                          {!ip.trusted && (
+                            <>
+                              {" "}
+                              <FirewallBlockButton
+                                ip={ip.ip}
+                                blocked={ip.firewall}
+                                reason={t("firewall.fromLogins")}
+                                onDone={(n) => {
+                                  setNotice(
+                                    n && {
+                                      ok: n.kind === "ok",
+                                      text: n.text,
+                                    },
+                                  );
+                                  reload();
+                                  onChange?.();
+                                }}
+                              />
+                            </>
+                          )}
                         </td>
                       </tr>
                     );
@@ -533,6 +554,21 @@ export function SpamSourcesPanel({
                               <code>{ip.ip}</code>
                               {!compact && ip.ptr && (
                                 <span className="muted"> {ip.ptr}</span>
+                              )}
+                              {!compact && (
+                                <>
+                                  {" "}
+                                  <FirewallBlockButton
+                                    ip={ip.ip}
+                                    blocked={ip.firewall}
+                                    reason={t("firewall.fromSpam")}
+                                    link
+                                    onDone={(n) => {
+                                      done(n);
+                                      reload();
+                                    }}
+                                  />
+                                </>
                               )}
                             </span>
                           ))}

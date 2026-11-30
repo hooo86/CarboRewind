@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { App } from "../App";
@@ -54,6 +54,7 @@ it("lists the locked accounts and unlocks one", async () => {
     "Trusted senders",
     "Spam origin",
     "Blocked IPs",
+    "Firewall (pfSense)",
     "Locked accounts",
     "Sending limits",
     "Blacklists (DNSBL)",
@@ -96,6 +97,91 @@ it("adds a trusted sender", async () => {
   ).toBeInTheDocument();
   const post = calls.find((c) => c.method === "POST");
   expect(post?.url).toBe("/api/mail/trustlist");
+});
+
+it("blocks an address on the firewall and gives the pfBlockerNG URL", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const firewall = {
+    blocks: [
+      {
+        id: "f1",
+        network: "45.1.2.3",
+        reason: "scan",
+        created_by: "admin",
+        created_at: "2026-11-30T08:00:00Z",
+        expires_at: null,
+        expired: false,
+        whitelisted: false,
+      },
+    ],
+    settings: {
+      include_suspended: true,
+      suspended_days: 7,
+      exclude: [],
+      allowed_sources: [],
+      token_set: false,
+      token_hint: null,
+      token_created_at: null,
+      last_fetch: null,
+    },
+    whitelist: ["192.168.3.15"],
+    counts: { manual: 1, automatic: 0, excluded: 0, ipv4: 1, ipv6: 0 },
+    paths: {
+      ipv4: "/api/feeds/firewall/{token}/ipv4.txt",
+      ipv6: "/api/feeds/firewall/{token}/ipv6.txt",
+    },
+  };
+  const calls = fakeApi({
+    "GET /api/auth/me": user("super_admin"),
+    "GET /api/firewall": firewall,
+    "POST /api/firewall/blocks": { status: 201, body: firewall.blocks[0] },
+    "POST /api/firewall/blocks/remove": { status: 204, body: null },
+    "POST /api/firewall/token": { token: "secret-token-value" },
+    "PUT /api/firewall/settings": firewall.settings,
+  });
+  window.history.pushState({}, "", "/blocking?tab=firewall");
+  render(<App />);
+  expect(await screen.findByText("45.1.2.3")).toBeInTheDocument();
+  expect(screen.getByText("192.168.3.15")).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Address or network"), {
+    target: { value: "203.0.113.0/24" },
+  });
+  fireEvent.change(screen.getByLabelText("Duration"), {
+    target: { value: "7" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Block" }));
+  expect(
+    await screen.findByText(/203.0.113.0\/24 is added to the firewall list/),
+  ).toBeInTheDocument();
+  expect(calls.find((c) => c.url === "/api/firewall/blocks")?.body).toEqual({
+    ip: "203.0.113.0/24",
+    reason: null,
+    days: 7,
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Generate the URL" }));
+  const url = (await screen.findByLabelText("IPv4 URL")) as HTMLInputElement;
+  expect(url.value).toBe(
+    `${window.location.origin}/api/feeds/firewall/secret-token-value/ipv4.txt`,
+  );
+  fireEvent.change(
+    screen.getByLabelText(/Addresses allowed to download the list/),
+    { target: { value: "192.168.3.254" } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+      include_suspended: true,
+      suspended_days: 7,
+      exclude: [],
+      allowed_sources: ["192.168.3.254"],
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Unblock" }));
+  await waitFor(() =>
+    expect(
+      calls.find((c) => c.url === "/api/firewall/blocks/remove")?.body,
+    ).toEqual({ ip: "45.1.2.3" }),
+  );
 });
 
 it("is reserved to super administrators", async () => {

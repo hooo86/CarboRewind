@@ -557,6 +557,9 @@ export interface MigrationBatch {
   options: MigrationOptions;
   created_at: string;
   counts: Record<string, number>;
+  auto_sync_minutes?: number | null;
+  auto_sync_at?: string | null;
+  next_sync_at?: string | null;
 }
 
 export type MigrationStatus =
@@ -1107,6 +1110,7 @@ export interface BlockedIp {
   accounts: string[];
   trusted?: boolean;
   pending?: "trust" | "untrust" | null;
+  firewall?: boolean;
 }
 
 export interface IpAction {
@@ -1148,7 +1152,7 @@ export interface LoginSecurity {
 export interface SpamSource {
   domain: string | null;
   count: number;
-  ips: { ip: string; ptr: string | null; count: number }[];
+  ips: { ip: string; ptr: string | null; count: number; firewall?: boolean }[];
   sender_domains: string[];
   senders?: { address: string; count: number; recipients?: string[] }[];
 }
@@ -1227,4 +1231,39 @@ export interface StandbyOverview {
     error: string | null;
     applied_at: string | null;
   }[];
+}
+
+export interface FirewallBlock {
+  id: string;
+  network: string;
+  reason: string | null;
+  created_by: string | null;
+  created_at: string;
+  expires_at: string | null;
+  expired: boolean;
+  whitelisted: boolean;
+}
+
+export interface FirewallFeedSettings {
+  include_suspended: boolean;
+  suspended_days: number;
+  exclude: string[];
+  allowed_sources: string[];
+  token_set: boolean;
+  token_hint: string | null;
+  token_created_at: string | null;
+  last_fetch: {
+    at: string;
+    ip: string | null;
+    family: string;
+    count: number;
+  } | null;
+}
+
+export interface Firewall {
+  blocks: FirewallBlock[];
+  settings: FirewallFeedSettings;
+  whitelist: string[];
+  counts: Record<string, number>;
+  paths: Record<string, string>;
 }
