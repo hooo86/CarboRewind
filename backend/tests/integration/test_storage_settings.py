@@ -260,7 +260,13 @@ def test_manual_backups(api: TestClient, engine: Engine) -> None:
                 )
             )
         )
-        assert len(jobs) == 3 and jobs[0].params == {"backup_type": "incremental", "manual": True}
+        assert len(jobs) == 3
+        params = jobs[0].params
+        assert {k: params[k] for k in ("backup_type", "manual")} == {
+            "backup_type": "incremental",
+            "manual": True,
+        }
+        assert len({j.params["run"] for j in jobs}) == 1  # one alert for the three
         stored = s.get(Policy, uuid.UUID(policy["id"]))
         assert stored is not None and stored.last_run_at == last_run  # schedule untouched
     assert api.post(f"/api/policies/{uuid.uuid4()}/run", json={}, headers=h).status_code == 403

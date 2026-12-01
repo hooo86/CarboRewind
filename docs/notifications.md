@@ -7,7 +7,9 @@ Menu **Paramètres** (super-administrateurs) → *Notifications par e-mail (SMTP
 - Identifiant et mot de passe : le mot de passe est **chiffré** en base avec `CARBOREWIND_SECRET_KEY`
   (générée par `install-server.sh`) et n'est jamais renvoyé par l'API.
 - Expéditeur, destinataires, langue des messages (FR/EN).
-- Événements : job en échec définitif, sauvegarde partielle, restauration incomplète, agent sans contact
+- Événements : job en échec définitif, sauvegarde partielle, sauvegarde de plusieurs boîtes
+  terminée avec des échecs (`backup_run` : un seul message par créneau de politique ou par
+  sauvegarde groupée lancée à la main, au lieu d'une alerte par boîte), restauration incomplète, agent sans contact
   depuis 30 min, résumé quotidien des comptes sans sauvegarde réussie depuis 24 h (heure et fuseau réglables).
 - **Envoyer un e-mail de test** vérifie la configuration immédiatement et affiche l'erreur éventuelle.
 

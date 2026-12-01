@@ -53,6 +53,7 @@ SMTP_KEY = "smtp"
 EVENTS = (
     "job_failed",
     "backup_partial",
+    "backup_run",
     "restore_failed",
     "agent_offline",
     "daily_digest",
@@ -83,6 +84,7 @@ EVENTS = (
 # Events sent to Telegram by default: the ones someone must act on now.
 URGENT_EVENTS = {
     "job_failed",
+    "backup_run",
     "agent_offline",
     "integrity_failed",
     "storage_full",
@@ -258,6 +260,18 @@ TEXTS: dict[str, dict[str, str]] = {
             "La sauvegarde n° {seq} du compte {account} est terminée avec {errors} élément(s) "
             "en erreur. Les autres éléments sont sauvegardés et restaurables.\n"
         ),
+        "backup_run": (
+            "[CarboRewind] Sauvegarde « {name} » : {failed} échec(s), {partial} partielle(s) "
+            "sur {total} boîte(s)"
+        ),
+        "backup_run_body": (
+            "La sauvegarde « {name} » lancée le {started} est terminée.\n\n"
+            "Boîtes : {total}\nRéussies : {ok}\nPartielles : {partial}\nEn échec : {failed}\n"
+            "Annulées : {cancelled}\n\nÉchecs (par erreur) :\n{list}\n\n"
+            "Partielles : {partial_list}\n\n"
+            "Les boîtes en échec seront de nouveau sauvegardées au prochain passage de la "
+            "politique.\n"
+        ),
         "restore_failed": "[CarboRewind] Restauration incomplète vers {account}",
         "restore_failed_body": (
             "La restauration vers {account} s'est terminée avec {failed} élément(s) non "
@@ -432,6 +446,17 @@ TEXTS: dict[str, dict[str, str]] = {
         "job_failed": "[CarboRewind] Failed: {kind} of {account}",
         "job_failed_body": (
             "The {kind} job of {account} failed for good.\n\nError: {error}\nJob: {job}\n"
+        ),
+        "backup_run": (
+            '[CarboRewind] Backup "{name}": {failed} failed, {partial} partial '
+            "out of {total} mailbox(es)"
+        ),
+        "backup_run_body": (
+            'Backup "{name}" started {started} is finished.\n\n'
+            "Mailboxes: {total}\nSucceeded: {ok}\nPartial: {partial}\nFailed: {failed}\n"
+            "Cancelled: {cancelled}\n\nFailures (by error):\n{list}\n\n"
+            "Partial: {partial_list}\n\n"
+            "Failed mailboxes are backed up again at the next run of the policy.\n"
         ),
         "backup_partial": "[CarboRewind] Partial backup of {account}",
         "backup_partial_body": (

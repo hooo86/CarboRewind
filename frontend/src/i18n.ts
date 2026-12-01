@@ -1069,6 +1069,8 @@ export const resources = {
           job_failed:
             "Job en échec définitif (sauvegarde, restauration, purge)",
           backup_partial: "Sauvegarde terminée avec des éléments en erreur",
+          backup_run:
+            "Sauvegarde de plusieurs boîtes terminée avec des échecs (une seule alerte récapitulative)",
           restore_failed: "Restauration avec des éléments non restaurés",
           agent_offline: "Agent sans contact depuis 30 minutes",
           daily_digest:
@@ -3149,6 +3151,8 @@ export const resources = {
         eventNames: {
           job_failed: "Job failed for good (backup, restore, purge)",
           backup_partial: "Backup finished with items in error",
+          backup_run:
+            "Backup of several mailboxes finished with failures (one summary alert)",
           restore_failed: "Restore with items not restored",
           agent_offline: "Agent silent for 30 minutes",
           daily_digest: "Daily digest of accounts not backed up for 24 h",

@@ -24,6 +24,7 @@ const stored: NotificationSettings = {
   events: {
     job_failed: true,
     backup_partial: true,
+    backup_run: true,
     restore_failed: true,
     agent_offline: true,
     daily_digest: false,

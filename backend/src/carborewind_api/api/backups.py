@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from .. import audit
+from .. import audit, backup_runs
 from ..authz import Permission
 from ..db.models import Account, AccountStatus, BackupType, Job, JobKind, JobStatus, Outcome
 from .deps import DbSession, Principal, client_ip, deny, require
@@ -200,6 +200,7 @@ async def queue_backups(
     )
     deleted = [a for a in accounts if a.status is AccountStatus.DELETED]
     todo = [a for a in accounts if a.status is not AccountStatus.DELETED and a.id not in busy]
+    run = backup_runs.manual_run() if len(todo) > 1 else None
     db.add_all(
         Job(
             kind=JobKind.BACKUP,
@@ -208,7 +209,12 @@ async def queue_backups(
             policy_id=policy_id,
             created_by=principal.user.id,
             priority=priority,
-            params={"backup_type": backup_type.value, "manual": True},
+            # Several mailboxes: one alert for all of them (backup_runs).
+            params={
+                "backup_type": backup_type.value,
+                "manual": True,
+                **({"run": run} if run else {}),
+            },
         )
         for a in todo
     )

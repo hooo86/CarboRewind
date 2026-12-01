@@ -6,6 +6,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ## [Unreleased]
 
 ### Fixed
+- **Agent : `AUTH_EXPIRED` sur toutes les boîtes jusqu'au redémarrage de l'agent.** Les clients
+  HTTP gardaient les cookies de session envoyés par Carbonio (`ZM_ADMIN_AUTH_TOKEN`…) et les
+  renvoyaient avec chaque requête ; une fois ce cookie expiré (12 h), Carbonio refusait tout,
+  même avec un jeton neuf. L'agent ne garde plus aucun cookie : il envoie toujours son jeton.
+- **Une seule alerte par sauvegarde lancée** : les boîtes d'un même créneau de politique, ou
+  d'une sauvegarde de plusieurs boîtes lancée à la main, ne déclenchent plus une alerte
+  « job en échec » ou « sauvegarde partielle » chacune. Une fois toutes terminées, un seul
+  message `backup_run` récapitule le lancement (réussies, partielles, en échec), avec les échecs
+  regroupés par erreur. Une boîte sauvegardée seule garde son alerte.
+- Agent : la durée maximale du mot de passe est lue dans `zimbraPasswordMaxAge`.
 - **Agent : jeton Carbonio expiré** (`service.AUTH_EXPIRED`, `AUTH_REQUIRED`, ou cookie refusé
   en REST) en cours de migration, de sauvegarde ou de restauration — Carbonio redémarré, jetons
   révoqués : l'agent s'authentifie de nouveau et refait l'appel une fois, au lieu d'échouer.

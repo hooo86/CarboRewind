@@ -1097,7 +1097,7 @@ async def complete(
         for item_id, i in body.added.items()
     )
     await _apply_folders(db, account.id, seq, body.folders)
-    if body.errors:
+    if body.errors and not job.params.get("run"):  # in a run: part of its summary
         await notify(
             db,
             "backup_partial",
@@ -1734,6 +1734,8 @@ async def _notify_failure(db: DbSession, job: Job) -> None:
         return
     if job.kind is JobKind.ARCHIVE:
         await archiving.finish_run(db, job, datetime.now(UTC))
+    if job.kind is JobKind.BACKUP and job.params.get("run"):
+        return  # one summary for the whole run (backup_runs), not one alert per mailbox
     account = await db.get(Account, job.account_id) if job.account_id else None
     await notify(
         db,

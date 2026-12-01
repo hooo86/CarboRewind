@@ -26,6 +26,7 @@ import { TimezoneSelect } from "../components/TimezoneSelect";
 export const EVENTS = [
   "job_failed",
   "backup_partial",
+  "backup_run",
   "restore_failed",
   "agent_offline",
   "daily_digest",

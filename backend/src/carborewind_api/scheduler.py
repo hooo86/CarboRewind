@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from . import (
     archiving,
     audit,
+    backup_runs,
     blacklist,
     firewall,
     mail_traffic,
@@ -143,7 +144,11 @@ async def _queue_slot(
                 "account_id": account,
                 "policy_id": policy.id,
                 "priority": policy.priority,
-                "params": {"backup_type": backup_type.value},
+                "params": {
+                    "backup_type": backup_type.value,
+                    # One alert for the whole slot (backup_runs), not one per mailbox.
+                    "run": f"{prefix}:{policy.id}:{slot_utc:%Y%m%dT%H%M}",
+                },
                 "idempotency_key": f"{prefix}:{policy.id}:{slot_utc:%Y%m%dT%H%M}:{account}",
             }
             for account in accounts
@@ -392,6 +397,7 @@ async def tick(db: AsyncSession, now: datetime, *, retention: bool = True) -> Ti
     report.jobs_queued += archived
     report.errors.extend(errors)
     report.notifications_queued = await periodic_alerts(db, now)
+    report.notifications_queued += await backup_runs.notify_finished(db, now)
     await enqueue_replicate(db, now, report)
     report.jobs_queued += await standby.enqueue_due(db, now)
     report.verify_jobs = await monitoring.enqueue_verify(db, now)

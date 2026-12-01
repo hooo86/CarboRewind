@@ -357,3 +357,31 @@ def test_non_json_answers_are_explained(tmp_path: Path) -> None:
         page(200).invoke("AddMsg", "urn:zimbraMail")
     assert other.value.code == "client.BAD_RESPONSE"
     assert "HTTP 200" in str(other.value) and "Request Entity Too Large" in str(other.value)
+
+
+def test_session_cookies_from_carbonio_are_never_sent_back(tmp_path: Path) -> None:
+    """A stale ZM_ADMIN_AUTH_TOKEN cookie made every request fail with AUTH_EXPIRED."""
+    import httpx
+
+    from carborewind_agent.carbonio.factory import no_cookies
+
+    seen: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("cookie"))
+        return httpx.Response(
+            200,
+            headers={"Set-Cookie": "ZM_ADMIN_AUTH_TOKEN=stale; Path=/; Secure"},
+            json={},
+        )
+
+    client = httpx.Client(
+        base_url="https://mail.example.test:7071",
+        transport=httpx.MockTransport(handler),
+        cookies=no_cookies(),
+    )
+    client.post("/service/admin/soap")
+    client.post("/service/admin/soap")
+    client.get("/home/x", headers={"Cookie": "ZM_AUTH_TOKEN=explicit"})
+    assert seen == [None, None, "ZM_AUTH_TOKEN=explicit"]
+    assert len(client.cookies) == 0
