@@ -45,6 +45,8 @@ services:
       - pki:/var/lib/carborewind/pki
       # Copy of .env and tls/ (install-server.sh), included in the encrypted server backup.
       - ./server-state:/etc/carborewind-server:ro
+      # Agent package for Reconstruction (the page checks it is there).
+      - ./agent-dist:/opt/carborewind/agent-dist:ro
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
