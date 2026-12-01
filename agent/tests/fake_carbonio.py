@@ -257,7 +257,7 @@ class FakeCarbonio:
                     "name": "default",
                     "a": [
                         {"n": "zimbraMailQuota", "_content": "0"},
-                        {"n": "zimbraPasswordMaxAgeDays", "_content": "90"},
+                        {"n": "zimbraPasswordMaxAge", "_content": "90"},
                     ],
                 },
                 {

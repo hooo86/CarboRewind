@@ -187,7 +187,7 @@ sudo cat /var/lib/carborewind/cert/status.json
 
 L'inventaire relève, pour chaque boîte, la date du dernier changement de mot de passe
 (`zimbraPasswordModifiedTime`, à défaut la date de création) et la durée maximale
-(`zimbraPasswordMaxAgeDays` du compte, sinon de sa classe de service ; 0 = n'expire jamais).
+(`zimbraPasswordMaxAge` du compte, sinon de sa classe de service ; 0 = n'expire jamais).
 CarboRewind en déduit la date d'expiration, affichée sur la fiche du compte et dans la colonne
 « Expiration du mot de passe » de la liste des comptes.
 

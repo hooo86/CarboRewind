@@ -133,7 +133,7 @@ def account_payload(
         },
     }
     # Password: its own maximum age, else its class of service's (0: never expires).
-    own_age = _first(a.attrs, "zimbraPasswordMaxAgeDays")
+    own_age = _first(a.attrs, "zimbraPasswordMaxAge")
     if own_age and own_age.isdigit():
         max_age: int | None = int(own_age)
     elif password_age is not None:

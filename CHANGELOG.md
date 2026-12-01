@@ -31,7 +31,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   les boîtes du lot toutes les N minutes, heures ou jours (15 minutes à 7 jours), jamais pendant
   qu'une copie du lot est en cours ; notification seulement en cas d'échec.
 - **Mots de passe des boîtes** : l'inventaire relève la date du dernier changement et la durée
-  maximale (`zimbraPasswordModifiedTime`, `zimbraPasswordMaxAgeDays` du compte ou de sa classe
+  maximale (`zimbraPasswordModifiedTime`, `zimbraPasswordMaxAge` du compte ou de sa classe
   de service) ; colonne « Expiration du mot de passe », filtre prêt à l'emploi, alerte du
   tableau de bord, ligne de la Supervision et notification quotidienne `password_expiring`
   (seuil réglable, 7 jours par défaut, migration 0025). **Réinitialisation** depuis la fiche du

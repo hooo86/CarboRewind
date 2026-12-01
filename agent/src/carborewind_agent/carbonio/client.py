@@ -43,7 +43,7 @@ INVENTORY_ATTRS = (
     "zimbraCreateTimestamp",
     # Password age (the maximum age usually comes from the class of service).
     "zimbraPasswordModifiedTime",
-    "zimbraPasswordMaxAgeDays",
+    "zimbraPasswordMaxAge",
     "zimbraPasswordMustChange",
     # Profile (LDAP / Carbonio admin console "contact" fields).
     "title",
@@ -476,7 +476,7 @@ class CarbonioClient:
         resp = self._admin.invoke("GetAllCos", NS_ADMIN, {}, token=self._admin_token_r)
         out: dict[str, int] = {}
         for c in resp.get("cos", []):
-            days = (_attrs(c).get("zimbraPasswordMaxAgeDays") or [""])[0]
+            days = (_attrs(c).get("zimbraPasswordMaxAge") or [""])[0]
             value = int(days) if days.isdigit() else 0
             out[c["id"]] = value
             if c.get("name") == "default":
