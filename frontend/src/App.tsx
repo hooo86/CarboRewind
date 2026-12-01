@@ -22,6 +22,7 @@ import { PoliciesPage } from "./pages/PoliciesPage";
 import { RestorePage } from "./pages/RestorePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { BlockingPage } from "./pages/BlockingPage";
+import { RebuildPage } from "./pages/RebuildPage";
 import { StandbyPage } from "./pages/StandbyPage";
 import { UsersPage } from "./pages/UsersPage";
 
@@ -51,6 +52,7 @@ export function AppRoutes() {
         <Route path="logs" element={<LogsPage />} />
         <Route path="users" element={<UsersPage />} />
         <Route path="standby" element={<StandbyPage />} />
+        <Route path="rebuild" element={<RebuildPage />} />
         <Route path="blocking" element={<BlockingPage />} />
         <Route path="me" element={<AccountSecurityPage />} />
         <Route path="migrations/:id" element={<MigrationBatchPage />} />

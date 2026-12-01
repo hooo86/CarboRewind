@@ -1294,3 +1294,57 @@ export interface ServerBackup {
   copy2: boolean;
   runs: ServerBackupRun[];
 }
+
+export interface RebuildStep {
+  status: string;
+  log: string[];
+  error: string | null;
+  started?: string;
+  finished?: string;
+}
+
+export interface RebuildState {
+  status: string;
+  target?: { ip: string; hostname: string; username: string; port: number };
+  steps?: Record<string, RebuildStep>;
+  current?: string | null;
+  error?: string | null;
+  created_by?: string;
+  created_at?: string;
+  agent_name?: string;
+  progress?: {
+    total: number;
+    done: number;
+    failed: number;
+    pending_jobs: number;
+    remaining: number;
+    agent_active: boolean;
+  };
+}
+
+export interface RebuildInfo {
+  state: RebuildState;
+  defaults: {
+    hostname: string | null;
+    domains: string[];
+    api_host: string | null;
+    api_ip: string | null;
+    packages: string[];
+    agent_package: boolean;
+    storage_ready: boolean;
+    copy2: boolean;
+    accounts: number;
+  };
+  steps: { id: string; label: string }[];
+}
+
+export interface RebuildCheck {
+  fingerprint: string | null;
+  key_type?: string | null;
+  system: string;
+  memory_gb: number;
+  disk_gb: number;
+  carbonio_installed: boolean;
+  current_hostname: string;
+  problems: string[];
+}

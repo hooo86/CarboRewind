@@ -68,7 +68,7 @@ if [ "$SRC" != "$(cd "$INSTALL_DIR" && pwd)" ]; then
         cp -a "$SRC/$part" "$INSTALL_DIR/$part.new"
         # Keep the generated secrets and TLS files of a previous installation.
         if [ "$part" = deploy ] && [ -d "$INSTALL_DIR/deploy" ]; then
-            for keep in .env tls; do
+            for keep in .env tls agent-dist; do
                 [ -e "$INSTALL_DIR/deploy/$keep" ] && cp -a "$INSTALL_DIR/deploy/$keep" "$INSTALL_DIR/deploy.new/"
             done
         fi
@@ -176,6 +176,24 @@ cp -a tls server-state/tls
 chown -R 10001:10001 server-state/tls
 chmod -R u=rwX,go= server-state/tls
 
+# Reconstruction (menu of the interface) installs this package on the new Carbonio VM.
+mkdir -p agent-dist
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [ -d "$SRC/.git" ]; then
+    say "building the agent package for Reconstruction (as $SUDO_USER)"
+    if sudo -u "$SUDO_USER" -H bash -c 'cd "$1" && rm -f dist/carborewind-agent_*.deb \
+            && deploy/packaging/agent/build-deb.sh dist' _ "$SRC" >/dev/null 2>&1; then
+        rm -f agent-dist/carborewind-agent_*.deb
+        cp "$SRC"/dist/carborewind-agent_*_amd64.deb agent-dist/
+        echo "    $(basename "$(ls agent-dist/carborewind-agent_*_amd64.deb)")"
+    else
+        echo "    warning: the agent package could not be built (uv missing?)." >&2
+        echo "    Reconstruction needs it: build it with deploy/packaging/agent/build-deb.sh" >&2
+        echo "    and copy the .deb into $INSTALL_DIR/deploy/agent-dist/" >&2
+    fi
+fi
+chmod 755 agent-dist
+chmod 644 agent-dist/*.deb 2>/dev/null || true
+
 say "building images (first run: several minutes)"
 "${COMPOSE[@]}" build --pull
 
@@ -209,7 +227,7 @@ say "starting the whole stack"
 # nginx keeps the certificate it loaded at startup, and its bind mount still points to the
 # deploy/ directory replaced above: recreate it so a new or renewed certificate (re-run with
 # another --server-name, --tls-cert or --local-ca) is actually served.
-"${COMPOSE[@]}" up -d --force-recreate --no-deps proxy api
+"${COMPOSE[@]}" up -d --force-recreate --no-deps proxy api scheduler
 
 say "health check"
 for _ in $(seq 1 30); do

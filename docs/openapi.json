@@ -1,6 +1,43 @@
 {
   "components": {
     "schemas": {
+      "Access": {
+        "additionalProperties": false,
+        "properties": {
+          "ip": {
+            "maxLength": 64,
+            "title": "Ip",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "port": {
+            "default": 22,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          },
+          "username": {
+            "default": "root",
+            "maxLength": 32,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ip",
+          "password"
+        ],
+        "title": "Access",
+        "type": "object"
+      },
       "AccountDetail": {
         "properties": {
           "domain": {
@@ -7395,6 +7432,38 @@
         "title": "RestoreTestOut",
         "type": "object"
       },
+      "ResumeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "repository_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 200,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repository Key"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "ResumeIn",
+        "type": "object"
+      },
       "RetentionIn": {
         "additionalProperties": false,
         "properties": {
@@ -8716,6 +8785,92 @@
           "snapshot_id"
         ],
         "title": "StandbyResultIn",
+        "type": "object"
+      },
+      "StartIn": {
+        "additionalProperties": false,
+        "properties": {
+          "api_ip": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Ip"
+          },
+          "fingerprint": {
+            "maxLength": 100,
+            "minLength": 10,
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "hostname": {
+            "maxLength": 253,
+            "title": "Hostname",
+            "type": "string"
+          },
+          "ip": {
+            "maxLength": 64,
+            "title": "Ip",
+            "type": "string"
+          },
+          "packages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packages"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "port": {
+            "default": 22,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          },
+          "repository_key": {
+            "format": "password",
+            "maxLength": 200,
+            "minLength": 10,
+            "title": "Repository Key",
+            "type": "string",
+            "writeOnly": true
+          },
+          "username": {
+            "default": "root",
+            "maxLength": 32,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ip",
+          "password",
+          "hostname",
+          "fingerprint",
+          "repository_key"
+        ],
+        "title": "StartIn",
         "type": "object"
       },
       "StartRequest": {
@@ -17560,6 +17715,209 @@
         "summary": "Policy Runs",
         "tags": [
           "policies"
+        ]
+      }
+    },
+    "/api/rebuild": {
+      "get": {
+        "operationId": "get_rebuild_api_rebuild_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Rebuild Api Rebuild Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Rebuild",
+        "tags": [
+          "rebuild"
+        ]
+      }
+    },
+    "/api/rebuild/cancel": {
+      "post": {
+        "description": "Stop after the step in progress (a running command on the VM is not killed).",
+        "operationId": "cancel_api_rebuild_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Api Rebuild Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "rebuild"
+        ]
+      }
+    },
+    "/api/rebuild/check": {
+      "post": {
+        "description": "Connect once: host key fingerprint (to confirm), system, memory, disk.",
+        "operationId": "check_api_rebuild_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Access"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Check Api Rebuild Check Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "rebuild"
+        ]
+      }
+    },
+    "/api/rebuild/finish": {
+      "post": {
+        "description": "Forget the rebuild (after the switch-over, or to start again from scratch).",
+        "operationId": "finish_api_rebuild_finish_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Finish Api Rebuild Finish Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Finish",
+        "tags": [
+          "rebuild"
+        ]
+      }
+    },
+    "/api/rebuild/resume": {
+      "post": {
+        "description": "Start again at the step that did not finish (the finished ones are skipped).",
+        "operationId": "resume_api_rebuild_resume_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResumeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Resume Api Rebuild Resume Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume",
+        "tags": [
+          "rebuild"
+        ]
+      }
+    },
+    "/api/rebuild/start": {
+      "post": {
+        "description": "Queue the rebuild; the scheduler starts it within a minute.",
+        "operationId": "start_api_rebuild_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Start Api Rebuild Start Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "rebuild"
         ]
       }
     },

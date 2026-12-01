@@ -29,8 +29,8 @@ from .api import mail as mail_api
 from .api import migrations as migrations_api
 from .api import monitoring as monitoring_api
 from .api import policies as policies_api
+from .api import rebuild_api, server_backup_api, settings_api, standby_api
 from .api import restores as restores_api
-from .api import server_backup_api, settings_api, standby_api
 from .api import users as users_api
 from .api import views as views_api
 from .auth.ldap import LdapAuthenticator
@@ -170,6 +170,7 @@ def create_app(settings: Settings | None = None, checks: dict[str, Check] | None
     app.include_router(firewall_api.router)
     app.include_router(firewall_api.feed_router)
     app.include_router(server_backup_api.router)
+    app.include_router(rebuild_api.router)
     app.include_router(monitoring_api.router)
     app.include_router(archives_api.router)
     app.include_router(logs_api.router)

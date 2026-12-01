@@ -21,6 +21,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   révoqués : l'agent s'authentifie de nouveau et refait l'appel une fois, au lieu d'échouer.
 
 ### Added
+- **Reconstruction du serveur Carbonio depuis l'interface** (menu Reconstruction) : avec
+  l'adresse d'une VM Ubuntu neuve, un compte SSH et son mot de passe, et la clé du dépôt,
+  CarboRewind installe Carbonio CE, recrée les domaines et son compte de service, installe
+  l'agent, monte le NAS, vérifie les sauvegardes, enrôle l'agent en secours et recrée chaque boîte
+  depuis sa dernière sauvegarde ; il ne reste qu'à basculer. Empreinte SSH à confirmer, secrets
+  chiffrés puis seulement en mémoire, journaux masqués, reprise à l'étape en échec. L'inventaire
+  rattache à son historique un compte recréé sous la même adresse avec un nouvel identifiant.
+  Voir `docs/rebuild.md` (à tester d'abord sur une VM de test).
 - **Sauvegarde du serveur CarboRewind** (Paramètres → Sauvegarde du serveur, migration 0027) :
   archive chiffrée de la base, du `.env`, de `tls/` et de l'autorité des agents, programmée
   (tous les jours à 2 h 20 par défaut) ou à la demande, déposée par l'agent sur le NAS 01

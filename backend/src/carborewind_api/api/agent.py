@@ -341,6 +341,20 @@ async def inventory(body: InventoryIn, agent: CurrentAgent, db: DbSession) -> In
             select(Account).where(Account.carbonio_id.in_([a.carbonio_id for a in body.accounts]))
         )
     }
+    # A rebuilt Carbonio may give an account a new id: the same address, whose old id is no
+    # longer reported, is the same mailbox. It keeps its history of backups.
+    incoming = {a.carbonio_id for a in body.accounts}
+    unknown = {a.email.lower(): a.carbonio_id for a in body.accounts if a.carbonio_id not in known}
+    if unknown:
+        for moved in await db.scalars(
+            select(Account).where(
+                Account.email.in_(list(unknown)),
+                Account.status != AccountStatus.DELETED,
+                Account.carbonio_id.not_in(incoming),
+            )
+        ):
+            moved.carbonio_id = unknown[moved.email]
+            known[moved.carbonio_id] = moved
     created = updated = 0
     for a in body.accounts:
         status_ = _STATUS_MAP.get(a.status.lower(), AccountStatus.ACTIVE)

@@ -37,6 +37,7 @@ from . import (
     mail_traffic,
     migration_jobs,
     monitoring,
+    rebuild,
     restore_test,
     server_backup,
     standby,
@@ -431,7 +432,24 @@ async def run_forever(
     """Tick every ``interval`` seconds; retention and purge every ``retention_every`` ticks."""
     stop = stop or asyncio.Event()
     count = 0
+    rebuild_task: asyncio.Task[None] | None = None
+    if settings is not None:
+        # A rebuild cut by a restart of the scheduler cannot resume by itself: its password
+        # was only in memory.
+        async with factory() as db, db.begin():
+            state = await rebuild.load(db)
+            if state.get("status") == "running":
+                state["status"], state["error"] = "interrupted", "scheduler restarted"
+                await rebuild.save(db, state)
     while not stop.is_set():
+        if settings is not None and (rebuild_task is None or rebuild_task.done()):
+            try:
+                async with factory() as db:
+                    queued = (await rebuild.load(db)).get("status") == "queued"
+                if queued:
+                    rebuild_task = asyncio.create_task(rebuild.run(factory, settings))
+            except Exception:
+                log.exception("rebuild: cannot start")
         try:
             async with factory() as db, db.begin():
                 report = await tick(db, datetime.now(UTC), retention=count % retention_every == 0)

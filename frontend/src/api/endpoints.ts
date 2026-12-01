@@ -10,6 +10,9 @@ import type {
   PolicyRun,
   SavedView,
   ArchivedMailbox,
+  RebuildCheck,
+  RebuildInfo,
+  RebuildState,
   RestoreTests,
   ServerBackup,
   ServerBackupRun,
@@ -479,6 +482,33 @@ export const api = {
       "GET",
       "/api/settings/telegram/chats",
     ),
+  rebuild: () => request<RebuildInfo>("GET", "/api/rebuild"),
+  rebuildCheck: (body: {
+    ip: string;
+    port: number;
+    username: string;
+    password: string;
+  }) => request<RebuildCheck>("POST", "/api/rebuild/check", body),
+  rebuildStart: (body: {
+    ip: string;
+    port: number;
+    username: string;
+    password: string;
+    hostname: string;
+    api_ip: string | null;
+    fingerprint: string;
+    repository_key: string;
+    packages: string[];
+  }) => request<{ state: RebuildState }>("POST", "/api/rebuild/start", body),
+  rebuildResume: (password: string, repositoryKey: string | null) =>
+    request<{ state: RebuildState }>("POST", "/api/rebuild/resume", {
+      password,
+      repository_key: repositoryKey,
+    }),
+  rebuildCancel: () =>
+    request<{ state: RebuildState }>("POST", "/api/rebuild/cancel"),
+  rebuildFinish: () =>
+    request<{ state: RebuildState }>("POST", "/api/rebuild/finish"),
   serverBackup: () => request<ServerBackup>("GET", "/api/server-backup"),
   saveServerBackup: (body: {
     enabled: boolean;

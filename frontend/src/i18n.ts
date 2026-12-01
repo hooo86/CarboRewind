@@ -761,7 +761,80 @@ export const resources = {
         users: "Comptes d'accès",
         me: "Mon compte",
         standby: "Serveur de secours",
+        rebuild: "Reconstruction",
         blocking: "Blocages",
+      },
+      rebuild: {
+        title: "Reconstruction du serveur Carbonio",
+        intro:
+          "Après la perte du serveur Carbonio : CarboRewind installe Carbonio CE sur une VM Ubuntu neuve, y recrée les domaines, installe son agent avec la clé du dépôt, monte le NAS et recrée chaque boîte depuis sa dernière sauvegarde. Il ne reste qu'à basculer.",
+        noStorage:
+          "Les sauvegardes ne sont pas sur un NAS : un nouveau serveur ne peut pas les relire.",
+        toStorage: "Paramètres → Stockage",
+        noPackage:
+          "Le paquet de l'agent est absent du serveur CarboRewind : relancez install-server.sh (il le construit dans deploy/agent-dist).",
+        vmTitle: "1. Nouvelle VM",
+        vmHelp:
+          "Une VM Ubuntu 22.04 ou 24.04 fraîchement installée (8 Go de mémoire, 40 Go libres au moins), joignable en SSH depuis le serveur CarboRewind. Le compte doit être root, ou pouvoir le devenir avec sudo. Le mot de passe ne sert qu'à cette reconstruction : il n'est ni enregistré en clair, ni journalisé.",
+        ip: "Adresse IP",
+        port: "Port SSH",
+        username: "Utilisateur",
+        password: "Mot de passe",
+        test: "Tester la connexion",
+        checkResult:
+          "{{system}} — {{memory}} Go de mémoire, {{disk}} Go libres — nom actuel : {{hostname}}.",
+        carbonioThere:
+          "Carbonio semble déjà installé sur cette VM : les étapes déjà faites seront vérifiées, pas refaites.",
+        fingerprint: "Empreinte de la clé SSH de la VM ({{type}}) :",
+        fingerprintOk:
+          "J'ai vérifié que c'est bien l'empreinte de la nouvelle VM (commande ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub sur sa console)",
+        carbonioTitle: "2. Serveur Carbonio à recréer",
+        hostname: "Nom complet du serveur",
+        apiIp: "Adresse de {{host}} vue par la VM",
+        domains: "Domaines recréés : {{list}}.",
+        key: "Clé du dépôt (contenu de repository.key)",
+        keyHelp:
+          "La clé gardée en séquestre lors de l'installation. Elle est transmise à la VM puis effacée de CarboRewind.",
+        packages: "Paquets Carbonio installés (avancé)",
+        warning:
+          "La VM est entièrement configurée : nom d'hôte, mises à jour, Carbonio CE. N'utilisez pas une machine qui sert déjà. Comptez 1 à 2 heures, plus le temps de recréer les boîtes.",
+        start: "Lancer la reconstruction",
+        confirm:
+          "Installer Carbonio et reconstruire {{hostname}} sur {{ip}} ? Toute la VM est configurée.",
+        started: "Reconstruction lancée : elle démarre dans la minute.",
+        progressTitle: "Reconstruction de {{hostname}} sur {{ip}}",
+        startedBy: "Lancée par {{user}} le {{date}}.",
+        status: {
+          queued: "En attente",
+          running: "En cours",
+          failed: "En échec",
+          interrupted: "Interrompue",
+          cancelled: "Annulée",
+          ready: "Prête à basculer",
+        },
+        stepStatus: {
+          pending: "à faire",
+          running: "en cours",
+          done: "fait",
+          failed: "échec",
+        },
+        logOf: "Journal : {{step}}",
+        replay:
+          "Boîtes recréées : {{done}} sur {{total}} ({{failed}} en échec, {{pending}} en file).",
+        resumeHelp:
+          "Corrigez le problème si besoin (sur la console de la VM), puis reprenez : les étapes déjà faites sont sautées. La clé du dépôt n'est nécessaire que si l'agent n'est pas encore installé.",
+        keyAgain: "Clé du dépôt (si l'agent n'est pas encore installé)",
+        resume: "Reprendre",
+        resumed: "Reconstruction relancée : elle reprend dans la minute.",
+        readyTitle: "Toutes les boîtes sont recréées sur le nouveau serveur.",
+        readyHelp:
+          "Faites pointer le courrier vers lui (NAT de pfSense ou DNS), puis basculez : le nouveau serveur devient le serveur principal et les sauvegardes reprennent. Les comptes ont un mot de passe aléatoire : réinitialisez-les depuis la fiche de chaque compte.",
+        toStandby: "Serveur de secours → Basculer",
+        cancel: "Annuler",
+        cancelConfirm: "Arrêter la reconstruction après l'étape en cours ?",
+        finish: "Terminer",
+        finishConfirm:
+          "Effacer le suivi de cette reconstruction ? (La VM n'est pas modifiée.)",
       },
       serverBackup: {
         title: "Sauvegarde du serveur CarboRewind",
@@ -2849,7 +2922,79 @@ export const resources = {
         users: "Access accounts",
         me: "My account",
         standby: "Standby server",
+        rebuild: "Rebuild",
         blocking: "Blocking",
+      },
+      rebuild: {
+        title: "Rebuild the Carbonio server",
+        intro:
+          "After losing the Carbonio server: CarboRewind installs Carbonio CE on a new Ubuntu VM, recreates the domains, installs its agent with the repository key, mounts the NAS and recreates every mailbox from its latest backup. Then you switch over.",
+        noStorage:
+          "The backups are not on a NAS: a new server cannot read them.",
+        toStorage: "Settings → Storage",
+        noPackage:
+          "The agent package is missing on the CarboRewind server: re-run install-server.sh (it builds it into deploy/agent-dist).",
+        vmTitle: "1. New VM",
+        vmHelp:
+          "A freshly installed Ubuntu 22.04 or 24.04 VM (8 GB of memory, 40 GB free at least), reachable over SSH from the CarboRewind server. The account must be root, or able to become root with sudo. The password is used for this rebuild only: never stored in clear, never logged.",
+        ip: "IP address",
+        port: "SSH port",
+        username: "User",
+        password: "Password",
+        test: "Test the connection",
+        checkResult:
+          "{{system}} — {{memory}} GB of memory, {{disk}} GB free — current name: {{hostname}}.",
+        carbonioThere:
+          "Carbonio seems already installed on this VM: the steps already done are checked, not done again.",
+        fingerprint: "Fingerprint of the VM's SSH key ({{type}}):",
+        fingerprintOk:
+          "I checked that this is the new VM's fingerprint (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub on its console)",
+        carbonioTitle: "2. Carbonio server to recreate",
+        hostname: "Full server name",
+        apiIp: "Address of {{host}} seen by the VM",
+        domains: "Domains recreated: {{list}}.",
+        key: "Repository key (content of repository.key)",
+        keyHelp:
+          "The key kept in escrow at the installation. It is sent to the VM, then erased from CarboRewind.",
+        packages: "Carbonio packages installed (advanced)",
+        warning:
+          "The whole VM is configured: host name, updates, Carbonio CE. Do not use a machine already in use. Allow 1 to 2 hours, plus the time to recreate the mailboxes.",
+        start: "Start the rebuild",
+        confirm:
+          "Install Carbonio and rebuild {{hostname}} on {{ip}}? The whole VM is configured.",
+        started: "Rebuild queued: it starts within a minute.",
+        progressTitle: "Rebuild of {{hostname}} on {{ip}}",
+        startedBy: "Started by {{user}} on {{date}}.",
+        status: {
+          queued: "Queued",
+          running: "Running",
+          failed: "Failed",
+          interrupted: "Interrupted",
+          cancelled: "Cancelled",
+          ready: "Ready to switch over",
+        },
+        stepStatus: {
+          pending: "to do",
+          running: "running",
+          done: "done",
+          failed: "failed",
+        },
+        logOf: "Log: {{step}}",
+        replay:
+          "Mailboxes recreated: {{done}} of {{total}} ({{failed}} failed, {{pending}} queued).",
+        resumeHelp:
+          "Fix the problem if needed (on the VM's console), then resume: the steps already done are skipped. The repository key is needed only while the agent is not installed.",
+        keyAgain: "Repository key (if the agent is not installed yet)",
+        resume: "Resume",
+        resumed: "Rebuild queued again: it resumes within a minute.",
+        readyTitle: "Every mailbox is recreated on the new server.",
+        readyHelp:
+          "Point the mail to it (pfSense NAT or DNS), then switch over: the new server becomes the primary one and the backups resume. The accounts have a random password: reset them from each account's page.",
+        toStandby: "Standby server → Switch over",
+        cancel: "Cancel",
+        cancelConfirm: "Stop the rebuild after the step in progress?",
+        finish: "Finish",
+        finishConfirm: "Forget this rebuild? (The VM is not changed.)",
       },
       serverBackup: {
         title: "CarboRewind server backup",

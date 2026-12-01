@@ -2327,3 +2327,20 @@ table.accounts td.wrap-text {
   align-items: flex-start;
   gap: 0.2rem;
 }
+
+/* Reconstruction: steps and the log of the step in progress */
+ol.steps {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.3rem;
+}
+pre.log {
+  max-height: 22rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--surface-2, rgba(127, 127, 127, 0.08));
+  padding: 0.6rem;
+  border-radius: 6px;
+}
