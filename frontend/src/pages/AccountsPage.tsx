@@ -998,7 +998,12 @@ export function AccountsPage() {
 
   return (
     <>
-      <h1>{t("accounts.title")}</h1>
+      <div className="toolbar">
+        <h1 className="grow">{t("accounts.title")}</h1>
+        <Link className="button secondary small" to="/contacts-export">
+          {t("contactsExport.button")}
+        </Link>
+      </div>
       <div className="searchbar">
         <form
           role="search"
@@ -1228,6 +1233,17 @@ export function AccountsPage() {
               {t("accounts.createPolicy")}
             </button>
           )}
+          <button
+            type="button"
+            className="small secondary"
+            onClick={() =>
+              navigate("/contacts-export", {
+                state: { emails: selection.map((a) => a.email) },
+              })
+            }
+          >
+            {t("contactsExport.fromSelection")}
+          </button>
           {canManageSettings && (
             <button
               type="button"

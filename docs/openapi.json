@@ -3221,6 +3221,88 @@
         "title": "EnrollResponse",
         "type": "object"
       },
+      "ExportIn": {
+        "additionalProperties": false,
+        "properties": {
+          "account_emails": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Account Emails",
+            "type": "array"
+          },
+          "account_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Account Ids",
+            "type": "array"
+          },
+          "category": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Category",
+            "type": "string"
+          },
+          "domain_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Domain Ids",
+            "type": "array"
+          },
+          "encoding": {
+            "default": "utf-8",
+            "enum": [
+              "utf-8",
+              "windows-1252"
+            ],
+            "title": "Encoding",
+            "type": "string"
+          },
+          "exclude_automated": {
+            "default": true,
+            "title": "Exclude Automated",
+            "type": "boolean"
+          },
+          "exclude_internal": {
+            "default": true,
+            "title": "Exclude Internal",
+            "type": "boolean"
+          },
+          "include_aliases": {
+            "default": false,
+            "title": "Include Aliases",
+            "type": "boolean"
+          },
+          "min_messages": {
+            "default": 1,
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Min Messages",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          }
+        },
+        "title": "ExportIn",
+        "type": "object"
+      },
       "Facets": {
         "properties": {
           "cos": {
@@ -14559,6 +14641,40 @@
         "summary": "Start Bulk Backup",
         "tags": [
           "backups"
+        ]
+      }
+    },
+    "/api/contacts/export": {
+      "post": {
+        "operationId": "export_contacts_api_contacts_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Contacts",
+        "tags": [
+          "contacts"
         ]
       }
     },

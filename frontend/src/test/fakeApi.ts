@@ -9,7 +9,11 @@ export interface Call {
   body: unknown;
 }
 
-type Handler = (call: Call) => { status?: number; body?: unknown } | undefined;
+type Handler = (
+  call: Call,
+) =>
+  | { status?: number; body?: unknown; headers?: Record<string, string> }
+  | undefined;
 
 function isSpec(route: unknown): route is { status: number; body: unknown } {
   return (
@@ -36,10 +40,12 @@ export function fakeApi(routes: Record<string, Handler | object>) {
     const route = routes[`${method} ${path}`];
     let status = 404;
     let body: unknown = { detail: "not found" };
+    let headers: Record<string, string> = {};
     if (typeof route === "function") {
       const out = (route as Handler)(call) ?? {};
       status = out.status ?? 200;
       body = out.body;
+      headers = out.headers ?? {};
     } else if (isSpec(route)) {
       status = route.status;
       body = route.body;
@@ -51,6 +57,8 @@ export function fakeApi(routes: Record<string, Handler | object>) {
       ok: status >= 200 && status < 300,
       status,
       statusText: `status ${status}`,
+      headers: new Headers(headers),
+      blob: () => Promise.resolve(new Blob([String(body ?? "")])),
       json: () =>
         body === undefined
           ? Promise.reject(new Error("no body"))

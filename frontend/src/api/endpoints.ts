@@ -1,5 +1,6 @@
-import { request } from "./client";
+import { downloadFile, request } from "./client";
 import type {
+  ContactsExport,
   IpAction,
   LoginFilter,
   LoginSecurity,
@@ -509,6 +510,8 @@ export const api = {
     request<{ state: RebuildState }>("POST", "/api/rebuild/cancel"),
   rebuildFinish: () =>
     request<{ state: RebuildState }>("POST", "/api/rebuild/finish"),
+  exportContacts: (body: ContactsExport) =>
+    downloadFile("/api/contacts/export", body),
   serverBackup: () => request<ServerBackup>("GET", "/api/server-backup"),
   saveServerBackup: (body: {
     enabled: boolean;

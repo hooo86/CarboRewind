@@ -764,6 +764,43 @@ export const resources = {
         rebuild: "Reconstruction",
         blocking: "Blocages",
       },
+      contactsExport: {
+        title: "Exporter des contacts pour Outlook",
+        intro:
+          "Un fichier CSV prêt à importer dans Outlook : les comptes de vos domaines et/ou les personnes qui écrivent aux boîtes choisies. Les doublons sont fusionnés par adresse.",
+        button: "Exporter des contacts",
+        fromSelection: "Exporter les correspondants",
+        domainsTitle: "Comptes des domaines",
+        domainsHelp:
+          "Nom, prénom, fonction, société, service, téléphones et adresse de chaque compte actif, d'après Carbonio.",
+        aliases: "Ajouter le premier alias comme deuxième adresse",
+        mailTitle: "Correspondants des boîtes",
+        mailHelp:
+          "Les expéditeurs des messages reçus par ces boîtes, d'après leurs sauvegardes, avec le nombre de messages et la date du dernier (dans les notes). Les plus fréquents d'abord.",
+        mailbox: "Boîte",
+        add: "Ajouter",
+        remove: "Retirer {{email}}",
+        removeShort: "retirer",
+        since: "Messages reçus depuis le",
+        minMessages: "Messages au minimum",
+        excludeInternal: "Exclure les adresses de vos propres domaines",
+        excludeAutomated:
+          "Exclure les adresses automatiques (noreply, postmaster, notifications…)",
+        fileTitle: "Fichier",
+        category: "Catégorie Outlook",
+        categoryPlaceholder: "par défaut : le domaine, ou « Correspondants »",
+        encoding: "Encodage",
+        utf8: "UTF-8 (Outlook 2016 et plus récent, Outlook.com)",
+        cp1252: "Windows-1252 (anciennes versions d'Outlook)",
+        download: "Télécharger le CSV",
+        done: "{{count}} contact(s) exporté(s) dans {{file}}.",
+        howTo: "Importer dans Outlook",
+        steps: {
+          s1: "Outlook (classique) : Fichier → Ouvrir et exporter → Importer/Exporter → Importer à partir d'un autre programme ou fichier → Valeurs séparées par une virgule.",
+          s2: "Choisissez le fichier, l'option pour les doublons, puis le dossier Contacts de destination. Les colonnes sont reconnues automatiquement.",
+          s3: "Outlook sur le web ou nouvel Outlook : Contacts → Gérer les contacts → Importer des contacts → choisir le fichier.",
+        },
+      },
       rebuild: {
         title: "Reconstruction du serveur Carbonio",
         intro:
@@ -2924,6 +2961,43 @@ export const resources = {
         standby: "Standby server",
         rebuild: "Rebuild",
         blocking: "Blocking",
+      },
+      contactsExport: {
+        title: "Export contacts for Outlook",
+        intro:
+          "A CSV file ready to import into Outlook: the accounts of your domains and/or the people who write to the chosen mailboxes. Duplicates are merged by address.",
+        button: "Export contacts",
+        fromSelection: "Export correspondents",
+        domainsTitle: "Accounts of the domains",
+        domainsHelp:
+          "Name, first name, title, company, department, phones and address of every active account, from Carbonio.",
+        aliases: "Add the first alias as second address",
+        mailTitle: "Correspondents of mailboxes",
+        mailHelp:
+          "The senders of the messages these mailboxes received, from their backups, with the number of messages and the date of the last one (in the notes). Most frequent first.",
+        mailbox: "Mailbox",
+        add: "Add",
+        remove: "Remove {{email}}",
+        removeShort: "remove",
+        since: "Messages received since",
+        minMessages: "Minimum messages",
+        excludeInternal: "Leave out the addresses of your own domains",
+        excludeAutomated:
+          "Leave out automatic addresses (noreply, postmaster, notifications…)",
+        fileTitle: "File",
+        category: "Outlook category",
+        categoryPlaceholder: 'default: the domain, or "Correspondants"',
+        encoding: "Encoding",
+        utf8: "UTF-8 (Outlook 2016 and later, Outlook.com)",
+        cp1252: "Windows-1252 (older Outlook versions)",
+        download: "Download the CSV",
+        done: "{{count}} contact(s) exported into {{file}}.",
+        howTo: "Import into Outlook",
+        steps: {
+          s1: "Outlook (classic): File → Open & Export → Import/Export → Import from another program or file → Comma Separated Values.",
+          s2: "Choose the file, the option for duplicates, then the destination Contacts folder. The columns are recognised automatically.",
+          s3: "Outlook on the web or new Outlook: People → Manage contacts → Import contacts → choose the file.",
+        },
       },
       rebuild: {
         title: "Rebuild the Carbonio server",

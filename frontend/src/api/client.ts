@@ -89,3 +89,48 @@ export async function request<T>(
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
+
+/** POST returning a file: the browser saves it under the name the server gives. */
+export async function downloadFile(
+  path: string,
+  body: unknown,
+): Promise<{ filename: string; count: number | null }> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const token = csrfToken ?? readCookie(CSRF_COOKIE);
+  if (token) headers["X-CSRF-Token"] = token;
+  const response = await fetch(path, {
+    method: "POST",
+    headers,
+    credentials: "same-origin",
+    body: JSON.stringify(body),
+  });
+  if (response.status === 401) {
+    unauthorizedListeners.forEach((listener) => listener());
+  }
+  if (!response.ok) {
+    let detail = response.statusText || `HTTP ${response.status}`;
+    try {
+      const payload = (await response.json()) as { detail?: unknown };
+      if (typeof payload.detail === "string" && payload.detail)
+        detail = payload.detail;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(response.status, detail);
+  }
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "export.csv";
+  const count = response.headers.get("X-Contacts-Count");
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  return { filename, count: count === null ? null : Number(count) };
+}

@@ -1348,3 +1348,16 @@ export interface RebuildCheck {
   current_hostname: string;
   problems: string[];
 }
+
+export interface ContactsExport {
+  domain_ids: string[];
+  include_aliases: boolean;
+  account_ids: string[];
+  account_emails: string[];
+  since: string | null;
+  min_messages: number;
+  exclude_internal: boolean;
+  exclude_automated: boolean;
+  category: string;
+  encoding: "utf-8" | "windows-1252";
+}

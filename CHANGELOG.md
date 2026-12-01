@@ -21,6 +21,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   révoqués : l'agent s'authentifie de nouveau et refait l'appel une fois, au lieu d'échouer.
 
 ### Added
+- **Export de contacts pour Outlook (CSV)** : Comptes → Exporter des contacts. Les comptes d'un ou
+  plusieurs domaines (nom, fonction, société, téléphones, adresse) et/ou les correspondants d'une
+  ou plusieurs boîtes (expéditeurs des messages sauvegardés, avec nombre de messages et date du
+  dernier), fusionnés par adresse, aux colonnes de l'export d'Outlook ; UTF-8 ou Windows-1252,
+  catégorie, filtres (date, minimum de messages, adresses internes et automatiques), protection
+  contre les formules, droits par domaine, audit. Voir `docs/contacts-export.md`.
 - **Reconstruction du serveur Carbonio depuis l'interface** (menu Reconstruction) : avec
   l'adresse d'une VM Ubuntu neuve, un compte SSH et son mot de passe, et la clé du dépôt,
   CarboRewind installe Carbonio CE, recrée les domaines et son compte de service, installe

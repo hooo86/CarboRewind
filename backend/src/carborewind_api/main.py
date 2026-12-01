@@ -22,6 +22,7 @@ from .api import archives as archives_api
 from .api import audit as audit_api
 from .api import auth as auth_api
 from .api import backups as backups_api
+from .api import contacts as contacts_api
 from .api import firewall as firewall_api
 from .api import inventory as inventory_api
 from .api import logs as logs_api
@@ -171,6 +172,7 @@ def create_app(settings: Settings | None = None, checks: dict[str, Check] | None
     app.include_router(firewall_api.feed_router)
     app.include_router(server_backup_api.router)
     app.include_router(rebuild_api.router)
+    app.include_router(contacts_api.router)
     app.include_router(monitoring_api.router)
     app.include_router(archives_api.router)
     app.include_router(logs_api.router)
