@@ -1,6 +1,8 @@
 import { downloadFile, request } from "./client";
 import type {
+  AccountListInfo,
   ContactsExport,
+  ListMembersResult,
   IpAction,
   LoginFilter,
   LoginSecurity,
@@ -510,6 +512,29 @@ export const api = {
     request<{ state: RebuildState }>("POST", "/api/rebuild/cancel"),
   rebuildFinish: () =>
     request<{ state: RebuildState }>("POST", "/api/rebuild/finish"),
+  lists: () => request<AccountListInfo[]>("GET", "/api/lists"),
+  createList: (name: string, description?: string) =>
+    request<AccountListInfo>("POST", "/api/lists", {
+      name,
+      description: description || null,
+    }),
+  updateList: (id: string, body: { name?: string; description?: string }) =>
+    request<AccountListInfo>("PATCH", `/api/lists/${id}`, body),
+  deleteList: (id: string) => request<undefined>("DELETE", `/api/lists/${id}`),
+  addListMembers: (
+    id: string,
+    body: {
+      account_ids?: string[];
+      emails?: string[];
+      q?: string | null;
+      filters?: string[] | null;
+    },
+  ) => request<ListMembersResult>("POST", `/api/lists/${id}/members`, body),
+  removeListMembers: (
+    id: string,
+    body: { account_ids?: string[]; all?: boolean },
+  ) =>
+    request<ListMembersResult>("POST", `/api/lists/${id}/members/remove`, body),
   exportContacts: (body: ContactsExport) =>
     downloadFile("/api/contacts/export", body),
   serverBackup: () => request<ServerBackup>("GET", "/api/server-backup"),

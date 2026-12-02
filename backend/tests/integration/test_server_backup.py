@@ -162,7 +162,7 @@ def test_backup_through_the_agent_and_restore(
     # Restore into an empty database.
     unpacked = tmp_path / "unpacked"
     manifest = server_backup.unpack(archive, private, unpacked)
-    assert manifest["revision"] == "0027"
+    assert manifest["revision"] == "0028"
     assert (unpacked / "env").read_text().startswith("CARBOREWIND_SECRET_KEY=abc")
     assert (unpacked / "tls" / "server.crt").read_text() == "CERT"
     assert (unpacked / "pki" / "ca.key").is_file()
@@ -175,7 +175,7 @@ def test_backup_through_the_agent_and_restore(
     assert (pki / "ca.key").read_bytes() == (tmp_path / "pki" / "ca.key").read_bytes()
     plain = restore_db.replace("postgresql+psycopg://", "postgresql://")
     with psycopg.connect(plain) as conn:
-        assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == ("0027",)
+        assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == ("0028",)
         assert conn.execute("SELECT count(*) FROM audit_events").fetchone()[0] <= audits  # type: ignore[index]
         # Identity continues after the restored rows.
         last = conn.execute("SELECT max(id) FROM audit_events").fetchone()[0]  # type: ignore[index]

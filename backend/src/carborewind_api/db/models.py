@@ -114,6 +114,7 @@ class AgentStatus(enum.StrEnum):
 class TargetType(enum.StrEnum):
     ACCOUNT = "account"
     ACCOUNTS = "accounts"  # an explicit selection, see PolicyAccount
+    LIST = "list"  # a named list of accounts (target_id = AccountList.id)
     DOMAIN = "domain"
     GLOBAL = "global"
 
@@ -423,6 +424,33 @@ class PolicyAccount(Base):
     )
 
     __table_args__ = (Index("ix_policy_accounts_account_id", "account_id"),)
+
+
+class AccountList(Base):
+    """A named list of accounts (menu Listes), e.g. « Direction », « Comptabilité »: a policy
+    can back it up on its own schedule."""
+
+    __tablename__ = "account_lists"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    name: Mapped[str] = mapped_column(String(255), unique=True)
+    description: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class AccountListMember(Base):
+    __tablename__ = "account_list_members"
+
+    list_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account_lists.id", ondelete="CASCADE"), primary_key=True
+    )
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True
+    )
+    added_at: Mapped[datetime] = _created_at()
+
+    __table_args__ = (Index("ix_account_list_members_account_id", "account_id"),)
 
 
 class Job(Base):

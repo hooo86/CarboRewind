@@ -603,3 +603,56 @@ describe("filter labels", () => {
     expect(filterLabel("usage_pct:gt:50", t)).toBe("Usage > 50");
   });
 });
+
+it("adds a selection, or every result of the filter, to a list", async () => {
+  const lists = [
+    {
+      id: "l1",
+      name: "Direction",
+      description: null,
+      count: 0,
+      created_by: "admin",
+      created_at: "2026-12-02T10:00:00Z",
+      policies: [],
+    },
+  ];
+  const result = { added: 1, already: 0, refused: 0, unknown: [], count: 1 };
+  const { calls } = open(user("super_admin"), [item(), ben], {
+    "GET /api/lists": lists,
+    "POST /api/lists/l1/members": result,
+  });
+  expect(await screen.findByText(ben.email)).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText(`Select ${ben.email}`));
+  fireEvent.click(screen.getByRole("button", { name: "Add to a list" }));
+  fireEvent.change(screen.getByLabelText("Choose a list…"), {
+    target: { value: "l1" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  expect(
+    await screen.findByText(/1 account added — 1 account in the list/),
+  ).toBeInTheDocument();
+  expect(calls.find((c) => c.url === "/api/lists/l1/members")?.body).toEqual({
+    account_ids: [ben.id],
+  });
+
+  // With a filter: « Add the 2 results to a list » sends the search, not the ids.
+  window.history.pushState({}, "", "/accounts?f=domain%3Aeq%3Alnhc.dz");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add the 2 results to a list" }),
+  );
+  fireEvent.change(
+    screen.getAllByLabelText("Choose a list…").at(-1) as HTMLElement,
+    {
+      target: { value: "l1" },
+    },
+  );
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Add" }).at(-1) as HTMLElement,
+  );
+  await waitFor(() =>
+    expect(
+      calls.filter((c) => c.url === "/api/lists/l1/members").at(-1)?.body,
+    ).toEqual({ q: null, filters: ["domain:eq:lnhc.dz"] }),
+  );
+});

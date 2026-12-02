@@ -5,9 +5,11 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
 import type {
+  AccountListInfo,
   AccountFacets,
   AccountGroup,
   AccountItem,
+  ListMembersResult,
   BackupType,
   FieldType,
   Page,
@@ -25,6 +27,7 @@ import {
 import { NoticeBar } from "../components/notices";
 import type { Notice } from "../components/notices";
 import { formatBytes, formatDate, formatRelative } from "../utils/format";
+import { membersNotice } from "./ListsPage";
 
 export { NoticeBar, useBackupNotices } from "../components/notices";
 
@@ -185,6 +188,11 @@ export const COLUMNS: Column[] = [
     num: true,
     render: (a) =>
       a.stored_bytes !== null ? formatBytes(a.stored_bytes) : dash,
+  },
+  {
+    key: "lists",
+    wrap: true,
+    render: (a) => (a.lists?.length ? a.lists.join(", ") : dash),
   },
   {
     key: "policies",
@@ -858,6 +866,94 @@ function Favorites({
   );
 }
 
+/** « Ajouter à une liste » : an existing list, or a new one named on the spot. */
+function AddToList({
+  lists,
+  label,
+  add,
+  onDone,
+}: {
+  lists: AccountListInfo[];
+  label: string;
+  add: (listId: string) => Promise<ListMembersResult>;
+  onDone: (n: Notice) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState("");
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      let id = choice;
+      if (choice === "new") id = (await api.createList(name.trim())).id;
+      onDone(membersNotice(await add(id), t));
+      setOpen(false);
+      setChoice("");
+      setName("");
+    } catch (err) {
+      onDone({
+        kind: "error",
+        text: t("error", { message: errorMessage(err) }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!open)
+    return (
+      <button
+        type="button"
+        className="small secondary"
+        onClick={() => setOpen(true)}
+      >
+        {label}
+      </button>
+    );
+  return (
+    <span className="actions-inline" role="group" aria-label={label}>
+      <select
+        aria-label={t("lists.choose")}
+        value={choice}
+        onChange={(e) => setChoice(e.target.value)}
+      >
+        <option value="">{t("lists.choose")}</option>
+        {lists.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.name} ({l.count})
+          </option>
+        ))}
+        <option value="new">{t("lists.newOption")}</option>
+      </select>
+      {choice === "new" && (
+        <input
+          aria-label={t("lists.name")}
+          placeholder={t("lists.name")}
+          value={name}
+          maxLength={255}
+          onChange={(e) => setName(e.target.value)}
+        />
+      )}
+      <button
+        type="button"
+        className="small"
+        disabled={busy || !choice || (choice === "new" && !name.trim())}
+        onClick={() => void submit()}
+      >
+        {t("lists.addButton")}
+      </button>
+      <button
+        type="button"
+        className="link small"
+        onClick={() => setOpen(false)}
+      >
+        {t("cancel")}
+      </button>
+    </span>
+  );
+}
+
 export function AccountsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -876,6 +972,23 @@ export function AccountsPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   const [quotaOpen, setQuotaOpen] = useState(false);
+  const [listsLoad, reloadLists] = useLoad<AccountListInfo[]>(
+    () => api.lists(),
+    [],
+  );
+  const accountLists = listsLoad.state === "ready" ? listsLoad.data : [];
+  const chipLabel = (f: string) => {
+    if (f.startsWith("list:")) {
+      const [, op, ids = ""] = f.split(":");
+      const names = ids
+        .split(",")
+        .map((id) => accountLists.find((l) => l.id === id)?.name ?? "?");
+      return t(op === "not_in" ? "lists.chipNot" : "lists.chip", {
+        names: names.join(", "),
+      });
+    }
+    return filterLabel(f, t);
+  };
 
   const [facets] = useLoad<AccountFacets>(() => api.accountFacets(), []);
   const key = params.toString();
@@ -1000,6 +1113,24 @@ export function AccountsPage() {
     <>
       <div className="toolbar">
         <h1 className="grow">{t("accounts.title")}</h1>
+        {canManagePolicies(null) &&
+          (filters.length > 0 || q) &&
+          accounts.state === "ready" &&
+          accounts.data.total > 0 && (
+            <AddToList
+              lists={accountLists}
+              label={t("lists.addResults", { count: accounts.data.total })}
+              add={(id) => api.addListMembers(id, { q: q || null, filters })}
+              onDone={(n) => {
+                setNotice(n);
+                reload();
+                reloadLists();
+              }}
+            />
+          )}
+        <Link className="button secondary small" to="/lists">
+          {t("lists.title")}
+        </Link>
         <Link className="button secondary small" to="/contacts-export">
           {t("contactsExport.button")}
         </Link>
@@ -1016,12 +1147,12 @@ export function AccountsPage() {
           <div className="chips-input">
             {filters.map((f) => (
               <span key={f} className="chip">
-                {filterLabel(f, t)}
+                {chipLabel(f)}
                 <button
                   type="button"
                   className="chip-x"
                   aria-label={t("filters.remove", {
-                    filter: filterLabel(f, t),
+                    filter: chipLabel(f),
                   })}
                   onClick={() => toggleFilter(f)}
                 >
@@ -1232,6 +1363,20 @@ export function AccountsPage() {
             >
               {t("accounts.createPolicy")}
             </button>
+          )}
+          {canManagePolicies(null) && (
+            <AddToList
+              lists={accountLists}
+              label={t("lists.addSelection")}
+              add={(id) =>
+                api.addListMembers(id, { account_ids: [...selected.keys()] })
+              }
+              onDone={(n) => {
+                setNotice(n);
+                reload();
+                reloadLists();
+              }}
+            />
           )}
           <button
             type="button"

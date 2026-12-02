@@ -29,6 +29,7 @@ from sqlalchemy.orm import aliased
 from . import storage_settings
 from .db.models import (
     Account,
+    AccountListMember,
     AccountStatus,
     Agent,
     AppSetting,
@@ -476,10 +477,23 @@ def _covered() -> Any:
                 and_(
                     Policy.target_type == TargetType.ACCOUNTS,
                     exists(
-                        select(PolicyAccount.account_id).where(
+                        select(PolicyAccount.account_id)
+                        .where(
                             PolicyAccount.policy_id == Policy.id,
                             PolicyAccount.account_id == Account.id,
                         )
+                        .correlate(Policy, Account)
+                    ),
+                ),
+                and_(
+                    Policy.target_type == TargetType.LIST,
+                    exists(
+                        select(AccountListMember.account_id)
+                        .where(
+                            AccountListMember.list_id == Policy.target_id,
+                            AccountListMember.account_id == Account.id,
+                        )
+                        .correlate(Policy, Account)
                     ),
                 ),
             ),

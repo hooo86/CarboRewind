@@ -200,6 +200,7 @@ export function Layout() {
           </p>
           {item("/", "dashboard", t("nav.dashboard"), true)}
           {item("/accounts", "mail", t("nav.accounts"))}
+          {item("/lists", "users", t("nav.lists"))}
           {item("/jobs", "jobs", t("nav.jobs"))}
           {item("/policies", "policy", t("nav.policies"))}
           {canManageSettings &&

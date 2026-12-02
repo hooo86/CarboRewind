@@ -46,6 +46,7 @@ from . import (
 from .config import Settings
 from .db.models import (
     Account,
+    AccountListMember,
     AccountStatus,
     ActorType,
     ArchivedMessage,
@@ -100,6 +101,14 @@ def _accounts_of(policy: Policy) -> Any:
         query = query.where(
             Account.id.in_(
                 select(PolicyAccount.account_id).where(PolicyAccount.policy_id == policy.id)
+            )
+        )
+    elif policy.target_type is TargetType.LIST:
+        query = query.where(
+            Account.id.in_(
+                select(AccountListMember.account_id).where(
+                    AccountListMember.list_id == policy.target_id
+                )
             )
         )
     return query

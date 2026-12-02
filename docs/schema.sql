@@ -871,4 +871,33 @@ ALTER TABLE jobs ADD CONSTRAINT ck_jobs_job_kind CHECK (kind IN ('backup', 'rest
 
 UPDATE alembic_version SET version_num='0027' WHERE alembic_version.version_num = '0026';
 
+-- Running upgrade 0027 -> 0028
+
+CREATE TABLE account_lists (
+    id UUID NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    created_by VARCHAR(255),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    CONSTRAINT pk_account_lists PRIMARY KEY (id),
+    CONSTRAINT uq_account_lists_name UNIQUE (name)
+);
+
+CREATE TABLE account_list_members (
+    list_id UUID NOT NULL,
+    account_id UUID NOT NULL,
+    added_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    CONSTRAINT pk_account_list_members PRIMARY KEY (list_id, account_id),
+    CONSTRAINT fk_account_list_members_account_id_accounts FOREIGN KEY(account_id) REFERENCES accounts (id) ON DELETE CASCADE,
+    CONSTRAINT fk_account_list_members_list_id_account_lists FOREIGN KEY(list_id) REFERENCES account_lists (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_account_list_members_account_id ON account_list_members (account_id);
+
+ALTER TABLE policies DROP CONSTRAINT ck_policies_target_type;
+
+ALTER TABLE policies ADD CONSTRAINT ck_policies_target_type CHECK (target_type IN ('account', 'accounts', 'domain', 'global', 'list'));
+
+UPDATE alembic_version SET version_num='0028' WHERE alembic_version.version_num = '0027';
+
 COMMIT;

@@ -209,7 +209,7 @@ export interface RestoreSummary {
   folders_created: string[];
 }
 
-export type TargetType = "global" | "domain" | "account" | "accounts";
+export type TargetType = "global" | "domain" | "account" | "accounts" | "list";
 
 export interface RetentionRule {
   last: number;
@@ -319,6 +319,7 @@ export interface AccountItem {
   snapshot_count: number;
   stored_bytes: number | null;
   policies: string[];
+  lists?: string[];
   profile?: Record<string, string>;
 }
 
@@ -1360,4 +1361,30 @@ export interface ContactsExport {
   exclude_automated: boolean;
   category: string;
   encoding: "utf-8" | "windows-1252";
+}
+
+export interface AccountListPolicy {
+  id: string;
+  name: string;
+  enabled: boolean;
+  schedule: string;
+  backup_type: string;
+}
+
+export interface AccountListInfo {
+  id: string;
+  name: string;
+  description: string | null;
+  count: number;
+  created_by: string | null;
+  created_at: string;
+  policies: AccountListPolicy[];
+}
+
+export interface ListMembersResult {
+  added: number;
+  already: number;
+  refused: number;
+  unknown: string[];
+  count: number;
 }

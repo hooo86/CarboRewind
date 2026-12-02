@@ -26,6 +26,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   révoqués : l'agent s'authentifie de nouveau et refait l'appel une fois, au lieu d'échouer.
 
 ### Added
+- **Listes de comptes et sauvegarde programmée par liste** (menu Listes, migration 0028) :
+  listes nommées, multi-domaines ; ajout en masse depuis une sélection, depuis tous les résultats
+  d'une recherche ou d'un filtre, ou en collant des adresses (alias reconnus) ; filtre et colonne
+  « Liste » dans les comptes ; une politique peut viser une liste (« Programmer la sauvegarde ») et
+  suit sa composition à chaque passage. Voir `docs/account-lists.md`.
 - **Export de contacts pour Outlook (CSV)** : Comptes → Exporter des contacts. Les comptes d'un ou
   plusieurs domaines (nom, fonction, société, téléphones, adresse) et/ou les correspondants d'une
   ou plusieurs boîtes (expéditeurs des messages sauvegardés, avec nombre de messages et date du

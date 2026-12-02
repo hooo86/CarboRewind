@@ -49,6 +49,8 @@ from sqlalchemy.orm import aliased
 from ..authz import Permission
 from ..db.models import (
     Account,
+    AccountList,
+    AccountListMember,
     AccountStatus,
     BackupType,
     Domain,
@@ -92,9 +94,20 @@ def _covering_policies() -> Any:
                 and_(Policy.target_type == TargetType.ACCOUNT, Policy.target_id == Account.id),
                 and_(
                     Policy.target_type == TargetType.ACCOUNTS,
-                    exists().where(
+                    exists()
+                    .where(
                         PolicyAccount.policy_id == Policy.id, PolicyAccount.account_id == Account.id
-                    ),
+                    )
+                    .correlate(Policy, Account),
+                ),
+                and_(
+                    Policy.target_type == TargetType.LIST,
+                    exists()
+                    .where(
+                        AccountListMember.list_id == Policy.target_id,
+                        AccountListMember.account_id == Account.id,
+                    )
+                    .correlate(Policy, Account),
                 ),
             ),
         )
@@ -192,10 +205,28 @@ def _bad(message: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, message)
 
 
+def _list_filter(op: str, value: str) -> ColumnElement[bool]:
+    """``list:in:<id>,<id>`` / ``list:not_in:…``: members of the account lists."""
+    if op not in ("in", "not_in"):
+        raise _bad(f"operator {op!r} not allowed on list")
+    try:
+        ids = [uuid.UUID(v) for v in value.split(",") if v]
+    except ValueError as exc:
+        raise _bad(f"invalid list id: {value!r}") from exc
+    if not ids:
+        raise _bad("no value for list")
+    member = exists().where(
+        AccountListMember.account_id == Account.id, AccountListMember.list_id.in_(ids)
+    )
+    return member if op == "in" else ~member
+
+
 def parse_filter(raw: str, snap: Any, now: datetime) -> ColumnElement[bool]:
     """``field:operator[:value]`` -> SQL condition (raises 422 on anything unknown)."""
     name, _, rest = raw.partition(":")
     op, _, value = rest.partition(":")
+    if name == "list":
+        return _list_filter(op, value)
     field = FIELDS.get(name)
     if field is None:
         raise _bad(f"unknown filter field {name!r}")
@@ -272,6 +303,8 @@ class AccountListItem(BaseModel):
     snapshot_count: int
     stored_bytes: int | None
     policies: list[str]
+    # Account lists (menu Listes) the account belongs to.
+    lists: list[str] = PydanticField(default_factory=list)
     # Carbonio profile: title, company, department, phone, mobile, city…
     profile: dict[str, str] = PydanticField(default_factory=dict)
 
@@ -334,6 +367,13 @@ async def list_all_accounts(
             .with_only_columns(func.array_agg(Policy.name))
             .scalar_subquery()
             .label("policies"),
+            select(func.array_agg(AccountList.name))
+            .select_from(AccountListMember)
+            .join(AccountList, AccountList.id == AccountListMember.list_id)
+            .where(AccountListMember.account_id == Account.id)
+            .correlate(Account)
+            .scalar_subquery()
+            .label("lists"),
         )
         .join(Domain, Domain.id == Account.domain_id)
         .outerjoin(latest, latest.c.account_id == Account.id)
@@ -343,7 +383,7 @@ async def list_all_accounts(
     total = await db.scalar(select(func.count()).select_from(base.subquery()))
     rows = await db.execute(base.order_by(ordering, Account.email).limit(limit).offset(offset))
     items = []
-    for account, domain_name, s, usage, count, policies in rows:
+    for account, domain_name, s, usage, count, policies, lists in rows:
         items.append(
             AccountListItem(
                 id=account.id,
@@ -372,6 +412,7 @@ async def list_all_accounts(
                 snapshot_count=int(count or 0),
                 stored_bytes=s.size_bytes if s else None,
                 policies=sorted(p for p in (policies or []) if p),
+                lists=sorted(x for x in (lists or []) if x),
                 profile=dict(account.profile or {}),
             )
         )

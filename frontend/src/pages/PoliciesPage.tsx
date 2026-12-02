@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
 import type {
+  AccountListInfo,
   AccountRow,
   BackupType,
   Domain,
@@ -249,7 +250,13 @@ const EMPTY: PolicyInput = {
   enabled: true,
 };
 
-export type Preselection = { accountIds: string[]; emails: string[] };
+export type Preselection = {
+  accountIds?: string[];
+  emails?: string[];
+  // « Programmer la sauvegarde » of a list (menu Listes).
+  listId?: string;
+  listName?: string;
+};
 
 function PolicyForm({
   initial,
@@ -279,18 +286,28 @@ function PolicyForm({
         enabled: initial.enabled,
         full_schedule: initial.full_schedule ?? null,
       }
-    : preselection
+    : preselection?.listId
       ? {
           ...EMPTY,
-          target_type: "accounts",
-          target_id: null,
-          account_ids: preselection.accountIds,
+          name: preselection.listName
+            ? t("policies.listPolicyName", { name: preselection.listName })
+            : "",
+          target_type: "list",
+          target_id: preselection.listId,
         }
-      : {
-          ...EMPTY,
-          target_id: domains.find((d) => canManagePolicies(d.id))?.id ?? null,
-        };
+      : preselection
+        ? {
+            ...EMPTY,
+            target_type: "accounts",
+            target_id: null,
+            account_ids: preselection.accountIds ?? [],
+          }
+        : {
+            ...EMPTY,
+            target_id: domains.find((d) => canManagePolicies(d.id))?.id ?? null,
+          };
   const [form, setForm] = useState<PolicyInput>(start);
+  const [lists] = useLoad<AccountListInfo[]>(() => api.lists(), []);
   const parsed = readSchedule(start.schedule);
   const [preset, setPreset] = useState<Preset>(
     !initial || isPlan(start) ? "plan" : parsed.preset,
@@ -413,7 +430,11 @@ function PolicyForm({
                 set("target_type", type);
                 set(
                   "target_id",
-                  type === "domain" ? (domains[0]?.id ?? null) : null,
+                  type === "domain"
+                    ? (domains[0]?.id ?? null)
+                    : type === "list" && lists.state === "ready"
+                      ? (lists.data[0]?.id ?? null)
+                      : null,
                 );
               }}
             >
@@ -422,6 +443,7 @@ function PolicyForm({
               )}
               <option value="domain">{t("policies.targets.domain")}</option>
               <option value="account">{t("policies.targets.account")}</option>
+              <option value="list">{t("policies.targets.list")}</option>
               {form.target_type === "accounts" && (
                 <option value="accounts">
                   {t("policies.targets.accounts")}
@@ -434,7 +456,7 @@ function PolicyForm({
               {t("policies.selectionCount", {
                 count: form.account_ids?.length ?? 0,
               })}
-              {preselection && (
+              {preselection?.emails && (
                 <span className="muted">
                   {" "}
                   ({preselection.emails.slice(0, 5).join(", ")}
@@ -442,6 +464,22 @@ function PolicyForm({
                 </span>
               )}
             </p>
+          )}
+          {form.target_type === "list" && (
+            <label>
+              {t("policies.targets.list")}
+              <select
+                value={form.target_id ?? ""}
+                onChange={(e) => set("target_id", e.target.value || null)}
+              >
+                <option value="">—</option>
+                {(lists.state === "ready" ? lists.data : []).map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name} ({l.count})
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
           {form.target_type === "domain" && (
             <label>
@@ -921,11 +959,12 @@ export function PoliciesPage() {
   const [domains] = useLoad<Page<Domain>>(() => api.domains(), []);
   const location = useLocation();
   const incoming = (location.state as Preselection | null) ?? null;
+  const wanted = !!(incoming?.accountIds?.length || incoming?.listId);
   const [preselection, setPreselection] = useState<Preselection | null>(
-    incoming?.accountIds?.length ? incoming : null,
+    wanted ? incoming : null,
   );
   const [editing, setEditing] = useState<Policy | "new" | null>(
-    incoming?.accountIds?.length ? "new" : null,
+    wanted ? "new" : null,
   );
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -939,7 +978,7 @@ export function PoliciesPage() {
   const owns = (p: Policy, ownDomains: Domain[]) =>
     p.target_type === "global"
       ? canManagePolicies(null)
-      : p.target_type === "accounts"
+      : p.target_type === "accounts" || p.target_type === "list"
         ? canManagePolicies(null) ||
           ownDomains.some((d) => canManagePolicies(d.id))
         : canManagePolicies(null) ||
@@ -1054,7 +1093,11 @@ export function PoliciesPage() {
                             ? t("policies.selectionCount", {
                                 count: p.account_ids.length,
                               })
-                            : (p.target_name ?? "—")}
+                            : p.target_type === "list"
+                              ? t("policies.listTarget", {
+                                  name: p.target_name ?? "—",
+                                })
+                              : (p.target_name ?? "—")}
                       </td>
                       <td className="wrap">
                         {scheduleLabel(p, t)}

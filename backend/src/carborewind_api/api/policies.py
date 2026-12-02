@@ -20,6 +20,8 @@ from .. import audit
 from ..authz import Permission
 from ..db.models import (
     Account,
+    AccountList,
+    AccountListMember,
     BackupType,
     Domain,
     Job,
@@ -95,7 +97,7 @@ MAX_SELECTION = 10_000
 
 
 class PolicyIn(PolicyFields):
-    target_type: Literal["global", "domain", "account", "accounts"]
+    target_type: Literal["global", "domain", "account", "accounts", "list"]
     target_id: uuid.UUID | None = None
     # For target_type "accounts": the selected accounts (e.g. from the account list).
     account_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_SELECTION)
@@ -191,6 +193,9 @@ async def _target_domain(
     if target_type == "domain":
         domain = await db.get(Domain, target_id)
         return (domain.id, domain.name) if domain else (uuid.uuid4(), None)
+    if target_type == "list":
+        found = await db.get(AccountList, target_id)
+        return None, (found.name if found else None)
     account = await db.get(Account, target_id)
     return (account.domain_id, account.email) if account else (uuid.uuid4(), None)
 
@@ -199,6 +204,14 @@ async def _selection(db: DbSession, policy_id: uuid.UUID) -> list[uuid.UUID]:
     return list(
         await db.scalars(
             select(PolicyAccount.account_id).where(PolicyAccount.policy_id == policy_id)
+        )
+    )
+
+
+async def _list_members(db: DbSession, list_id: uuid.UUID | None) -> list[uuid.UUID]:
+    return list(
+        await db.scalars(
+            select(AccountListMember.account_id).where(AccountListMember.list_id == list_id)
         )
     )
 
@@ -351,8 +364,13 @@ async def _out(db: DbSession, p: Policy) -> PolicyOut:
 async def _allowed(db: DbSession, principal: Principal, perm: Permission, p: Policy) -> bool:
     if p.target_type is TargetType.GLOBAL:
         return perm is Permission.BACKUPS_READ or principal.access.allows(perm)
-    if p.target_type is TargetType.ACCOUNTS:
-        domains = await _domains_of(db, await _selection(db, p.id))
+    if p.target_type in (TargetType.ACCOUNTS, TargetType.LIST):
+        members = (
+            await _selection(db, p.id)
+            if p.target_type is TargetType.ACCOUNTS
+            else await _list_members(db, p.target_id)
+        )
+        domains = await _domains_of(db, members)
         if perm is Permission.BACKUPS_READ:  # readers see a selection touching their domains
             return principal.access.allows(perm) or any(
                 principal.access.allows(perm, d) for d in domains or ()
@@ -404,6 +422,14 @@ async def create_policy(
     elif selection:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY, "account_ids only apply to target_type accounts"
+        )
+    elif body.target_type == "list":
+        if name is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "list not found")
+        allowed = _may_manage_all(
+            principal,
+            Permission.POLICIES_MANAGE,
+            await _domains_of(db, await _list_members(db, body.target_id)),
         )
     elif body.target_type == "global":
         allowed = principal.access.allows(Permission.POLICIES_MANAGE)
