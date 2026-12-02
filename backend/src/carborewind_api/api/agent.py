@@ -1750,6 +1750,10 @@ async def _notify_failure(db: DbSession, job: Job) -> None:
         await archiving.finish_run(db, job, datetime.now(UTC))
     if job.kind is JobKind.BACKUP and job.params.get("run"):
         return  # one summary for the whole run (backup_runs), not one alert per mailbox
+    if job.kind is JobKind.MIGRATE and job.params.get("batch_id"):
+        # Copies: the batch summary (migration_done) lists them. Connection tests: the
+        # person who started them watches the batch page.
+        return
     account = await db.get(Account, job.account_id) if job.account_id else None
     await notify(
         db,

@@ -6,6 +6,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ## [Unreleased]
 
 ### Fixed
+- **Une seule alerte par lot de migration** : une boîte en échec dans un lot n'envoie plus
+  d'alerte « job en échec » ; le message « Migration terminée » (titre avec le nombre d'échecs)
+  liste les boîtes en échec regroupées par erreur. Le planificateur l'envoie aussi si deux copies
+  finissant au même instant l'avaient fait manquer. Les tests de connexion n'envoient plus
+  d'alerte (le résultat est sur la page du lot).
 - **Agent : `AUTH_EXPIRED` sur toutes les boîtes jusqu'au redémarrage de l'agent.** Les clients
   HTTP gardaient les cookies de session envoyés par Carbonio (`ZM_ADMIN_AUTH_TOKEN`…) et les
   renvoyaient avec chaque requête ; une fois ce cookie expiré (12 h), Carbonio refusait tout,

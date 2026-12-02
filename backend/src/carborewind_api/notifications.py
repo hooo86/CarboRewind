@@ -286,11 +286,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "daily_digest_body": (
             "{count} compte(s) actif(s) n'ont pas de sauvegarde réussie depuis 24 h :\n\n{list}\n"
         ),
-        "migration_done": "[CarboRewind] Migration « {batch} » terminée",
+        "migration_done": "[CarboRewind] Migration « {batch} » terminée : {failed} échec(s)",
         "migration_done_body": (
             "Le lot de migration « {batch} » n'a plus de tâche en cours.\n\n"
             "Boîtes copiées : {done}\nBoîtes en échec : {failed}\n"
-            "Messages copiés : {copied}\nMessages non copiés : {errors}\n"
+            "Messages copiés : {copied}\nMessages non copiés : {errors}\n\n"
+            "Échecs (par erreur) :\n{list}\n"
         ),
         "mail_limit": "[CarboRewind] Limite d'envoi atteinte : {account}",
         "mail_limit_body": (
@@ -477,11 +478,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "daily_digest_body": (
             "{count} active account(s) have no successful backup in the last 24 h:\n\n{list}\n"
         ),
-        "migration_done": '[CarboRewind] Migration "{batch}" finished',
+        "migration_done": '[CarboRewind] Migration "{batch}" finished: {failed} failed',
         "migration_done_body": (
             'Migration batch "{batch}" has no job left running.\n\n'
             "Mailboxes copied: {done}\nMailboxes failed: {failed}\n"
-            "Messages copied: {copied}\nMessages not copied: {errors}\n"
+            "Messages copied: {copied}\nMessages not copied: {errors}\n\n"
+            "Failures (by error):\n{list}\n"
         ),
         "mail_limit": "[CarboRewind] Sending limit reached: {account}",
         "mail_limit_body": (

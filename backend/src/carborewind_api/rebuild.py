@@ -997,6 +997,7 @@ async def _replicate(factory: async_sessionmaker[AsyncSession], poll: float) -> 
                     failed=progress["failed"],
                     copied=progress["done"],
                     errors=progress["failed"],
+                    list="-",
                 )
             return
         if datetime.now(UTC) - started > REPLAY_TIMEOUT:

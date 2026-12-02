@@ -24,6 +24,7 @@ from .db.models import (
     MigrationBatch,
     MigrationMailbox,
     MigrationSource,
+    Notification,
 )
 from .notifications import SecretKeyError, decrypt, notify
 
@@ -121,7 +122,8 @@ def record_result(mailbox: MigrationMailbox, result: dict[str, Any], now: dateti
 
 
 async def notify_batch_done(db: AsyncSession, job: Job) -> bool:
-    """Queue ``migration_done`` when the last copy of a batch is over."""
+    """Queue ``migration_done`` when the last copy of a batch is over: the one alert of the
+    batch (its mailboxes in error raise no alert of their own)."""
     batch_id = job.params.get("batch_id")
     if job.kind is not JobKind.MIGRATE or not batch_id or job.params.get("dry_run"):
         return False
@@ -130,7 +132,7 @@ async def notify_batch_done(db: AsyncSession, job: Job) -> bool:
         .select_from(Job)
         .where(
             Job.kind == JobKind.MIGRATE,
-            Job.status.in_([JobStatus.QUEUED, JobStatus.RUNNING]),
+            Job.status.in_(ACTIVE),
             Job.params["batch_id"].astext == str(batch_id),
             Job.id != job.id,
         )
@@ -138,36 +140,99 @@ async def notify_batch_done(db: AsyncSession, job: Job) -> bool:
     batch = await db.get(MigrationBatch, uuid.UUID(str(batch_id)))
     if remaining or batch is None:
         return False
+    return await _summary(db, batch, job)
+
+
+def _dedup(batch: MigrationBatch, last: Job) -> str:
+    return f"migration_done:{batch.id}:{last.id}"
+
+
+async def _summary(db: AsyncSession, batch: MigrationBatch, last: Job) -> bool:
     rows = (
         await db.execute(
             select(MigrationMailbox, Job)
             .join(Job, Job.id == MigrationMailbox.last_job_id)
             .where(MigrationMailbox.batch_id == batch.id)
+            .order_by(MigrationMailbox.source_email)
         )
     ).all()
     done = failed = copied = errors = 0
-    for mailbox, last in rows:
-        if last.params.get("dry_run"):
+    by_error: dict[str, list[str]] = {}
+    for mailbox, job in rows:
+        if job.params.get("dry_run"):
             continue
         stats = mailbox.stats or {}
-        if last.status is JobStatus.SUCCEEDED:
+        if job.status is JobStatus.SUCCEEDED:
             done += 1
-        elif last.status is JobStatus.FAILED:
+        elif job.status is JobStatus.FAILED:
             failed += 1
+            error = (job.error or "?").splitlines()[0][:300]
+            by_error.setdefault(error, []).append(mailbox.source_email)
         copied += int(stats.get("total_copied", 0))
         errors += int(stats.get("failed", 0))
-    if job.params.get("auto") and not failed:
+    if last.params.get("auto") and not failed:
         return False  # automatic synchronisation: only failures are worth a message
+    lines = []
+    for error, emails in sorted(by_error.items(), key=lambda kv: -len(kv[1]))[:30]:
+        shown = ", ".join(emails[:10]) + (f" … (+{len(emails) - 10})" if len(emails) > 10 else "")
+        lines.append(f"- {error}\n  {len(emails)} : {shown}")
     return await notify(
         db,
         "migration_done",
-        dedup_key=f"migration_done:{batch.id}:{job.id}",
+        dedup_key=_dedup(batch, last),
         batch=batch.name,
         done=done,
         failed=failed,
         copied=copied,
         errors=errors,
+        list="\n".join(lines) or "-",
     )
+
+
+async def notify_finished_batches(db: AsyncSession, now: datetime) -> int:
+    """From the scheduler: the summary of a batch whose copies all ended, if it was not sent
+    (two copies ending at the same instant each saw the other still running)."""
+    recent = now - timedelta(days=2)
+    batch_key = Job.params["batch_id"].astext
+    rows = (
+        await db.execute(
+            select(batch_key, func.count().filter(Job.status.in_(ACTIVE)))
+            .where(Job.kind == JobKind.MIGRATE, Job.created_at >= recent - timedelta(days=5))
+            .group_by(batch_key)
+        )
+    ).all()
+    sent = 0
+    for key, pending in rows:
+        if pending or not key:
+            continue
+        last = await db.scalar(
+            select(Job)
+            .where(
+                Job.kind == JobKind.MIGRATE,
+                batch_key == key,
+                Job.finished_at >= recent,
+                Job.params["dry_run"].astext != "true",
+            )
+            .order_by(Job.finished_at.desc())
+            .limit(1)
+        )
+        if last is None:
+            continue
+        batch = await db.get(MigrationBatch, uuid.UUID(key))
+        if batch is None:
+            continue
+        already = await db.scalar(
+            select(func.count())
+            .select_from(Notification)
+            .where(
+                Notification.dedup_key.in_([_dedup(batch, last), f"{_dedup(batch, last)}:telegram"])
+            )
+        )
+        if already:
+            continue
+        if await _summary(db, batch, last):
+            sent += 1
+    return sent
 
 
 async def mailbox_rows(

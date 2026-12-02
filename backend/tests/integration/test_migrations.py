@@ -687,3 +687,61 @@ def test_auto_sync(api: TestClient, engine: Engine, world: dict[str, Any], migra
         assert row is not None and row.auto_sync_at is None
     viewer = login(api, engine, Role.VIEWER)
     assert api.put(url, json={"minutes": 60}, headers=viewer).status_code == 403
+
+
+def test_one_alert_per_batch(
+    api: TestClient, engine: Engine, world: dict[str, Any], migrated: str
+) -> None:
+    from datetime import UTC, datetime
+
+    from .test_scheduler import run_tick
+
+    h, agent, tag, old = world["admin"], world["agent"], world["tag"], world["old"]
+    with Session(engine) as s, s.begin():
+        s.execute(delete(AppSetting).where(AppSetting.key == "smtp"))
+        s.add(
+            AppSetting(
+                key="smtp",
+                value=SmtpConfig(
+                    enabled=True, host="smtp.test", sender="cr@x.io", recipients=["o@x.io"]
+                ).to_json(),
+            )
+        )
+    src = make_source(api, h)
+    batch = make_batch(api, h, src)
+    rows = [
+        {"source_email": f"ana{tag}@{old}", "password": "pw"},
+        {"source_email": f"benoit@{old}", "password": "pw"},  # alias of ben
+        {
+            "source_email": f"cy{tag}@{old}",
+            "password": "pw",
+            "target_email": f"cy{tag}@{world['new']}",
+        },
+    ]
+    api.post(f"/api/migrations/batches/{batch}/mailboxes", json={"rows": rows}, headers=h)
+    queued = api.post(f"/api/migrations/batches/{batch}/start", json={}, headers=h).json()
+    assert queued["queued"] == 3, queued
+    errors = ["IMAP: authentication failed", "IMAP: authentication failed", "IMAP: timeout"]
+    for error in errors:
+        claimed = agent.post("/jobs/claim").json()
+        agent.post(f"/jobs/{claimed['job_id']}/fail", {"error": error, "retryable": False})
+    with Session(engine) as s:
+        mine = [n for n in s.scalars(select(Notification)) if batch in (n.dedup_key or "")]
+        per_box = [
+            n
+            for n in s.scalars(select(Notification).where(Notification.event == "job_failed"))
+            if tag in n.subject or "benoit@" in n.subject
+        ]
+    assert per_box == []
+    assert len(mine) == 1 and mine[0].event == "migration_done"
+    assert "3 échec(s)" in mine[0].subject
+    assert mine[0].body.count("IMAP: authentication failed") == 1  # grouped
+    assert "IMAP: timeout" in mine[0].body
+    # Lost (two copies ending together): the scheduler sends it once.
+    with Session(engine) as s, s.begin():
+        s.execute(delete(Notification).where(Notification.dedup_key.like(f"%{batch}%")))
+    run_tick(migrated, datetime.now(UTC), retention=False)
+    run_tick(migrated, datetime.now(UTC), retention=False)
+    with Session(engine) as s:
+        again = [n for n in s.scalars(select(Notification)) if batch in (n.dedup_key or "")]
+        assert len(again) == 1
