@@ -166,6 +166,21 @@ def _csv_rows(data: bytes) -> list[list[str]]:
     return rows
 
 
+def read_table(data: bytes) -> list[list[str]]:
+    """Cells of the first sheet of an ``.xlsx`` file, or of a ``.csv`` file (as text)."""
+    if len(data) > MAX_FILE_BYTES:
+        raise ImportFileError("file too large")
+    rows = _xlsx_rows(data) if data[:4] == b"PK\x03\x04" else _csv_rows(data)
+    if not rows:
+        raise ImportFileError("empty file")
+    return rows
+
+
+def norm_header(value: str) -> str:
+    """A column name without accents, case or punctuation (« ID externe » → idexterne)."""
+    return _norm(value)
+
+
 def parse_file(data: bytes) -> ParsedFile:
     """Rows of an uploaded ``.xlsx`` / ``.csv`` file, with one error per invalid line."""
     if len(data) > MAX_FILE_BYTES:

@@ -54,6 +54,7 @@ from ..db.models import (
     AccountStatus,
     BackupType,
     Domain,
+    OrgUnit,
     Policy,
     PolicyAccount,
     Snapshot,
@@ -184,6 +185,15 @@ FIELDS: dict[str, Field] = {
     ),
     "has_policy": Field("boolean", lambda s: exists(_covering_policies())),
     "protected_24h": Field("boolean", lambda s: _protected_24h()),
+    "org_unit": Field(
+        "text",
+        lambda s: (
+            select(OrgUnit.name)
+            .where(OrgUnit.id == Account.org_unit_id)
+            .correlate(Account)
+            .scalar_subquery()
+        ),
+    ),
     **{name: _profile_field(name) for name in PROFILE_FIELDS},
 }
 
@@ -221,12 +231,54 @@ def _list_filter(op: str, value: str) -> ColumnElement[bool]:
     return member if op == "in" else ~member
 
 
+def org_descendants(ids: list[uuid.UUID]) -> Any:
+    """Subquery: these structures and every structure below them (recursive)."""
+    tree = select(OrgUnit.id).where(OrgUnit.id.in_(ids)).cte("org_tree", recursive=True)
+    child = aliased(OrgUnit)
+    tree = tree.union_all(select(child.id).where(child.parent_id == tree.c.id))
+    return select(tree.c.id)
+
+
+def _path(units: dict[uuid.UUID, OrgUnit], unit_id: uuid.UUID | None) -> list[str]:
+    """Names from the top structure down to this one."""
+    path: list[str] = []
+    seen: set[uuid.UUID] = set()
+    while unit_id is not None and unit_id in units and unit_id not in seen:
+        seen.add(unit_id)
+        path.append(units[unit_id].name)
+        unit_id = units[unit_id].parent_id
+    return list(reversed(path))
+
+
+def _org_filter(op: str, value: str) -> ColumnElement[bool]:
+    """``org:under:<id>`` (the structure and all below it), ``org:not_under:…``,
+    ``org:in:<id>,<id>`` (exactly), ``org:set`` / ``org:not_set`` (assigned or not)."""
+    if op == "set":
+        return Account.org_unit_id.is_not(None)
+    if op == "not_set":
+        return Account.org_unit_id.is_(None)
+    if op not in ("under", "not_under", "in"):
+        raise _bad(f"operator {op!r} not allowed on org")
+    try:
+        ids = [uuid.UUID(v) for v in value.split(",") if v]
+    except ValueError as exc:
+        raise _bad(f"invalid structure id: {value!r}") from exc
+    if not ids:
+        raise _bad("no value for org")
+    if op == "in":
+        return Account.org_unit_id.in_(ids)
+    inside = Account.org_unit_id.in_(org_descendants(ids))
+    return inside if op == "under" else or_(~inside, Account.org_unit_id.is_(None))
+
+
 def parse_filter(raw: str, snap: Any, now: datetime) -> ColumnElement[bool]:
     """``field:operator[:value]`` -> SQL condition (raises 422 on anything unknown)."""
     name, _, rest = raw.partition(":")
     op, _, value = rest.partition(":")
     if name == "list":
         return _list_filter(op, value)
+    if name == "org":
+        return _org_filter(op, value)
     field = FIELDS.get(name)
     if field is None:
         raise _bad(f"unknown filter field {name!r}")
@@ -305,6 +357,10 @@ class AccountListItem(BaseModel):
     policies: list[str]
     # Account lists (menu Listes) the account belongs to.
     lists: list[str] = PydanticField(default_factory=list)
+    # Structure of the organisation, and its path from the top (DR Centre, then Unité Koléa).
+    org_unit_id: uuid.UUID | None = None
+    org_unit: str | None = None
+    org_path: list[str] = PydanticField(default_factory=list)
     # Carbonio profile: title, company, department, phone, mobile, city…
     profile: dict[str, str] = PydanticField(default_factory=dict)
 
@@ -330,6 +386,19 @@ def _conditions(principal: Principal, q: str | None, f: list[str]) -> list[Colum
         )
     where.extend(parse_filter(item, Snapshot, now) for item in f)
     return where
+
+
+def matching_ids(principal: Principal, q: str | None, f: list[str]) -> Any:
+    """``SELECT account id, domain id`` of the accounts matching a search of the list (with
+    the joins the filters need)."""
+    latest = latest_snapshots().subquery()
+    return (
+        select(Account.id, Account.domain_id)
+        .join(Domain, Domain.id == Account.domain_id)
+        .outerjoin(latest, latest.c.account_id == Account.id)
+        .outerjoin(Snapshot, and_(Snapshot.account_id == Account.id, Snapshot.seq == latest.c.seq))
+        .where(*_conditions(principal, q, f))
+    )
 
 
 @router.get("/api/accounts", response_model=Page[AccountListItem])
@@ -382,6 +451,7 @@ async def list_all_accounts(
     )
     total = await db.scalar(select(func.count()).select_from(base.subquery()))
     rows = await db.execute(base.order_by(ordering, Account.email).limit(limit).offset(offset))
+    units = {u.id: u for u in await db.scalars(select(OrgUnit))}
     items = []
     for account, domain_name, s, usage, count, policies, lists in rows:
         items.append(
@@ -413,6 +483,9 @@ async def list_all_accounts(
                 stored_bytes=s.size_bytes if s else None,
                 policies=sorted(p for p in (policies or []) if p),
                 lists=sorted(x for x in (lists or []) if x),
+                org_unit_id=account.org_unit_id,
+                org_unit=units[account.org_unit_id].name if account.org_unit_id in units else None,
+                org_path=_path(units, account.org_unit_id),
                 profile=dict(account.profile or {}),
             )
         )
@@ -421,6 +494,7 @@ async def list_all_accounts(
 
 # Fields the list can be grouped by (Odoo "Group by"); dates are grouped by month.
 GROUPABLE = [
+    "org_unit",
     "domain",
     "status",
     "cos",

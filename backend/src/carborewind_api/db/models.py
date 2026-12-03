@@ -325,9 +325,14 @@ class Account(Base):
     password_must_change: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     # Profile from Carbonio (title, company, department, phones, address, notes…).
     profile: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
+    # Structure of the organisation (menu Structures), assigned in CarboRewind.
+    org_unit_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("org_units.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = _created_at()
 
     __table_args__ = (
+        Index("ix_accounts_org_unit_id", "org_unit_id"),
         # An address can be reused after deletion: unique among non-deleted accounts only.
         Index(
             "uq_accounts_email_live",
@@ -424,6 +429,32 @@ class PolicyAccount(Base):
     )
 
     __table_args__ = (Index("ix_policy_accounts_account_id", "account_id"),)
+
+
+class OrgUnit(Base):
+    """A structure of the organisation (menu Structures): head office (DG), regional
+    directions (DR), units, antennas. ``parent_id`` builds the tree; an account belongs to
+    at most one structure (``Account.org_unit_id``)."""
+
+    __tablename__ = "org_units"
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    code: Mapped[str] = mapped_column(String(64), unique=True)
+    name: Mapped[str] = mapped_column(String(255))
+    # dg | dr | unit | antenna | other
+    kind: Mapped[str] = mapped_column(String(16), server_default=text("'other'"))
+    parent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("org_units.id", ondelete="RESTRICT")
+    )
+    # Identifier in the source system (e.g. the HR software the list was exported from).
+    external_id: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = _created_at()
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('dg', 'dr', 'unit', 'antenna', 'other')", name="kind_known"),
+        CheckConstraint("parent_id IS NULL OR parent_id <> id", name="not_own_parent"),
+        Index("ix_org_units_parent_id", "parent_id"),
+    )
 
 
 class AccountList(Base):

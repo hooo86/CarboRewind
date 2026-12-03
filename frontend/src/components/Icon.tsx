@@ -33,6 +33,7 @@ const PATHS: Record<string, string> = {
   failed: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9l6 6M15 9l-6 6",
   never: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h8",
   server: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01",
+  tree: "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4",
   gauge: "M4 18a8 8 0 1 1 16 0M12 18l4-5",
 };
 

@@ -2344,3 +2344,18 @@ pre.log {
   padding: 0.6rem;
   border-radius: 6px;
 }
+
+/* Comptes › one entry per direction (DG, DR). */
+.nav-sub {
+  list-style: none;
+  margin: 0 0 0.25rem;
+  padding: 0 0 0 1.9rem;
+}
+.sidebar nav .nav-sub a {
+  padding: 0.28rem 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.org-filter {
+  max-width: 16rem;
+}

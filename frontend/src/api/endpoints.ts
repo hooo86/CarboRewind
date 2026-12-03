@@ -1,6 +1,11 @@
 import { downloadFile, request } from "./client";
 import type {
   AccountListInfo,
+  OrgAssignResult,
+  OrgImportResult,
+  OrgKind,
+  OrgTree,
+  OrgUnit,
   ContactsExport,
   ListMembersResult,
   IpAction,
@@ -535,6 +540,40 @@ export const api = {
     body: { account_ids?: string[]; all?: boolean },
   ) =>
     request<ListMembersResult>("POST", `/api/lists/${id}/members/remove`, body),
+  orgUnits: () => request<OrgTree>("GET", "/api/org-units"),
+  createOrgUnit: (body: {
+    code: string;
+    name: string;
+    kind?: OrgKind | null;
+    parent_id?: string | null;
+  }) => request<OrgUnit>("POST", "/api/org-units", body),
+  updateOrgUnit: (
+    id: string,
+    body: {
+      code?: string;
+      name?: string;
+      kind?: OrgKind;
+      parent_id?: string | null;
+    },
+  ) => request<OrgUnit>("PATCH", `/api/org-units/${id}`, body),
+  deleteOrgUnit: (id: string) =>
+    request<undefined>("DELETE", `/api/org-units/${id}`),
+  importOrgUnits: (file: Blob) =>
+    request<OrgImportResult>("POST", "/api/org-units/import", file),
+  assignOrgUnit: (
+    id: string,
+    body: {
+      account_ids?: string[];
+      emails?: string[];
+      q?: string | null;
+      filters?: string[] | null;
+    },
+  ) => request<OrgAssignResult>("POST", `/api/org-units/${id}/accounts`, body),
+  unassignOrgUnit: (body: {
+    account_ids?: string[];
+    q?: string | null;
+    filters?: string[] | null;
+  }) => request<OrgAssignResult>("POST", "/api/org-units/unassign", body),
   exportContacts: (body: ContactsExport) =>
     downloadFile("/api/contacts/export", body),
   serverBackup: () => request<ServerBackup>("GET", "/api/server-backup"),

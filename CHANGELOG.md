@@ -6,6 +6,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ## [Unreleased]
 
 ### Fixed
+- **Actions en masse des listes : un filtre « domaine » (ou sur la dernière sauvegarde)
+  sélectionnait tous les comptes.** « Ajouter les résultats à une liste » utilisait les filtres
+  de la liste des comptes sans leurs jointures ; il prend désormais exactement les comptes
+  affichés.
 - **Une seule alerte par lot de migration** : une boîte en échec dans un lot n'envoie plus
   d'alerte « job en échec » ; le message « Migration terminée » (titre avec le nombre d'échecs)
   liste les boîtes en échec regroupées par erreur. Le planificateur l'envoie aussi si deux copies
@@ -26,6 +30,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   révoqués : l'agent s'authentifie de nouveau et refait l'appel une fois, au lieu d'échouer.
 
 ### Added
+- **Structures de l'organisation : DG, DR → unité → antenne** (menu Structures, migration
+  0029). Arbre importé d'un fichier `.xlsx` / `.csv` (Code, Nom, ID externe, Parent, Type ; le
+  type se déduit du nom) ou saisi à la main ; déplacement (sans boucle possible), renommage,
+  suppression. Une antenne pas encore sous une unité est signalée « à rattacher ». Chaque compte
+  appartient à une structure au plus : **affectation en masse** depuis une sélection, depuis tous
+  les résultats d'une recherche ou en collant des adresses ; retrait. Le menu **Comptes** propose
+  **une entrée par direction** (DG, chaque DR) ; la liste des comptes gagne le filtre Structure
+  (la structure et tout ce qui est en dessous, ou « sans structure »), la colonne Structure
+  (chemin complet en infobulle) et le regroupement par structure. Voir
+  [docs/org-units.md](docs/org-units.md).
 - **Listes de comptes et sauvegarde programmée par liste** (menu Listes, migration 0028) :
   listes nommées, multi-domaines ; ajout en masse depuis une sélection, depuis tous les résultats
   d'une recherche ou d'un filtre, ou en collant des adresses (alias reconnus) ; filtre et colonne

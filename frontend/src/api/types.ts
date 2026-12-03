@@ -320,6 +320,10 @@ export interface AccountItem {
   stored_bytes: number | null;
   policies: string[];
   lists?: string[];
+  org_unit_id?: string | null;
+  org_unit?: string | null;
+  /** Structures from the top down to the account's own one. */
+  org_path?: string[];
   profile?: Record<string, string>;
 }
 
@@ -1383,6 +1387,45 @@ export interface AccountListInfo {
 
 export interface ListMembersResult {
   added: number;
+  already: number;
+  refused: number;
+  unknown: string[];
+  count: number;
+}
+
+export type OrgKind = "dg" | "dr" | "unit" | "antenna" | "other";
+
+/** A structure of the organisation (menu Structures). */
+export interface OrgUnit {
+  id: string;
+  code: string;
+  name: string;
+  kind: OrgKind;
+  parent_id: string | null;
+  external_id: string | null;
+  /** Names of the structures above it, from the top. */
+  path: string[];
+  direct: number;
+  total: number;
+  /** An antenna not under a unit yet (« à rattacher »). */
+  needs_parent: boolean;
+}
+
+export interface OrgTree {
+  units: OrgUnit[];
+  unassigned: number;
+  accounts: number;
+}
+
+export interface OrgImportResult {
+  created: number;
+  updated: number;
+  errors: { line: number; message: string }[];
+  tree: OrgTree;
+}
+
+export interface OrgAssignResult {
+  assigned: number;
   already: number;
   refused: number;
   unknown: string[];

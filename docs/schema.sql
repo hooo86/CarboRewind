@@ -900,4 +900,31 @@ ALTER TABLE policies ADD CONSTRAINT ck_policies_target_type CHECK (target_type I
 
 UPDATE alembic_version SET version_num='0028' WHERE alembic_version.version_num = '0027';
 
+-- Running upgrade 0028 -> 0029
+
+CREATE TABLE org_units (
+    id UUID NOT NULL,
+    code VARCHAR(64) NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    kind VARCHAR(16) DEFAULT 'other' NOT NULL,
+    parent_id UUID,
+    external_id VARCHAR(255),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    CONSTRAINT pk_org_units PRIMARY KEY (id),
+    CONSTRAINT ck_org_units_kind_known CHECK (kind IN ('dg', 'dr', 'unit', 'antenna', 'other')),
+    CONSTRAINT ck_org_units_not_own_parent CHECK (parent_id IS NULL OR parent_id <> id),
+    CONSTRAINT fk_org_units_parent_id_org_units FOREIGN KEY(parent_id) REFERENCES org_units (id) ON DELETE RESTRICT,
+    CONSTRAINT uq_org_units_code UNIQUE (code)
+);
+
+CREATE INDEX ix_org_units_parent_id ON org_units (parent_id);
+
+ALTER TABLE accounts ADD COLUMN org_unit_id UUID;
+
+ALTER TABLE accounts ADD CONSTRAINT fk_accounts_org_unit_id_org_units FOREIGN KEY(org_unit_id) REFERENCES org_units (id) ON DELETE SET NULL;
+
+CREATE INDEX ix_accounts_org_unit_id ON accounts (org_unit_id);
+
+UPDATE alembic_version SET version_num='0029' WHERE alembic_version.version_num = '0028';
+
 COMMIT;

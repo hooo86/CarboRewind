@@ -33,7 +33,7 @@ from ..db.models import (
     Policy,
     TargetType,
 )
-from .account_list import _conditions
+from .account_list import matching_ids
 from .deps import DbSession, Principal, client_ip, require
 
 router = APIRouter(prefix="/api/lists", tags=["account lists"])
@@ -223,38 +223,9 @@ async def add_members(
     list_id: uuid.UUID, body: MembersIn, principal: Manager, db: DbSession, request: Request
 ) -> MembersOut:
     row = await _get(db, list_id)
-    wanted: dict[uuid.UUID, uuid.UUID] = {}  # account -> domain
-    if body.account_ids:
-        for a_id, d_id in await db.execute(
-            select(Account.id, Account.domain_id).where(Account.id.in_(body.account_ids))
-        ):
-            wanted[a_id] = d_id
-    unknown: list[str] = []
-    emails = sorted({e.strip().lower().strip("<>,;") for e in body.emails if e.strip()})
-    if emails:
-        found: dict[str, tuple[uuid.UUID, uuid.UUID]] = {}
-        for a in await db.scalars(
-            select(Account).where(
-                Account.status != AccountStatus.DELETED,
-                or_(
-                    func.lower(Account.email).in_(emails),
-                    *[Account.aliases.contains([e]) for e in emails[:500]],
-                ),
-            )
-        ):
-            for address in [a.email.lower(), *[x.lower() for x in a.aliases or []]]:
-                found[address] = (a.id, a.domain_id)
-        for e in emails:
-            if e in found:
-                wanted[found[e][0]] = found[e][1]
-            else:
-                unknown.append(e)
-    if body.q is not None or body.filters is not None:
-        where = _conditions(principal, body.q, body.filters or [])
-        for a_id, d_id in await db.execute(
-            select(Account.id, Account.domain_id).where(*where).limit(MAX_BULK)
-        ):
-            wanted[a_id] = d_id
+    wanted, unknown = await resolve_accounts(
+        db, principal, body.account_ids, body.emails, body.q, body.filters
+    )
     allowed = {
         a: d
         for a, d in wanted.items()
@@ -324,3 +295,48 @@ async def remove_members(
     count = await db.scalar(select(func.count()).where(AccountListMember.list_id == row.id))
     await _audit(db, principal, request, "list.remove", row, removed=removed, all=body.all)
     return MembersOut(added=0, already=0, refused=0, unknown=[], count=int(count or 0))
+
+
+async def resolve_accounts(
+    db: DbSession,
+    principal: Principal,
+    account_ids: list[uuid.UUID],
+    emails_in: list[str],
+    q: str | None,
+    filters: list[str] | None,
+) -> tuple[dict[uuid.UUID, uuid.UUID], list[str]]:
+    """Accounts named by ids, pasted addresses (aliases too) or a search of the account
+    list: ({account id: domain id}, unknown addresses). Deleted accounts are left out."""
+    wanted: dict[uuid.UUID, uuid.UUID] = {}
+    if account_ids:
+        for a_id, d_id in await db.execute(
+            select(Account.id, Account.domain_id).where(
+                Account.id.in_(account_ids), Account.status != AccountStatus.DELETED
+            )
+        ):
+            wanted[a_id] = d_id
+    unknown: list[str] = []
+    emails = sorted({e.strip().lower().strip("<>,;") for e in emails_in if e.strip()})
+    if emails:
+        found: dict[str, tuple[uuid.UUID, uuid.UUID]] = {}
+        for a in await db.scalars(
+            select(Account).where(
+                Account.status != AccountStatus.DELETED,
+                or_(
+                    func.lower(Account.email).in_(emails),
+                    *[Account.aliases.contains([e]) for e in emails[:500]],
+                ),
+            )
+        ):
+            for address in [a.email.lower(), *[x.lower() for x in a.aliases or []]]:
+                found[address] = (a.id, a.domain_id)
+        for e in emails:
+            if e in found:
+                wanted[found[e][0]] = found[e][1]
+            else:
+                unknown.append(e)
+    if q is not None or filters is not None:
+        query = matching_ids(principal, q, filters or []).limit(MAX_BULK)
+        for a_id, d_id in await db.execute(query):
+            wanted[a_id] = d_id
+    return wanted, unknown

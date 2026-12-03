@@ -11,6 +11,8 @@ import type {
   AccountItem,
   ListMembersResult,
   BackupType,
+  OrgAssignResult,
+  OrgTree,
   FieldType,
   Page,
   SavedView,
@@ -28,6 +30,8 @@ import { NoticeBar } from "../components/notices";
 import type { Notice } from "../components/notices";
 import { formatBytes, formatDate, formatRelative } from "../utils/format";
 import { membersNotice } from "./ListsPage";
+import { assignNotice } from "./OrgUnitsPage";
+import { orderTree, orgOption } from "../utils/org";
 
 export { NoticeBar, useBackupNotices } from "../components/notices";
 
@@ -188,6 +192,17 @@ export const COLUMNS: Column[] = [
     num: true,
     render: (a) =>
       a.stored_bytes !== null ? formatBytes(a.stored_bytes) : dash,
+  },
+  {
+    key: "org_unit",
+    wrap: true,
+    sort: "org_unit",
+    render: (a) =>
+      a.org_path?.length ? (
+        <span title={a.org_path.join(" › ")}>{a.org_unit}</span>
+      ) : (
+        dash
+      ),
   },
   {
     key: "lists",
@@ -954,6 +969,87 @@ function AddToList({
   );
 }
 
+/** « Affecter à une structure » (or take the accounts out of theirs). */
+function AssignOrg({
+  tree,
+  label,
+  assign,
+  unassign,
+  onDone,
+}: {
+  tree: OrgTree | null;
+  label: string;
+  assign: (unitId: string) => Promise<OrgAssignResult>;
+  unassign: () => Promise<OrgAssignResult>;
+  onDone: (n: Notice) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [choice, setChoice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      if (choice === "none") {
+        const r = await unassign();
+        onDone({ kind: "ok", text: t("org.released", { count: r.assigned }) });
+      } else onDone(assignNotice(await assign(choice), t));
+      setOpen(false);
+      setChoice("");
+    } catch (err) {
+      onDone({
+        kind: "error",
+        text: t("error", { message: errorMessage(err) }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!tree || tree.units.length === 0) return null;
+  if (!open)
+    return (
+      <button
+        type="button"
+        className="small secondary"
+        onClick={() => setOpen(true)}
+      >
+        {label}
+      </button>
+    );
+  return (
+    <span className="actions-inline" role="group" aria-label={label}>
+      <select
+        aria-label={t("org.choose")}
+        value={choice}
+        onChange={(e) => setChoice(e.target.value)}
+      >
+        <option value="">{t("org.choose")}</option>
+        {orderTree(tree.units).map(({ unit, depth }) => (
+          <option key={unit.id} value={unit.id}>
+            {orgOption(unit, depth)}
+          </option>
+        ))}
+        <option value="none">{t("org.removeOption")}</option>
+      </select>
+      <button
+        type="button"
+        className="small"
+        disabled={busy || !choice}
+        onClick={() => void submit()}
+      >
+        {t("org.assign")}
+      </button>
+      <button
+        type="button"
+        className="link small"
+        onClick={() => setOpen(false)}
+      >
+        {t("cancel")}
+      </button>
+    </span>
+  );
+}
+
 export function AccountsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -977,7 +1073,25 @@ export function AccountsPage() {
     [],
   );
   const accountLists = listsLoad.state === "ready" ? listsLoad.data : [];
+  const [orgLoad, reloadOrg] = useLoad<OrgTree>(() => api.orgUnits(), []);
+  const orgTree = orgLoad.state === "ready" ? orgLoad.data : null;
+  const orgName = (id: string) =>
+    orgTree?.units.find((u) => u.id === id)?.name ?? "?";
+  const orgFilter = filters.find((f) => f.startsWith("org:"));
+  // The menu Comptes › DR opens the list filtered on one structure: say which.
+  const orgTitle =
+    orgFilter?.startsWith("org:under:") && !orgFilter.includes(",")
+      ? orgName(orgFilter.slice("org:under:".length))
+      : null;
   const chipLabel = (f: string) => {
+    if (f.startsWith("org:")) {
+      const [, op, ids = ""] = f.split(":");
+      if (op === "set" || op === "not_set") return t(`org.chip_${op}`);
+      return t(`org.chip_${op}`, {
+        names: ids.split(",").map(orgName).join(", "),
+        defaultValue: f,
+      });
+    }
     if (f.startsWith("list:")) {
       const [, op, ids = ""] = f.split(":");
       const names = ids
@@ -1112,7 +1226,11 @@ export function AccountsPage() {
   return (
     <>
       <div className="toolbar">
-        <h1 className="grow">{t("accounts.title")}</h1>
+        <h1 className="grow">
+          {orgTitle
+            ? t("org.accountsOf", { name: orgTitle })
+            : t("accounts.title")}
+        </h1>
         {canManagePolicies(null) &&
           (filters.length > 0 || q) &&
           accounts.state === "ready" &&
@@ -1125,6 +1243,22 @@ export function AccountsPage() {
                 setNotice(n);
                 reload();
                 reloadLists();
+              }}
+            />
+          )}
+        {canManagePolicies(null) &&
+          (filters.length > 0 || q) &&
+          accounts.state === "ready" &&
+          accounts.data.total > 0 && (
+            <AssignOrg
+              tree={orgTree}
+              label={t("org.assignResults", { count: accounts.data.total })}
+              assign={(id) => api.assignOrgUnit(id, { q: q || null, filters })}
+              unassign={() => api.unassignOrgUnit({ q: q || null, filters })}
+              onDone={(n) => {
+                setNotice(n);
+                reload();
+                reloadOrg();
               }}
             />
           )}
@@ -1169,6 +1303,34 @@ export function AccountsPage() {
             />
           </div>
         </form>
+        {orgTree && orgTree.units.length > 0 && (
+          <select
+            aria-label={t("org.filter")}
+            className="org-filter"
+            value={orgFilter ?? ""}
+            onChange={(e) =>
+              update({
+                f: [
+                  ...filters.filter((f) => !f.startsWith("org:")),
+                  ...(e.target.value ? [e.target.value] : []),
+                ],
+              })
+            }
+          >
+            <option value="">{t("org.filterAll")}</option>
+            {orgFilter &&
+              !orgTree.units.some((u) => orgFilter === `org:under:${u.id}`) &&
+              orgFilter !== "org:not_set" && (
+                <option value={orgFilter}>{chipLabel(orgFilter)}</option>
+              )}
+            {orderTree(orgTree.units).map(({ unit, depth }) => (
+              <option key={unit.id} value={`org:under:${unit.id}`}>
+                {orgOption(unit, depth)}
+              </option>
+            ))}
+            <option value="org:not_set">{t("org.chip_not_set")}</option>
+          </select>
+        )}
         <Dropdown label={t("filters.title")}>
           {(close) => (
             <div className="filter-menu">
@@ -1375,6 +1537,23 @@ export function AccountsPage() {
                 setNotice(n);
                 reload();
                 reloadLists();
+              }}
+            />
+          )}
+          {canManagePolicies(null) && (
+            <AssignOrg
+              tree={orgTree}
+              label={t("org.assignSelection")}
+              assign={(id) =>
+                api.assignOrgUnit(id, { account_ids: [...selected.keys()] })
+              }
+              unassign={() =>
+                api.unassignOrgUnit({ account_ids: [...selected.keys()] })
+              }
+              onDone={(n) => {
+                setNotice(n);
+                reload();
+                reloadOrg();
               }}
             />
           )}

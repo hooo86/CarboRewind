@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { api } from "../api/endpoints";
+import type { OrgTree } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { orderTree, orgAccountsUrl } from "../utils/org";
+import { useLoad } from "./common";
 import { setLanguage, type Language } from "../i18n";
 import { savedTheme, setTheme, type Theme } from "../theme";
 import { Icon, type IconName } from "./Icon";
@@ -175,6 +179,41 @@ function UserMenu() {
   );
 }
 
+/** Comptes › one entry per DG / DR: the accounts of that direction and below it. */
+function DirectionLinks() {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const [load] = useLoad<OrgTree>(() => api.orgUnits(), []);
+  if (load.state !== "ready") return null;
+  const tops = orderTree(load.data.units)
+    .map(({ unit }) => unit)
+    .filter((u) => u.kind === "dg" || u.kind === "dr");
+  if (tops.length === 0) return null;
+  const current =
+    location.pathname === "/accounts"
+      ? new URLSearchParams(location.search).getAll("f")
+      : [];
+  return (
+    <ul className="nav-sub" aria-label={t("org.byDirection")}>
+      {tops.map((u) => (
+        <li key={u.id}>
+          <Link
+            to={orgAccountsUrl(u.id)}
+            className={
+              current.includes(`org:under:${u.id}`) ? "active" : undefined
+            }
+            aria-current={
+              current.includes(`org:under:${u.id}`) ? "page" : undefined
+            }
+          >
+            {u.name}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function Layout() {
   const { t } = useTranslation();
   const { user, canManageSettings, canManageMigrations, canManageUsers } =
@@ -200,6 +239,8 @@ export function Layout() {
           </p>
           {item("/", "dashboard", t("nav.dashboard"), true)}
           {item("/accounts", "mail", t("nav.accounts"))}
+          <DirectionLinks />
+          {item("/structures", "tree", t("nav.structures"))}
           {item("/lists", "users", t("nav.lists"))}
           {item("/jobs", "jobs", t("nav.jobs"))}
           {item("/policies", "policy", t("nav.policies"))}
