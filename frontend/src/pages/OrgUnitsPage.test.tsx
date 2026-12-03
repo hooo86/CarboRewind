@@ -198,6 +198,12 @@ it("filters accounts by direction and assigns the results to a structure", async
   expect(
     screen.getByText("Structure: Direction Régionale Centre"),
   ).toBeInTheDocument();
+  // The breadcrumb names the direction.
+  const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+  expect(within(crumbs).getByText("Accounts")).toBeInTheDocument();
+  expect(
+    within(crumbs).getByText("Direction Régionale Centre").closest("li"),
+  ).toHaveAttribute("aria-current", "page");
   expect(
     await screen.findByTitle("Direction Régionale Centre › Unité Koléa"),
   ).toHaveTextContent("Unité Koléa");

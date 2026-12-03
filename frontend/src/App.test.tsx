@@ -291,7 +291,7 @@ describe("jobs page", () => {
     );
     fireEvent.click(within(menu).getByRole("button", { name: "Auto" }));
     expect(document.documentElement.dataset.theme).toBeUndefined();
-    expect(localStorage.getItem("carborewind.theme")).toBeNull();
+    expect(localStorage.getItem("carborewind.theme")).toBe("system");
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Account menu" })).toBeNull();
   });

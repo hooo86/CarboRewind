@@ -29,6 +29,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   en REST) en cours de migration, de sauvegarde ou de restauration — Carbonio redémarré, jetons
   révoqués : l'agent s'authentifie de nouveau et refait l'appel une fois, au lieu d'échouer.
 
+### Changed
+- **Nouveau design de l'interface** (maquette « Redesign d'interface ») : thème sombre bleu
+  nuit par défaut (le thème clair et « système » restent au choix dans le menu du compte),
+  polices Instrument Sans / Mulish / Source Code Pro et icônes Material Symbols servies par
+  l'application (aucun appel externe). Menu latéral avec en-tête de marque et Comptes dépliable
+  par direction ; barre du haut avec fil d'Ariane ; page Comptes : titre et résumé (nombre de
+  comptes, domaine, dernière synchronisation), actions à gauche et « Exporter des contacts » en
+  bouton principal, barre de recherche et filtres avec icônes, adresses en police à chasse fixe,
+  utilisation en barre (orange à partir de 70 %, rouge à 90 %), pagination numérotée
+  « Affichage de 1 à 50 sur N résultats » (la taille de page passe dans le menu Colonnes). Sous
+  1024 px, le menu devient un tiroir ouvert par le bouton ☰.
+
 ### Added
 - **Structures de l'organisation : DG, DR → unité → antenne** (menu Structures, migration
   0029). Arbre importé d'un fichier `.xlsx` / `.csv` (Code, Nom, ID externe, Parent, Type ; le

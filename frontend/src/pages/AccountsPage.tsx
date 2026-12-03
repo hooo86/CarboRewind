@@ -18,6 +18,7 @@ import type {
   SavedView,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { Icon, type IconName } from "../components/Icon";
 import { PasswordExpiry } from "../components/PasswordExpiry";
 import { QuotaForm } from "../components/QuotaForm";
 import {
@@ -52,11 +53,33 @@ type Column = {
 
 const dash = <span className="muted">—</span>;
 
+/** « 74,4 % » over a thin bar: blue, amber from 70 %, red from 90 %. */
+export function UsageBar({ pct }: { pct: number }) {
+  const tone = pct >= 90 ? "bad" : pct >= 70 ? "warn" : "ok";
+  return (
+    <span className="usage">
+      <span className="usage-value">
+        {pct.toLocaleString(undefined, { maximumFractionDigits: 1 })} %
+      </span>
+      <span className="usage-track" aria-hidden="true">
+        <span
+          className={`usage-fill ${tone}`}
+          style={{ width: `${Math.min(100, Math.max(pct, 1))}%` }}
+        />
+      </span>
+    </span>
+  );
+}
+
 export const COLUMNS: Column[] = [
   {
     key: "email",
     sort: "email",
-    render: (a) => <Link to={`/accounts/${a.id}`}>{a.email}</Link>,
+    render: (a) => (
+      <Link className="mono-link" to={`/accounts/${a.id}`}>
+        {a.email}
+      </Link>
+    ),
   },
   {
     key: "display_name",
@@ -76,7 +99,11 @@ export const COLUMNS: Column[] = [
     wrap: true,
     render: (a) => a.last_name ?? dash,
   },
-  { key: "domain", sort: "domain", render: (a) => a.domain },
+  {
+    key: "domain",
+    sort: "domain",
+    render: (a) => <span className="mono-cell">{a.domain}</span>,
+  },
   {
     key: "aliases",
     wrap: true,
@@ -113,23 +140,8 @@ export const COLUMNS: Column[] = [
   {
     key: "usage_pct",
     sort: "usage_pct",
-    num: true,
     render: (a) =>
-      a.usage_pct !== null ? (
-        <span
-          className={
-            a.usage_pct >= 90
-              ? "bad-text"
-              : a.usage_pct >= 80
-                ? "warn-text"
-                : ""
-          }
-        >
-          {a.usage_pct.toLocaleString()} %
-        </span>
-      ) : (
-        dash
-      ),
+      a.usage_pct !== null ? <UsageBar pct={a.usage_pct} /> : dash,
   },
   {
     key: "last_login_at",
@@ -395,9 +407,11 @@ export function groupLabel(
 
 function Dropdown({
   label,
+  icon,
   children,
 }: {
   label: string;
+  icon?: IconName;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -415,11 +429,13 @@ function Dropdown({
     <div className="dropdown" ref={ref}>
       <button
         type="button"
-        className="secondary"
+        className="secondary tool"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        {label} ▾
+        {icon && <Icon name={icon} size={20} />}
+        <span>{label}</span>
+        <Icon name="expand" size={20} />
       </button>
       {open && (
         <div className="dropdown-panel" role="dialog" aria-label={label}>
@@ -600,15 +616,30 @@ function AccountTable({
               />
             </th>
             {visible.map((c) => (
-              <th key={c.key} className={c.num ? "num" : undefined}>
+              <th
+                key={c.key}
+                className={c.num ? "num" : undefined}
+                aria-sort={
+                  c.sort && sort === c.sort
+                    ? order === "asc"
+                      ? "ascending"
+                      : "descending"
+                    : undefined
+                }
+              >
                 {c.sort ? (
                   <button
                     type="button"
-                    className="th-sort"
+                    className={`th-sort${sort === c.sort ? " sorted" : ""}`}
                     onClick={() => onSort(c.sort as string)}
                   >
                     {t(`columns.${c.key}`)}
-                    {sort === c.sort ? (order === "asc" ? " ▲" : " ▼") : ""}
+                    {sort === c.sort && (
+                      <Icon
+                        name={order === "asc" ? "arrowUp" : "arrowDown"}
+                        size={18}
+                      />
+                    )}
                   </button>
                 ) : (
                   t(`columns.${c.key}`)
@@ -969,6 +1000,79 @@ function AddToList({
   );
 }
 
+/** Page numbers around the current one: 1 … 4 5 6 … 12. */
+export function pageNumbers(current: number, count: number): (number | null)[] {
+  if (count <= 7) return Array.from({ length: count }, (_, i) => i + 1);
+  const keep = new Set([1, count, current - 1, current, current + 1]);
+  const out: (number | null)[] = [];
+  for (let n = 1; n <= count; n++) {
+    if (keep.has(n)) out.push(n);
+    else if (out[out.length - 1] !== null) out.push(null);
+  }
+  return out;
+}
+
+/** « Affichage de 1 à 8 sur 50 résultats » · Précédent 1 2 3 Suivant. */
+function Pager({
+  page,
+  onOffset,
+}: {
+  page: Page<AccountItem>;
+  onOffset: (offset: number) => void;
+}) {
+  const { t } = useTranslation();
+  const size = Math.max(1, page.limit);
+  const current = Math.floor(page.offset / size) + 1;
+  const count = Math.max(1, Math.ceil(page.total / size));
+  return (
+    <div className="pager">
+      <span className="muted">
+        {t("accounts.showing", {
+          from: page.offset + 1,
+          to: page.offset + page.items.length,
+          count: page.total,
+        })}
+      </span>
+      <nav className="pages" aria-label={t("accounts.pagination")}>
+        <button
+          type="button"
+          className="secondary"
+          disabled={page.offset === 0}
+          onClick={() => onOffset(Math.max(0, page.offset - size))}
+        >
+          {t("accounts.previous")}
+        </button>
+        {pageNumbers(current, count).map((n, i) =>
+          n === null ? (
+            <span key={`gap-${i}`} className="muted" aria-hidden="true">
+              …
+            </span>
+          ) : (
+            <button
+              key={n}
+              type="button"
+              className={n === current ? "page-current" : "secondary"}
+              aria-current={n === current ? "page" : undefined}
+              aria-label={t("accounts.pageN", { n })}
+              onClick={() => onOffset((n - 1) * size)}
+            >
+              {n}
+            </button>
+          ),
+        )}
+        <button
+          type="button"
+          className="secondary"
+          disabled={page.offset + page.items.length >= page.total}
+          onClick={() => onOffset(page.offset + size)}
+        >
+          {t("accounts.next")}
+        </button>
+      </nav>
+    </div>
+  );
+}
+
 /** « Affecter à une structure » (or take the accounts out of theirs). */
 function AssignOrg({
   tree,
@@ -1212,64 +1316,81 @@ export function AccountsPage() {
     onSort: setSort,
   };
 
-  const totalLabel = useMemo(() => {
+  const subtitle = useMemo(() => {
     if (accounts.state !== "ready") return "";
     const p = accounts.data;
-    return p.total === 0
-      ? ""
-      : t("accounts.count", {
-          shown: `${p.offset + 1}–${p.offset + p.items.length}`,
-          total: p.total,
-        });
+    const parts = [t("accounts.subtitle", { count: p.total })];
+    const domains = new Set(p.items.map((a) => a.domain));
+    if (p.items.length > 0 && domains.size === 1)
+      parts[0] += ` ${t("accounts.onDomain", { domain: [...domains][0] })}`;
+    const seen = p.items
+      .map((a) => a.last_seen_at)
+      .filter((v): v is string => !!v)
+      .sort()
+      .pop();
+    if (seen)
+      parts.push(t("accounts.lastSync", { when: formatRelative(seen) }));
+    return parts.join(" · ");
   }, [accounts, t]);
 
   return (
     <>
-      <div className="toolbar">
-        <h1 className="grow">
+      <div className="page-title">
+        <h1>
           {orgTitle
             ? t("org.accountsOf", { name: orgTitle })
             : t("accounts.title")}
         </h1>
-        {canManagePolicies(null) &&
-          (filters.length > 0 || q) &&
-          accounts.state === "ready" &&
-          accounts.data.total > 0 && (
-            <AddToList
-              lists={accountLists}
-              label={t("lists.addResults", { count: accounts.data.total })}
-              add={(id) => api.addListMembers(id, { q: q || null, filters })}
-              onDone={(n) => {
-                setNotice(n);
-                reload();
-                reloadLists();
-              }}
-            />
-          )}
-        {canManagePolicies(null) &&
-          (filters.length > 0 || q) &&
-          accounts.state === "ready" &&
-          accounts.data.total > 0 && (
-            <AssignOrg
-              tree={orgTree}
-              label={t("org.assignResults", { count: accounts.data.total })}
-              assign={(id) => api.assignOrgUnit(id, { q: q || null, filters })}
-              unassign={() => api.unassignOrgUnit({ q: q || null, filters })}
-              onDone={(n) => {
-                setNotice(n);
-                reload();
-                reloadOrg();
-              }}
-            />
-          )}
-        <Link className="button secondary small" to="/lists">
-          {t("lists.title")}
-        </Link>
-        <Link className="button secondary small" to="/contacts-export">
+        {subtitle && <p className="page-sub">{subtitle}</p>}
+      </div>
+      <div className="page-actions">
+        <div className="page-actions-left">
+          {canManagePolicies(null) &&
+            (filters.length > 0 || q) &&
+            accounts.state === "ready" &&
+            accounts.data.total > 0 && (
+              <AddToList
+                lists={accountLists}
+                label={t("lists.addResults", { count: accounts.data.total })}
+                add={(id) => api.addListMembers(id, { q: q || null, filters })}
+                onDone={(n) => {
+                  setNotice(n);
+                  reload();
+                  reloadLists();
+                }}
+              />
+            )}
+          {canManagePolicies(null) &&
+            (filters.length > 0 || q) &&
+            accounts.state === "ready" &&
+            accounts.data.total > 0 && (
+              <AssignOrg
+                tree={orgTree}
+                label={t("org.assignResults", { count: accounts.data.total })}
+                assign={(id) =>
+                  api.assignOrgUnit(id, { q: q || null, filters })
+                }
+                unassign={() => api.unassignOrgUnit({ q: q || null, filters })}
+                onDone={(n) => {
+                  setNotice(n);
+                  reload();
+                  reloadOrg();
+                }}
+              />
+            )}
+          <Link className="button secondary" to="/lists">
+            {t("lists.title")}
+          </Link>
+        </div>
+        <Link className="button primary" to="/contacts-export">
+          <Icon name="download" size={18} />
           {t("contactsExport.button")}
         </Link>
       </div>
-      <div className="searchbar">
+      <section
+        className="filter-bar"
+        aria-label={t("accounts.searchAndFilters")}
+      >
         <form
           role="search"
           className="grow search-form"
@@ -1279,6 +1400,7 @@ export function AccountsPage() {
           }}
         >
           <div className="chips-input">
+            <Icon name="search" />
             {filters.map((f) => (
               <span key={f} className="chip">
                 {chipLabel(f)}
@@ -1290,7 +1412,7 @@ export function AccountsPage() {
                   })}
                   onClick={() => toggleFilter(f)}
                 >
-                  ×
+                  <Icon name="close" size={16} />
                 </button>
               </span>
             ))}
@@ -1303,185 +1425,208 @@ export function AccountsPage() {
             />
           </div>
         </form>
-        {orgTree && orgTree.units.length > 0 && (
-          <select
-            aria-label={t("org.filter")}
-            className="org-filter"
-            value={orgFilter ?? ""}
-            onChange={(e) =>
-              update({
-                f: [
-                  ...filters.filter((f) => !f.startsWith("org:")),
-                  ...(e.target.value ? [e.target.value] : []),
-                ],
-              })
+        <div className="filter-tools">
+          {orgTree && orgTree.units.length > 0 && (
+            <span className="tool-select">
+              <select
+                aria-label={t("org.filter")}
+                className="org-filter"
+                value={orgFilter ?? ""}
+                onChange={(e) =>
+                  update({
+                    f: [
+                      ...filters.filter((f) => !f.startsWith("org:")),
+                      ...(e.target.value ? [e.target.value] : []),
+                    ],
+                  })
+                }
+              >
+                <option value="">{t("org.filterAll")}</option>
+                {orgFilter &&
+                  !orgTree.units.some(
+                    (u) => orgFilter === `org:under:${u.id}`,
+                  ) &&
+                  orgFilter !== "org:not_set" && (
+                    <option value={orgFilter}>{chipLabel(orgFilter)}</option>
+                  )}
+                {orderTree(orgTree.units).map(({ unit, depth }) => (
+                  <option key={unit.id} value={`org:under:${unit.id}`}>
+                    {orgOption(unit, depth)}
+                  </option>
+                ))}
+                <option value="org:not_set">{t("org.chip_not_set")}</option>
+              </select>
+              <Icon name="expand" size={16} />
+            </span>
+          )}
+          <Dropdown label={t("filters.title")} icon="filter">
+            {(close) => (
+              <div className="filter-menu">
+                <ul className="menu">
+                  {PRESETS.map((p) => (
+                    <li key={p.key}>
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={presetActive(p.filters)}
+                          onChange={() => {
+                            update({
+                              f: presetActive(p.filters)
+                                ? filters.filter((f) => !p.filters.includes(f))
+                                : [
+                                    ...filters,
+                                    ...p.filters.filter(
+                                      (f) => !filters.includes(f),
+                                    ),
+                                  ],
+                            });
+                          }}
+                        />
+                        {t(`filters.presets.${p.key}`)}
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <h3>{t("filters.custom")}</h3>
+                {facets.state === "ready" ? (
+                  <CustomFilter
+                    facets={facets.data}
+                    onAdd={(f) => {
+                      if (!filters.includes(f)) update({ f: [...filters, f] });
+                      close();
+                    }}
+                  />
+                ) : (
+                  <p className="muted">{t("loading")}</p>
+                )}
+                {filters.length > 0 && (
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => update({ f: [] })}
+                  >
+                    {t("filters.clear")}
+                  </button>
+                )}
+              </div>
+            )}
+          </Dropdown>
+          <Dropdown
+            icon="layers"
+            label={
+              groupBy
+                ? t("groups.by", {
+                    field: columnLabel(
+                      groupBy === "policy" ? "policies" : groupBy,
+                    ),
+                  })
+                : t("groups.title")
             }
           >
-            <option value="">{t("org.filterAll")}</option>
-            {orgFilter &&
-              !orgTree.units.some((u) => orgFilter === `org:under:${u.id}`) &&
-              orgFilter !== "org:not_set" && (
-                <option value={orgFilter}>{chipLabel(orgFilter)}</option>
-              )}
-            {orderTree(orgTree.units).map(({ unit, depth }) => (
-              <option key={unit.id} value={`org:under:${unit.id}`}>
-                {orgOption(unit, depth)}
-              </option>
-            ))}
-            <option value="org:not_set">{t("org.chip_not_set")}</option>
-          </select>
-        )}
-        <Dropdown label={t("filters.title")}>
-          {(close) => (
-            <div className="filter-menu">
+            {(close) => (
               <ul className="menu">
-                {PRESETS.map((p) => (
-                  <li key={p.key}>
+                {groupable.map((g) => (
+                  <li key={g}>
                     <label className="check">
                       <input
-                        type="checkbox"
-                        checked={presetActive(p.filters)}
+                        type="radio"
+                        name="group-by"
+                        checked={groupBy === g}
                         onChange={() => {
-                          update({
-                            f: presetActive(p.filters)
-                              ? filters.filter((f) => !p.filters.includes(f))
-                              : [
-                                  ...filters,
-                                  ...p.filters.filter(
-                                    (f) => !filters.includes(f),
-                                  ),
-                                ],
-                          });
+                          update({ group: g });
+                          close();
                         }}
                       />
-                      {t(`filters.presets.${p.key}`)}
+                      {columnLabel(g === "policy" ? "policies" : g)}
                     </label>
                   </li>
                 ))}
-              </ul>
-              <h3>{t("filters.custom")}</h3>
-              {facets.state === "ready" ? (
-                <CustomFilter
-                  facets={facets.data}
-                  onAdd={(f) => {
-                    if (!filters.includes(f)) update({ f: [...filters, f] });
-                    close();
-                  }}
-                />
-              ) : (
-                <p className="muted">{t("loading")}</p>
-              )}
-              {filters.length > 0 && (
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => update({ f: [] })}
-                >
-                  {t("filters.clear")}
-                </button>
-              )}
-            </div>
-          )}
-        </Dropdown>
-        <Dropdown
-          label={
-            groupBy
-              ? t("groups.by", {
-                  field: columnLabel(
-                    groupBy === "policy" ? "policies" : groupBy,
-                  ),
-                })
-              : t("groups.title")
-          }
-        >
-          {(close) => (
-            <ul className="menu">
-              {groupable.map((g) => (
-                <li key={g}>
-                  <label className="check">
-                    <input
-                      type="radio"
-                      name="group-by"
-                      checked={groupBy === g}
-                      onChange={() => {
-                        update({ group: g });
+                {groupBy && (
+                  <li>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        update({ group: null });
                         close();
                       }}
-                    />
-                    {columnLabel(g === "policy" ? "policies" : g)}
+                    >
+                      {t("groups.clear")}
+                    </button>
+                  </li>
+                )}
+              </ul>
+            )}
+          </Dropdown>
+          <Dropdown label={t("views.title")} icon="star">
+            {(close) => (
+              <Favorites
+                page="accounts"
+                current={viewQuery}
+                onApply={(query) => {
+                  setParams(new URLSearchParams(query), { replace: true });
+                  setDraft(new URLSearchParams(query).get("q") ?? "");
+                  close();
+                }}
+              />
+            )}
+          </Dropdown>
+          <Dropdown label={t("columns.picker")} icon="columns">
+            {() => (
+              <ul className="menu columns-menu">
+                <li>
+                  <label>
+                    {t("accounts.pageSize")}
+                    <select
+                      value={limit}
+                      onChange={(e) => update({ limit: e.target.value })}
+                    >
+                      {PAGE_SIZES.map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                 </li>
-              ))}
-              {groupBy && (
+                {COLUMNS.map((c) => (
+                  <li key={c.key}>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        disabled={c.key === "email"}
+                        checked={columns.includes(c.key)}
+                        onChange={() => {
+                          const next = columns.includes(c.key)
+                            ? columns.filter((k) => k !== c.key)
+                            : COLUMNS.map((col) => col.key).filter(
+                                (k) => k === c.key || columns.includes(k),
+                              );
+                          setColumns(next);
+                          saveColumns(next);
+                        }}
+                      />
+                      {columnLabel(c.key)}
+                    </label>
+                  </li>
+                ))}
                 <li>
                   <button
                     type="button"
                     className="link"
                     onClick={() => {
-                      update({ group: null });
-                      close();
+                      setColumns(DEFAULT_COLUMNS);
+                      saveColumns(DEFAULT_COLUMNS);
                     }}
                   >
-                    {t("groups.clear")}
+                    {t("columns.reset")}
                   </button>
                 </li>
-              )}
-            </ul>
-          )}
-        </Dropdown>
-        <Dropdown label={t("views.title")}>
-          {(close) => (
-            <Favorites
-              page="accounts"
-              current={viewQuery}
-              onApply={(query) => {
-                setParams(new URLSearchParams(query), { replace: true });
-                setDraft(new URLSearchParams(query).get("q") ?? "");
-                close();
-              }}
-            />
-          )}
-        </Dropdown>
-        <Dropdown label={t("columns.picker")}>
-          {() => (
-            <ul className="menu columns-menu">
-              {COLUMNS.map((c) => (
-                <li key={c.key}>
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      disabled={c.key === "email"}
-                      checked={columns.includes(c.key)}
-                      onChange={() => {
-                        const next = columns.includes(c.key)
-                          ? columns.filter((k) => k !== c.key)
-                          : COLUMNS.map((col) => col.key).filter(
-                              (k) => k === c.key || columns.includes(k),
-                            );
-                        setColumns(next);
-                        saveColumns(next);
-                      }}
-                    />
-                    {columnLabel(c.key)}
-                  </label>
-                </li>
-              ))}
-              <li>
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => {
-                    setColumns(DEFAULT_COLUMNS);
-                    saveColumns(DEFAULT_COLUMNS);
-                  }}
-                >
-                  {t("columns.reset")}
-                </button>
-              </li>
-            </ul>
-          )}
-        </Dropdown>
-      </div>
+              </ul>
+            )}
+          </Dropdown>
+        </div>
+      </section>
 
       {selected.size > 0 && (
         <div
@@ -1653,55 +1798,20 @@ export function AccountsPage() {
             page.items.length === 0 ? (
               <p className="muted">{t("accounts.empty")}</p>
             ) : (
-              <>
+              <div className="table-frame">
                 <AccountTable
                   {...tableProps}
                   items={page.items}
                   sort={sort}
                   order={order}
                 />
-                <div className="pager">
-                  <span className="muted">{totalLabel}</span>
-                  <label className="inline">
-                    {t("accounts.pageSize")}
-                    <select
-                      value={limit}
-                      onChange={(e) => update({ limit: e.target.value })}
-                    >
-                      {PAGE_SIZES.map((n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    type="button"
-                    className="secondary small"
-                    disabled={page.offset === 0}
-                    onClick={() =>
-                      update(
-                        {
-                          offset: String(Math.max(0, page.offset - page.limit)),
-                        },
-                        true,
-                      )
-                    }
-                  >
-                    {t("accounts.previous")}
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary small"
-                    disabled={page.offset + page.items.length >= page.total}
-                    onClick={() =>
-                      update({ offset: String(page.offset + page.limit) }, true)
-                    }
-                  >
-                    {t("accounts.next")}
-                  </button>
-                </div>
-              </>
+                <Pager
+                  page={page}
+                  onOffset={(offset) =>
+                    update({ offset: String(offset) }, true)
+                  }
+                />
+              </div>
             )
           }
         </LoadView>

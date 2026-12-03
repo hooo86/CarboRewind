@@ -12,7 +12,12 @@ import { setCsrfToken } from "../api/client";
 import type { AccountItem } from "../api/types";
 import i18n from "../i18n";
 import { DOMAIN_ID, fakeApi, page, user } from "../test/fakeApi";
-import { filterLabel, groupFilters, groupLabel } from "./AccountsPage";
+import {
+  filterLabel,
+  groupFilters,
+  groupLabel,
+  pageNumbers,
+} from "./AccountsPage";
 
 const OTHER = "d0000000-0000-0000-0000-000000000002";
 
@@ -128,6 +133,36 @@ afterEach(() => {
   setCsrfToken(undefined);
 });
 
+describe("pages of the account list", () => {
+  it("numbers the pages around the current one", () => {
+    expect(pageNumbers(1, 3)).toEqual([1, 2, 3]);
+    expect(pageNumbers(6, 12)).toEqual([1, null, 5, 6, 7, null, 12]);
+    expect(pageNumbers(1, 12)).toEqual([1, 2, null, 12]);
+  });
+
+  it("shows the range and moves to a numbered page", async () => {
+    const { lastQuery } = open(user("super_admin"), [item(), ben], {
+      "GET /api/accounts": (c: { url: string }) => {
+        const params = new URL(c.url, "https://x").searchParams;
+        const offset = Number(params.get("offset") ?? 0);
+        return {
+          body: { items: [item(), ben], total: 120, limit: 50, offset },
+        };
+      },
+    });
+    expect(
+      await screen.findByText("Showing 1 to 2 of 120 results"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Page 1" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Page 3" }));
+    await waitFor(() => expect(lastQuery().get("offset")).toBe("100"));
+    expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
+  });
+});
+
 describe("account list", () => {
   it("shows the default columns with formatted values", async () => {
     open();
@@ -135,8 +170,12 @@ describe("account list", () => {
       await screen.findByRole("link", { name: "ana@example.org" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Ana Lopez")).toBeInTheDocument();
-    expect(screen.getByText("92.8 %")).toHaveClass("bad-text");
-    expect(screen.getByText("85 %")).toHaveClass("warn-text");
+    // Usage over a bar: red from 90 %, amber from 70 %.
+    const fill = (text: string) =>
+      screen.getByText(text).closest(".usage")?.querySelector(".usage-fill");
+    expect(fill("92.8 %")).toHaveClass("bad");
+    expect(fill("85 %")).toHaveClass("warn");
+    expect(fill("85 %")).toHaveStyle({ width: "85%" });
     expect(screen.getByText("Nightly")).toBeInTheDocument();
     expect(screen.getByText("none")).toBeInTheDocument(); // ben has no policy
     expect(screen.getByText("never")).toBeInTheDocument();
@@ -148,7 +187,7 @@ describe("account list", () => {
   it("lets the user choose columns and remembers them", async () => {
     open();
     await screen.findByText("Ana Lopez");
-    fireEvent.click(screen.getByRole("button", { name: "Columns ▾" }));
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
     const menu = screen.getByRole("dialog", { name: "Columns" });
     for (const label of [
       "Class of service",
@@ -210,7 +249,7 @@ describe("account list", () => {
   it("filters with presets, custom filters and search, as removable chips", async () => {
     const { lastQuery } = open();
     await screen.findByText("Ana Lopez");
-    fireEvent.click(screen.getByRole("button", { name: "Filters ▾" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByLabelText("Never backed up"));
     await waitFor(() =>
       expect(lastQuery().getAll("f")).toEqual(["last_backup_at:not_set"]),
@@ -256,7 +295,7 @@ describe("account list", () => {
   it("builds choice, boolean, date and domain filters, and clears them", async () => {
     const { lastQuery } = open();
     await screen.findByText("Ana Lopez");
-    fireEvent.click(screen.getByRole("button", { name: "Filters ▾" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByLabelText("Field"), {
       target: { value: "cos" },
     });
@@ -271,7 +310,7 @@ describe("account list", () => {
       screen.getByText("Class of service is vip, default"),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Filters ▾" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByLabelText("Field"), {
       target: { value: "is_admin" },
     });
@@ -284,7 +323,7 @@ describe("account list", () => {
     );
     expect(screen.getByText("Administrator is no")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Filters ▾" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByLabelText("Field"), {
       target: { value: "last_login_at" },
     });
@@ -301,7 +340,7 @@ describe("account list", () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Filters ▾" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByLabelText("Field"), {
       target: { value: "domain" },
     });
@@ -316,7 +355,7 @@ describe("account list", () => {
       expect(lastQuery().getAll("f")).toContain("domain:eq:other.org"),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Filters ▾" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.change(screen.getByLabelText("Field"), {
       target: { value: "email" },
     });
@@ -328,7 +367,7 @@ describe("account list", () => {
       expect(lastQuery().getAll("f")).toContain("email:not_set"),
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Filters ▾" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByRole("button", { name: "Clear all filters" }));
     await waitFor(() => expect(lastQuery().getAll("f")).toEqual([]));
     // Clicking outside closes the menu.
@@ -342,8 +381,15 @@ describe("account list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Usage" }));
     await waitFor(() => expect(lastQuery().get("sort")).toBe("usage_pct"));
     expect(lastQuery().get("order")).toBe("asc");
-    fireEvent.click(await screen.findByRole("button", { name: "Usage ▲" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("columnheader", { name: "Usage" }),
+      ).toHaveAttribute("aria-sort", "ascending"),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Usage" }));
     await waitFor(() => expect(lastQuery().get("order")).toBe("desc"));
+    // Page size: in the Columns menu.
+    fireEvent.click(screen.getByRole("button", { name: "Columns" }));
     fireEvent.change(screen.getByLabelText("Per page"), {
       target: { value: "100" },
     });

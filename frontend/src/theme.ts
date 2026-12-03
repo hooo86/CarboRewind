@@ -1,4 +1,4 @@
-/** Light / dark / system theme, remembered in this browser only. */
+/** Dark (default, the reference design) / light / system theme, remembered in this browser. */
 
 export type Theme = "system" | "light" | "dark";
 const KEY = "carborewind.theme";
@@ -6,11 +6,12 @@ const KEY = "carborewind.theme";
 export function savedTheme(): Theme {
   try {
     const value = localStorage.getItem(KEY);
-    if (value === "light" || value === "dark") return value;
+    if (value === "light" || value === "dark" || value === "system")
+      return value;
   } catch {
-    /* storage unavailable: follow the system */
+    /* storage unavailable: the default */
   }
-  return "system";
+  return "dark";
 }
 
 export function applyTheme(theme: Theme): void {
@@ -21,8 +22,7 @@ export function applyTheme(theme: Theme): void {
 
 export function setTheme(theme: Theme): void {
   try {
-    if (theme === "system") localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, theme);
+    localStorage.setItem(KEY, theme);
   } catch {
     /* not remembered, applied all the same */
   }

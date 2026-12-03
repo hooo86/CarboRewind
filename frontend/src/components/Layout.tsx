@@ -10,7 +10,6 @@ import { useLoad } from "./common";
 import { setLanguage, type Language } from "../i18n";
 import { savedTheme, setTheme, type Theme } from "../theme";
 import { Icon, type IconName } from "./Icon";
-import { Logo } from "./Logo";
 
 export function LanguageSelect() {
   const { t, i18n } = useTranslation();
@@ -89,16 +88,7 @@ function UserMenu() {
         </span>
         <span className="who-name">{name}</span>
         <span className="chevron" aria-hidden="true">
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <path d="M6 9l6 6 6-6" />
-          </svg>
+          <Icon name="expand" size={18} />
         </span>
       </button>
       {open && (
@@ -179,38 +169,102 @@ function UserMenu() {
   );
 }
 
-/** Comptes › one entry per DG / DR: the accounts of that direction and below it. */
-function DirectionLinks() {
+const SECTIONS: Record<string, { label: string; config?: boolean }> = {
+  accounts: { label: "nav.accounts" },
+  "contacts-export": { label: "nav.accounts" },
+  structures: { label: "nav.structures" },
+  lists: { label: "nav.lists" },
+  jobs: { label: "nav.jobs" },
+  policies: { label: "nav.policies" },
+  monitoring: { label: "nav.monitoring" },
+  mail: { label: "nav.mail" },
+  blocking: { label: "nav.blocking" },
+  archives: { label: "nav.archives" },
+  migrations: { label: "nav.migrations" },
+  users: { label: "nav.users", config: true },
+  standby: { label: "nav.standby", config: true },
+  rebuild: { label: "nav.rebuild", config: true },
+  logs: { label: "nav.logs", config: true },
+  settings: { label: "nav.settings", config: true },
+  me: { label: "nav.me", config: true },
+};
+
+/** Administration › Comptes › Direction Générale: where the page sits in the menu. */
+function Breadcrumb({ tree }: { tree: OrgTree | null }) {
   const { t } = useTranslation();
   const location = useLocation();
-  const [load] = useLoad<OrgTree>(() => api.orgUnits(), []);
-  if (load.state !== "ready") return null;
-  const tops = orderTree(load.data.units)
-    .map(({ unit }) => unit)
-    .filter((u) => u.kind === "dg" || u.kind === "dr");
-  if (tops.length === 0) return null;
+  const first = location.pathname.split("/")[1] ?? "";
+  const section = SECTIONS[first];
+  const parts = [
+    t(section?.config ? "nav.configuration" : "nav.administration"),
+    t(section?.label ?? "nav.dashboard"),
+  ];
+  if (first === "accounts") {
+    const filter = new URLSearchParams(location.search)
+      .getAll("f")
+      .find((f) => f.startsWith("org:under:") && !f.includes(","));
+    const unit = filter
+      ? tree?.units.find((u) => `org:under:${u.id}` === filter)
+      : undefined;
+    if (unit) parts.push(unit.name);
+  }
+  if (first === "contacts-export") parts.push(t("contactsExport.title"));
+  return (
+    <nav aria-label={t("nav.breadcrumb")} className="breadcrumb">
+      <ol>
+        {parts.map((p, i) => (
+          <li
+            key={`${i}-${p}`}
+            aria-current={i === parts.length - 1 ? "page" : undefined}
+          >
+            {i > 0 && <Icon name="chevronRight" size={20} />}
+            <span>{p}</span>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/** Comptes, and below it one entry per DG / DR: the accounts of that direction and below it. */
+function AccountsGroup({ tree }: { tree: OrgTree | null }) {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const tops = tree
+    ? orderTree(tree.units)
+        .map(({ unit }) => unit)
+        .filter((u) => u.kind === "dg" || u.kind === "dr")
+    : [];
   const current =
     location.pathname === "/accounts"
       ? new URLSearchParams(location.search).getAll("f")
       : [];
   return (
-    <ul className="nav-sub" aria-label={t("org.byDirection")}>
-      {tops.map((u) => (
-        <li key={u.id}>
-          <Link
-            to={orgAccountsUrl(u.id)}
-            className={
-              current.includes(`org:under:${u.id}`) ? "active" : undefined
-            }
-            aria-current={
-              current.includes(`org:under:${u.id}`) ? "page" : undefined
-            }
-          >
-            {u.name}
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="nav-group">
+      <NavLink to="/accounts">
+        <Icon name="mail" />
+        <span className="grow">{t("nav.accounts")}</span>
+        {tops.length > 0 && <Icon name="expand" />}
+      </NavLink>
+      {tops.length > 0 && (
+        <ul className="nav-sub" aria-label={t("org.byDirection")}>
+          {tops.map((u) => {
+            const active = current.includes(`org:under:${u.id}`);
+            return (
+              <li key={u.id}>
+                <Link
+                  to={orgAccountsUrl(u.id)}
+                  className={active ? "active" : undefined}
+                  aria-current={active ? "page" : undefined}
+                >
+                  {u.name}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -218,6 +272,12 @@ export function Layout() {
   const { t } = useTranslation();
   const { user, canManageSettings, canManageMigrations, canManageUsers } =
     useAuth();
+  const [orgLoad] = useLoad<OrgTree>(() => api.orgUnits(), []);
+  const tree = orgLoad.state === "ready" ? orgLoad.data : null;
+  // Below 1024 px the menu is a drawer opened from the app bar.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
   // Archived messages are mail content: not for read-only viewers.
   const canReadArchives = (user?.roles ?? []).some((r) => r.role !== "viewer");
   const item = (to: string, icon: IconName, label: string, end = false) => (
@@ -228,20 +288,31 @@ export function Layout() {
   );
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <span className="brand">
-          <Logo size={30} withName />
+      {menuOpen && (
+        <div
+          className="scrim"
+          aria-hidden="true"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+      <aside id="main-menu" className={menuOpen ? "sidebar open" : "sidebar"}>
+        <div className="brand">
+          <span className="brand-name">
+            <span className="brand-mark" aria-hidden="true">
+              <Icon name="brand" size={18} />
+            </span>
+            CarboRewind
+          </span>
           <span className="edition">Carbonio CE</span>
-        </span>
+        </div>
         <nav aria-label="main">
           <p className="nav-section" aria-hidden="true">
             {t("nav.administration")}
           </p>
           {item("/", "dashboard", t("nav.dashboard"), true)}
-          {item("/accounts", "mail", t("nav.accounts"))}
-          <DirectionLinks />
+          <AccountsGroup tree={tree} />
           {item("/structures", "tree", t("nav.structures"))}
-          {item("/lists", "users", t("nav.lists"))}
+          {item("/lists", "lists", t("nav.lists"))}
           {item("/jobs", "jobs", t("nav.jobs"))}
           {item("/policies", "policy", t("nav.policies"))}
           {canManageSettings &&
@@ -256,9 +327,9 @@ export function Layout() {
               {t("nav.configuration")}
             </p>
           )}
-          {canManageUsers && item("/users", "users", t("nav.users"))}
-          {canManageUsers && item("/standby", "history", t("nav.standby"))}
-          {canManageSettings && item("/rebuild", "server", t("nav.rebuild"))}
+          {canManageUsers && item("/users", "user", t("nav.users"))}
+          {canManageUsers && item("/standby", "standby", t("nav.standby"))}
+          {canManageSettings && item("/rebuild", "rebuild", t("nav.rebuild"))}
           {canManageSettings && item("/logs", "logs", t("nav.logs"))}
           {canManageSettings &&
             item("/settings", "settings", t("nav.settings"))}
@@ -266,6 +337,19 @@ export function Layout() {
       </aside>
       <div className="main-col">
         <header className="appbar">
+          <div className="appbar-left">
+            <button
+              type="button"
+              className="secondary menu-button"
+              aria-label={t("nav.openMenu")}
+              aria-controls="main-menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              <Icon name="menu" size={22} />
+            </button>
+            <Breadcrumb tree={tree} />
+          </div>
           <UserMenu />
         </header>
         <main className="content">
