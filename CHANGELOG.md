@@ -6,6 +6,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ## [Unreleased]
 
 ### Added
+- **Documentation intégrée** : menu principal **Documentation**, accessible à tous les
+  utilisateurs. Les 28 pages de `docs/` y sont regroupées par chapitre, avec un sommaire.
+  - Boutons « Ouvrir dans un nouvel onglet » et « Télécharger (HTML) ».
+  - Le fichier `documentation.html` est autonome : il s'ouvre hors ligne et s'imprime.
+  - Il est généré par `npm run docs`. Un test échoue s'il n'est plus à jour.
 - **Restauration en masse.** Page Comptes : « Restaurer toutes les boîtes », « Restaurer le
   résultat » (recherche ou filtres) et « Restaurer la sélection ».
   - Une tâche par boîte, chacune depuis sa dernière sauvegarde ou la dernière avant une date

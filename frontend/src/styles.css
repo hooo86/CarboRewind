@@ -3298,3 +3298,126 @@ button.nav-toggle:hover:not(:disabled) {
   align-items: center;
   gap: 6px;
 }
+
+/* ---- Documentation (menu Documentation) */
+.doc-layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.doc-toc {
+  position: sticky;
+  top: 0;
+  flex: 0 0 240px;
+  max-height: calc(100vh - 120px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.doc-toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.doc-toc ul ul {
+  margin: 4px 0 10px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+.doc-toc li {
+  margin: 3px 0;
+}
+.doc-toc .toc-chapter {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.doc-view {
+  flex: 1;
+  min-width: 0;
+  max-width: 960px;
+  line-height: 1.6;
+}
+.doc-view .cover {
+  display: none;
+}
+.doc-view a {
+  color: var(--link);
+}
+.doc-view section.chapter > h1 {
+  font-size: 22px;
+  margin: 32px 0 8px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--accent);
+}
+.doc-view section.chapter:first-child > h1 {
+  margin-top: 0;
+}
+.doc-view h2 {
+  font-size: 19px;
+  margin: 28px 0 8px;
+}
+.doc-view h3 {
+  font-size: 16px;
+  margin: 20px 0 6px;
+}
+.doc-view code {
+  background: var(--well);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 12.5px;
+}
+.doc-view pre {
+  background: var(--well);
+  padding: 12px 14px;
+  border-radius: 6px;
+  overflow: auto;
+  border: 1px solid var(--line);
+}
+.doc-view pre code {
+  padding: 0;
+  background: none;
+}
+.doc-view table {
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+  margin: 12px 0;
+}
+.doc-view th,
+.doc-view td {
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.doc-view th {
+  background: var(--surface-2);
+}
+.doc-view blockquote {
+  margin: 12px 0;
+  padding: 4px 14px;
+  border-left: 4px solid var(--accent);
+  color: var(--muted);
+}
+.page-head .actions-inline a.button .icon {
+  margin-right: 6px;
+  vertical-align: -4px;
+}
+@media (max-width: 1024px) {
+  .doc-layout {
+    display: block;
+  }
+  .doc-toc {
+    position: static;
+    max-height: none;
+    margin-bottom: 16px;
+  }
+}

@@ -760,6 +760,7 @@ export const resources = {
         logs: "Journaux",
         policies: "Sauvegardes",
         settings: "Paramètres",
+        documentation: "Documentation",
         migrations: "Migrations",
         mail: "Trafic mail",
         monitoring: "Supervision",
@@ -2012,6 +2013,14 @@ export const resources = {
         storageUnreachable: "inaccessible !",
         recentJobs: "Jobs récents",
       },
+      documentation: {
+        title: "Documentation",
+        intro:
+          "Guide d'installation, d'utilisation et référence technique de CarboRewind.",
+        open: "Ouvrir dans un nouvel onglet",
+        download: "Télécharger (HTML)",
+        toc: "Sommaire",
+      },
       bulkRestore: {
         selection: "Restaurer la sélection",
         results_one: "Restaurer le résultat ({{count}} boîte)",
@@ -3135,6 +3144,7 @@ export const resources = {
         policies: "Backups",
         logs: "Logs",
         settings: "Settings",
+        documentation: "Documentation",
         migrations: "Migrations",
         mail: "Mail traffic",
         monitoring: "Monitoring",
@@ -4354,6 +4364,14 @@ export const resources = {
         replica: "copy 2: {{where}}",
         storageUnreachable: "unreachable!",
         recentJobs: "Recent jobs",
+      },
+      documentation: {
+        title: "Documentation",
+        intro:
+          "Installation guide, user guide and technical reference of CarboRewind (in French).",
+        open: "Open in a new tab",
+        download: "Download (HTML)",
+        toc: "Contents",
       },
       bulkRestore: {
         selection: "Restore the selection",

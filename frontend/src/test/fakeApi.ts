@@ -59,6 +59,8 @@ export function fakeApi(routes: Record<string, Handler | object>) {
       statusText: `status ${status}`,
       headers: new Headers(headers),
       blob: () => Promise.resolve(new Blob([String(body ?? "")])),
+      text: () =>
+        Promise.resolve(typeof body === "string" ? body : JSON.stringify(body)),
       json: () =>
         body === undefined
           ? Promise.reject(new Error("no body"))

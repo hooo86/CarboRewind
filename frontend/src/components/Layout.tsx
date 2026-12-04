@@ -188,6 +188,7 @@ const SECTIONS: Record<string, { label: string; config?: boolean }> = {
   logs: { label: "nav.logs", config: true },
   settings: { label: "nav.settings", config: true },
   me: { label: "nav.me", config: true },
+  documentation: { label: "nav.documentation" },
 };
 
 /** Administration › Comptes › Direction Générale: where the page sits in the menu. */
@@ -366,6 +367,7 @@ export function Layout() {
           {canManageSettings && item("/logs", "logs", t("nav.logs"))}
           {canManageSettings &&
             item("/settings", "settings", t("nav.settings"))}
+          {item("/documentation", "book", t("nav.documentation"))}
         </nav>
       </aside>
       <div className="main-col">
