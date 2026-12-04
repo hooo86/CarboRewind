@@ -11,6 +11,7 @@ Every minute it reports to the server:
   the deferred and hold queues (``GetMailQueueRequest``: sender, recipients, reason);
   the server answers with the queue actions asked in the interface (requeue, hold,
   release, delete, flush), applied at once;
+* whether a Carbonio CE update is available (:mod:`.updatecheck`, every hour, read-only);
 * whether Postfix can actually deliver (:mod:`.mtahealth`: antivirus circuit, milter,
   policy server, read from the MTA log; the Postfix guard's status when installed).
 
@@ -33,6 +34,7 @@ from .carbonio import CarbonioClient, SoapFaultError
 from .certcheck import CertWatch
 from .mailtest import MailTest
 from .mtahealth import MtaHealth
+from .updatecheck import UpdateCheck
 
 log = logging.getLogger(__name__)
 
@@ -166,6 +168,7 @@ class ServiceMonitor:
         sender: str = "",
         autostart: AutoStart | None = None,
         cert: CertWatch | None = None,
+        updates: UpdateCheck | None = None,
     ) -> None:
         self._api = api
         self._carbonio = carbonio
@@ -176,6 +179,7 @@ class ServiceMonitor:
         self.sender = sender  # the agent's Carbonio account: From of the sending test
         self.autostart = autostart or AutoStart()
         self.cert = cert or CertWatch()
+        self.updates = updates or UpdateCheck()
         self.test: MailTest | None = None
         self.test_after_start = True
         self.recipients: dict[str, str] = {}
@@ -227,6 +231,7 @@ class ServiceMonitor:
             self.cert.evaluate(now)
         report["certificate"] = self.cert.report() if cert_enabled else None
         report["autostart"] = self.autostart.report()
+        report["carbonio_update"] = self.updates.report(now)
         report["mail_test"] = self.test.report() if self.test else None
         return report
 

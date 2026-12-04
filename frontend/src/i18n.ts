@@ -2281,6 +2281,12 @@ export const resources = {
         noPolicy: "Aucune politique de sauvegarde : rien n'est planifié.",
         servicesDown: "Service(s) Carbonio arrêté(s) : {{list}}.",
         seeMonitoring: "Voir la supervision",
+        carbonioUpdate_one:
+          "Mise à jour Carbonio CE disponible : {{count}} paquet à mettre à jour ({{list}}).",
+        carbonioUpdate_other:
+          "Mise à jour Carbonio CE disponible : {{count}} paquets à mettre à jour ({{list}}).",
+        carbonioUpdateLists: "Liste des paquets du {{when}}.",
+        carbonioUpdateHow: "Procédure de mise à jour",
         blacklisted:
           "Adresse(s) du serveur en liste noire : {{list}}. Des destinataires peuvent refuser vos messages.",
         seeAccounts: "Voir les comptes",
@@ -4633,6 +4639,12 @@ export const resources = {
         noPolicy: "No backup policy: nothing is scheduled.",
         servicesDown: "Carbonio service(s) down: {{list}}.",
         seeMonitoring: "Open monitoring",
+        carbonioUpdate_one:
+          "Carbonio CE update available: {{count}} package to update ({{list}}).",
+        carbonioUpdate_other:
+          "Carbonio CE update available: {{count}} packages to update ({{list}}).",
+        carbonioUpdateLists: "Package lists of {{when}}.",
+        carbonioUpdateHow: "Update procedure",
         blacklisted:
           "Server address(es) blacklisted: {{list}}. Recipients may refuse your messages.",
         seeAccounts: "See accounts",

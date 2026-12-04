@@ -3282,6 +3282,18 @@
             "title": "Blacklisted",
             "type": "array"
           },
+          "carbonio_update": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carbonio Update"
+          },
           "jobs_failed_24h": {
             "title": "Jobs Failed 24H",
             "type": "integer"
@@ -9056,6 +9068,18 @@
               }
             ],
             "title": "Autostart"
+          },
+          "carbonio_update": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Carbonio Update"
           },
           "certificate": {
             "anyOf": [

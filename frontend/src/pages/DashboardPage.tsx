@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
 import type {
+  CarbonioUpdate,
   BackupType,
   Dashboard,
   Domain,
@@ -858,6 +859,31 @@ function newId(type: WidgetType, taken: Widget[]): string {
   return `${type.replace("_", "-")}-${n}`;
 }
 
+/** « Mise à jour Carbonio CE disponible », with the packages and the procedure. */
+export function CarbonioUpdateBanner({ update }: { update: CarbonioUpdate }) {
+  const { t } = useTranslation();
+  const shown = update.packages
+    .slice(0, 3)
+    .map((p) => `${p.name} ${p.installed} → ${p.candidate}`);
+  const more = update.available - shown.length;
+  return (
+    <p role="status" className="alert warn carbonio-update">
+      <Icon name="download" size={18} />{" "}
+      {t("alerts.carbonioUpdate", {
+        count: update.available,
+        list: shown.join(", ") + (more > 0 ? ` … (+${more})` : ""),
+      })}{" "}
+      {update.lists_at &&
+        t("alerts.carbonioUpdateLists", {
+          when: formatDate(update.lists_at),
+        })}{" "}
+      <Link to="/documentation#carbonio-update">
+        {t("alerts.carbonioUpdateHow")}
+      </Link>
+    </p>
+  );
+}
+
 export function DashboardPage() {
   const { t } = useTranslation();
   const { canManageSettings } = useAuth();
@@ -968,6 +994,9 @@ export function DashboardPage() {
             <Link to="/monitoring">{t("alerts.seeMonitoring")}</Link>
           </p>
         )}
+      {stats.state === "ready" && stats.data.carbonio_update && (
+        <CarbonioUpdateBanner update={stats.data.carbonio_update} />
+      )}
       {stats.state === "ready" && (stats.data.blacklisted?.length ?? 0) > 0 && (
         <p role="alert" className="alert error">
           {t("alerts.blacklisted", {

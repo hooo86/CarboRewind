@@ -12,6 +12,12 @@ type Doc = { toc: string; body: string } | "error" | null;
 export function DocumentationPage() {
   const { t } = useTranslation();
   const [doc, setDoc] = useState<Doc>(null);
+  // Opened on an anchor (link from the dashboard): go there once the page is shown.
+  useEffect(() => {
+    if (doc === null || doc === "error") return;
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView?.();
+  }, [doc]);
   useEffect(() => {
     let live = true;
     fetch(DOC_URL, { credentials: "same-origin" })

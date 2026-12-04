@@ -6,6 +6,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ## [Unreleased]
 
 ### Added
+- **Tableau de bord : mise à jour Carbonio CE disponible.** Une fois par heure, l'agent compare
+  les paquets `carbonio*` installés avec ceux qu'APT installerait. Il ne fait que lire, sans
+  `apt update` ni installation. Le bandeau liste les paquets (version installée → nouvelle), la
+  date de la liste des paquets et un lien vers la procédure de mise à jour.
 - **Documentation : mise à jour de Carbonio CE.** Nouveau chapitre « Exploitation de Carbonio ».
   - La procédure complète : préparation, trois sauvegardes, six étapes, contrôles, problèmes
     connus et retour arrière.

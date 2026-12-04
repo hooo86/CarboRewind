@@ -133,6 +133,16 @@ export interface Job {
   finished_at: string | null;
 }
 
+export interface CarbonioUpdate {
+  agent?: string;
+  checked_at: string;
+  installed: number;
+  available: number;
+  packages: { name: string; installed: string; candidate: string }[];
+  lists_at: string | null;
+  error: string | null;
+}
+
 export interface Dashboard {
   passwords_expiring?: number;
   password_alert_days?: number;
@@ -157,6 +167,7 @@ export interface Dashboard {
   archived_removed_bytes?: number;
   services_down?: string[];
   blacklisted?: string[];
+  carbonio_update?: CarbonioUpdate | null;
   mail_queue_total?: number | null;
 }
 

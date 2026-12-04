@@ -844,3 +844,28 @@ def test_certificate_expiry_alerts_and_renewal(api: TestClient, engine: Engine) 
     view = api.get("/api/monitoring/overview", headers=h).json()
     mine = [v for v in view["services"] if v.get("agent_id") == agent.id]
     assert mine and mine[0]["certificate"]["days_left"] == 3
+
+
+def test_carbonio_update_on_the_dashboard(api: TestClient, engine: Engine) -> None:
+    h = login(api, engine)
+    agent = enroll(api, h)
+    # Carbonio CE update: shown on the dashboard, kept between two hourly checks.
+    update = {
+        "checked_at": "2026-11-19T10:00:00+00:00",
+        "installed": 40,
+        "available": 2,
+        "packages": [
+            {"name": "carbonio-appserver", "installed": "4.0.18", "candidate": "4.0.20"},
+            {"name": "carbonio-core", "installed": "4.0.18", "candidate": "4.0.19"},
+        ],
+        "lists_at": "2026-11-19T06:00:00+00:00",
+        "error": None,
+    }
+    assert agent.post("/services", {"services": [], "carbonio_update": update}).status_code == 200
+    assert agent.post("/services", {"services": []}).status_code == 200
+    dash = api.get("/api/dashboard", headers=h).json()
+    assert dash["carbonio_update"]["available"] == 2
+    assert dash["carbonio_update"]["packages"][0]["candidate"] == "4.0.20"
+    up_to_date = {**update, "available": 0, "packages": []}
+    agent.post("/services", {"services": [], "carbonio_update": up_to_date})
+    assert api.get("/api/dashboard", headers=h).json()["carbonio_update"] is None

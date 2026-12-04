@@ -95,6 +95,8 @@ class Dashboard(BaseModel):
     mail_queue_total: int | None = None
     # Public addresses found in a blacklist (global readers only): "ip (zone)".
     blacklisted: list[str] = Field(default_factory=list)
+    # Carbonio CE update available, as seen by the agents (global readers only).
+    carbonio_update: dict[str, Any] | None = None
 
 
 def snapshot_out(s: Snapshot) -> SnapshotOut:
@@ -254,6 +256,7 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
     services_down: list[str] = []
     queue_total: int | None = None
     listed: list[str] = []
+    carbonio_update: dict[str, Any] | None = None
     if scope is None:
         listed = [
             f"{r['ip']} ({r['zone']})" for r in blacklist.listed(await blacklist.load_status(db))
@@ -264,6 +267,9 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
             if view is None or view["stale"]:
                 continue
             services_down += view["down"]
+            update = view.get("carbonio_update")
+            if isinstance(update, dict) and (update.get("available") or 0) > 0:
+                carbonio_update = {**update, "agent": view["agent"]}
             if view["queue_total"] is not None:
                 queue_total = (queue_total or 0) + int(view["queue_total"])
         agents_active = await db.scalar(
@@ -316,6 +322,7 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
         password_filter=monitoring.password_filter(cfg.password_alert_days, now),
         services_down=services_down,
         blacklisted=listed,
+        carbonio_update=carbonio_update,
         mail_queue_total=queue_total,
         archived_messages=archive.messages,
         archived_bytes=archive.bytes,

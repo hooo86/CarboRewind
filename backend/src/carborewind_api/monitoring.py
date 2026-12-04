@@ -201,6 +201,8 @@ async def record_services(
         "mail_test": report.get("mail_test") or (agent.services or {}).get("mail_test"),
         # Checked every hour by the agent: keep the last one between two checks.
         "certificate": report.get("certificate") or (agent.services or {}).get("certificate"),
+        "carbonio_update": report.get("carbonio_update")
+        or (agent.services or {}).get("carbonio_update"),
         "errors": report.get("errors", [])[:5],
         "state": state,
     }
@@ -354,6 +356,7 @@ def services_view(agent: Agent, now: datetime) -> dict[str, Any] | None:
         "mail_test_request": (agent.storage or {}).get("mail_test_request"),
         "certificate": data.get("certificate"),
         "cert_renew_request": (agent.storage or {}).get("cert_renew_request"),
+        "carbonio_update": data.get("carbonio_update"),
     }
 
 

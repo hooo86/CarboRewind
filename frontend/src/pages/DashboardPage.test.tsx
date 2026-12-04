@@ -174,6 +174,41 @@ describe("dashboard", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it("says when a Carbonio CE update is available", async () => {
+    open(user("super_admin"), {
+      "GET /api/dashboard": {
+        ...dashboard,
+        carbonio_update: {
+          checked_at: "2026-11-19T10:00:00Z",
+          installed: 40,
+          available: 4,
+          packages: [
+            {
+              name: "carbonio-appserver",
+              installed: "4.0.18",
+              candidate: "4.0.20",
+            },
+            { name: "carbonio-core", installed: "4.0.18", candidate: "4.0.19" },
+            { name: "carbonio-mta", installed: "4.0.18", candidate: "4.0.19" },
+            {
+              name: "carbonio-proxy",
+              installed: "4.0.18",
+              candidate: "4.0.19",
+            },
+          ],
+          lists_at: "2026-11-19T06:00:00Z",
+          error: null,
+        },
+      },
+    });
+    const banner = await screen.findByText(
+      /Carbonio CE update available: 4 packages to update \(carbonio-appserver 4.0.18 → 4.0.20, carbonio-core 4.0.18 → 4.0.19, carbonio-mta 4.0.18 → 4.0.19 … \(\+1\)\)/,
+    );
+    expect(
+      within(banner).getByRole("link", { name: "Update procedure" }),
+    ).toHaveAttribute("href", "/documentation#carbonio-update");
+  });
 });
 
 const security = {

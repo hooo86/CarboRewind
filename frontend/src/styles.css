@@ -3421,3 +3421,6 @@ button.nav-toggle:hover:not(:disabled) {
     margin-bottom: 16px;
   }
 }
+.alert.carbonio-update .icon {
+  vertical-align: -4px;
+}

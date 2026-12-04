@@ -2688,6 +2688,19 @@ la mise à jour 26.3.2 → 26.9.2 du 20 novembre 2026, et la remise en place aut
 </tbody></table>
 <p>Toutes les commandes s&#39;exécutent en root (<code>sudo -i</code>), sauf mention contraire. Ne jamais coller
 de mot de passe dans un ticket, un e-mail ou une discussion.</p>
+<h3 id="carbonio-update--savoir-qu-39-une-mise-a-jour-est-disponible">Savoir qu&#39;une mise à jour est disponible</h3>
+<p>Le <strong>tableau de bord</strong> de CarboRewind affiche un bandeau « Mise à jour Carbonio CE disponible »
+quand des paquets Carbonio peuvent être mis à jour. Le bandeau indique :</p>
+<ul>
+<li>le nombre de paquets et les premiers d&#39;entre eux, avec la version installée et la nouvelle ;</li>
+<li>la date de la liste des paquets ;</li>
+<li>un lien vers cette procédure.</li>
+</ul>
+<p>Une fois par heure, l&#39;agent installé sur mail.lnhc.dz compare, pour chaque paquet <code>carbonio*</code>
+installé, la version en place avec celle qu&#39;APT installerait (<code>apt-cache policy</code>). Il ne fait que
+lire : il ne lance jamais <code>apt update</code> ni aucune installation. Les listes de paquets sont celles
+qu&#39;Ubuntu rafraîchit lui-même deux fois par jour (<code>apt-daily.timer</code>). Pour forcer une vérification
+tout de suite, lancer <code>sudo apt update</code> sur le serveur ; le bandeau se met à jour dans l&#39;heure.</p>
 <h3 id="carbonio-update--personnalisation-lnhc-installation-une-fois-pour-toutes">Personnalisation LNHC : installation une fois pour toutes</h3>
 <p>Une mise à jour de Carbonio remplace <code>/opt/zextras/web</code> et efface la personnalisation LNHC :</p>
 <ul>

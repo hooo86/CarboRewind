@@ -17,6 +17,21 @@ la mise à jour 26.3.2 → 26.9.2 du 20 novembre 2026, et la remise en place aut
 Toutes les commandes s'exécutent en root (`sudo -i`), sauf mention contraire. Ne jamais coller
 de mot de passe dans un ticket, un e-mail ou une discussion.
 
+## Savoir qu'une mise à jour est disponible
+
+Le **tableau de bord** de CarboRewind affiche un bandeau « Mise à jour Carbonio CE disponible »
+quand des paquets Carbonio peuvent être mis à jour. Le bandeau indique :
+
+- le nombre de paquets et les premiers d'entre eux, avec la version installée et la nouvelle ;
+- la date de la liste des paquets ;
+- un lien vers cette procédure.
+
+Une fois par heure, l'agent installé sur mail.lnhc.dz compare, pour chaque paquet `carbonio*`
+installé, la version en place avec celle qu'APT installerait (`apt-cache policy`). Il ne fait que
+lire : il ne lance jamais `apt update` ni aucune installation. Les listes de paquets sont celles
+qu'Ubuntu rafraîchit lui-même deux fois par jour (`apt-daily.timer`). Pour forcer une vérification
+tout de suite, lancer `sudo apt update` sur le serveur ; le bandeau se met à jour dans l'heure.
+
 ## Personnalisation LNHC : installation une fois pour toutes
 
 Une mise à jour de Carbonio remplace `/opt/zextras/web` et efface la personnalisation LNHC :
