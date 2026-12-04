@@ -22,7 +22,6 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import ColumnElement, and_, func, or_, select
-from sqlalchemy.dialects.postgresql import distinct_on
 
 from .. import audit
 from ..authz import Permission
@@ -353,13 +352,26 @@ async def start_bulk_restore(
     ]
     if body.before is not None:
         usable.append(Snapshot.taken_at <= body.before)
+    # Latest usable snapshot of each account (works with SQLAlchemy 2.0 and 2.1).
+    ranked = (
+        select(
+            Snapshot.id.label("id"),
+            func.row_number()
+            .over(
+                partition_by=Snapshot.account_id,
+                order_by=(Snapshot.taken_at.desc(), Snapshot.seq.desc()),
+            )
+            .label("rank"),
+        )
+        .where(*usable)
+        .subquery()
+    )
     rows = (
         await db.execute(
             select(Snapshot, Account)
+            .join(ranked, and_(ranked.c.id == Snapshot.id, ranked.c.rank == 1))
             .join(Account, Account.id == Snapshot.account_id)
-            .where(*usable)
-            .order_by(Snapshot.account_id, Snapshot.taken_at.desc(), Snapshot.seq.desc())
-            .ext(distinct_on(Snapshot.account_id))
+            .order_by(Account.email)
         )
     ).all()
     run = restore_run() if rows else None
