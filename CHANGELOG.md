@@ -6,6 +6,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ## [Unreleased]
 
 ### Added
+- **Renvoi automatique des messages différés** quand le domaine destinataire répond à nouveau.
+  - L'agent sonde les domaines injoignables, à l'adresse que Postfix n'a pas pu joindre ou à
+    défaut à leurs serveurs MX. Il attend l'accueil SMTP `220`.
+  - Dès qu'un domaine répond, ses messages sont renvoyés.
+  - Supervision → File d'attente affiche les domaines injoignables et l'historique des renvois.
+  - Chaque renvoi est audité et déclenche la notification `queue_retry`.
+  - Réglage dans Paramètres → Agent : activé par défaut, une sonde toutes les 5 minutes.
 - **Tableau de bord : mise à jour Carbonio CE disponible.** Une fois par heure, l'agent compare
   les paquets `carbonio*` installés avec ceux qu'APT installerait. Il ne fait que lire, sans
   `apt update` ni installation. Le bandeau liste les paquets (version installée → nouvelle), la

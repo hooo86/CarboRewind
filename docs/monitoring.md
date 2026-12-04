@@ -50,6 +50,56 @@ sudo su - zextras -c "zmcontrol start"
 sudo su - zextras -c "postqueue -f"
 ```
 
+## Renvoi automatique des messages différés
+
+Quand le domaine d'un destinataire est indisponible, Postfix garde le message dans la file
+**différée** (deferred). C'est le cas quand son serveur MX ne répond pas, refuse la connexion ou
+que son nom ne se résout plus. Postfix réessaie ensuite de plus en plus rarement, jusqu'à
+environ une heure entre deux essais. CarboRewind raccourcit cette attente : il renvoie ces
+messages **dès que le domaine répond à nouveau**.
+
+1. Chaque minute, l'agent liste les messages différés avec leurs destinataires et la raison
+   donnée par Postfix.
+2. Le serveur retient les messages différés parce que la destination était **injoignable** :
+   `Connection timed out`, `Connection refused`, `No route to host`, `Host or domain name not
+   found`, etc. Il les regroupe par domaine destinataire.
+3. Pour chaque domaine, l'agent fait une sonde, au plus une fois par intervalle (5 minutes par
+   défaut) :
+   - il se connecte à l'adresse que Postfix n'a pas pu joindre, par exemple
+     `connect to mx.exemple.dz[203.0.113.5]:25` ;
+   - à défaut, il interroge le DNS pour trouver les serveurs MX du domaine ;
+   - il attend l'accueil SMTP `220`, puis envoie `QUIT`. Aucun autre contenu n'est envoyé.
+4. Si le domaine répond, le serveur demande à l'agent de **renvoyer** (requeue) ses messages.
+   C'est la même action que le bouton « Renvoyer » de la file d'attente. Postfix les livre
+   aussitôt.
+
+Ce que l'on voit :
+
+- **Supervision → File d'attente** : le tableau « Domaines injoignables » donne, pour chaque
+  domaine, le nombre de messages, la dernière sonde et la raison. Sous le tableau, l'historique
+  « Renvois automatiques » liste les renvois effectués. Les actions apparaissent aussi dans les
+  dernières actions, avec l'auteur `auto-retry`.
+- **Journal d'audit** : action `mail_queue.auto_retry`, avec le domaine et les identifiants des
+  messages.
+- **Notification** `queue_retry` : « domaine joignable à nouveau », au plus une par domaine et
+  par jour. Elle est désactivable dans Paramètres → Notifications.
+
+Réglages, dans **Paramètres → Agent → Renvoi automatique des messages différés** :
+
+- activé par défaut ;
+- intervalle entre deux sondes d'un même domaine : de 1 à 120 minutes.
+
+La fonction est inactive sur le serveur de secours.
+
+Limites :
+
+- Les messages différés pour une autre raison sont laissés à Postfix : boîte pleine, liste
+  grise (`450`), refus du serveur distant. Les renvoyer plus tôt n'aiderait pas.
+- Au plus 20 domaines sont sondés par minute, et au plus 100 messages renvoyés par domaine et
+  par sonde. Le reste suit au tour suivant.
+- L'agent doit pouvoir joindre le port 25 des serveurs distants et le résolveur DNS de
+  `/etc/resolv.conf`. Ce sont les mêmes accès que Postfix.
+
 ## Redémarrage automatique de Carbonio et test d'envoi
 
 **Paramètres → Agent → Redémarrage automatique de Carbonio et test d'envoi** (désactivé par

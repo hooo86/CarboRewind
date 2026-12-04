@@ -81,6 +81,7 @@ EVENTS = (
     "certificate_expired",
     "certificate_renewed",
     "certificate_renew_failed",
+    "queue_retry",
 )
 # Events sent to Telegram by default: the ones someone must act on now.
 URGENT_EVENTS = {
@@ -417,6 +418,12 @@ TEXTS: dict[str, dict[str, str]] = {
             "Le certificat de {name} a été renouvelé et déployé dans Carbonio (serveur de "
             "l'agent {agent}) : valable jusqu'au {not_after}.\n"
         ),
+        "queue_retry": "[CarboRewind] {domain} joignable à nouveau : {count} message(s) renvoyé(s)",
+        "queue_retry_body": (
+            "Le domaine {domain} répond de nouveau. CarboRewind a demandé à l'agent {agent} de "
+            "renvoyer les {count} message(s) différé(s) qui l'attendaient.\n"
+            "Historique : Supervision → File d'attente.\n"
+        ),
         "certificate_renew_failed": "[CarboRewind] Échec du renouvellement du certificat {name}",
         "certificate_renew_failed_body": (
             "Le renouvellement du certificat de {name} (serveur de l'agent {agent}) a échoué :\n\n"
@@ -614,6 +621,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "certificate_renewed_body": (
             "The certificate of {name} was renewed and deployed into Carbonio (server of agent "
             "{agent}): valid until {not_after}.\n"
+        ),
+        "queue_retry": "[CarboRewind] {domain} reachable again: {count} message(s) resent",
+        "queue_retry_body": (
+            "The domain {domain} answers again. CarboRewind asked the agent {agent} to resend "
+            "the {count} deferred message(s) waiting for it.\n"
+            "History: Monitoring → Mail queue.\n"
         ),
         "certificate_renew_failed": "[CarboRewind] Renewal of certificate {name} failed",
         "certificate_renew_failed_body": (

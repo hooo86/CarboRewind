@@ -378,6 +378,27 @@ describe("monitoring page", () => {
             error: null,
           },
         ],
+        auto_retry: {
+          waiting: [
+            {
+              domain: "down.test",
+              server: "mail.lnhc.dz",
+              count: 3,
+              reason:
+                "connect to mx.down.test[203.0.113.5]:25: Connection timed out",
+              probed_at: iso(now),
+            },
+          ],
+          history: [
+            {
+              at: iso(now),
+              domain: "back.test",
+              server: "mail.lnhc.dz",
+              count: 4,
+              detail: "mx.back.test:25: 220 ready",
+            },
+          ],
+        },
       },
     ];
     const calls = open(user("super_admin"), {
@@ -393,6 +414,13 @@ describe("monitoring page", () => {
       screen.getByText("a@example.com, b@example.com"),
     ).toBeInTheDocument();
     expect(screen.getByText("<>")).toBeInTheDocument();
+    const unreachable = screen.getByRole("table", {
+      name: "Unreachable domains",
+    });
+    expect(within(unreachable).getByText("down.test")).toBeInTheDocument();
+    expect(
+      screen.getByText(/4 messages resent to back\.test/),
+    ).toBeInTheDocument();
     const retry = screen.getByRole("button", { name: "Retry" });
     expect(retry).toBeDisabled();
     fireEvent.click(screen.getByLabelText("Select 6AE741413C3"));

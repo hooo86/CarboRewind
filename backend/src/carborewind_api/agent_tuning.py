@@ -56,6 +56,9 @@ class AgentTuning:
     cert_alert_days: int = 7
     cert_renew_enabled: bool = False
     cert_renew_days: int = 7
+    # Deferred mail: requeue a domain's messages as soon as its server answers again.
+    queue_auto_retry: bool = True
+    queue_auto_retry_minutes: int = 5
     # Version of the default port list the saved settings already include (see from_json).
     ports_defaults: int = PORTS_DEFAULTS
 

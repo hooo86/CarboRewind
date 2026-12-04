@@ -31,6 +31,7 @@ from .. import (
     mail_queue,
     mail_traffic,
     monitoring,
+    queue_retry,
     restore_test,
     server_backup,
     standby,
@@ -574,6 +575,15 @@ class QueueDetailIn(BaseModel):
     reasons: list[QueueReasonIn] = Field(default_factory=list, max_length=20)
 
 
+class DomainProbeIn(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    key: str = Field(min_length=1, max_length=600)
+    domain: str = Field(default="", max_length=253)
+    ok: bool = False
+    detail: str = Field(default="", max_length=300)
+
+
 class ServicesIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -587,6 +597,8 @@ class ServicesIn(BaseModel):
     certificate: dict[str, Any] | None = None
     # Carbonio CE packages with a newer version available (checked every hour).
     carbonio_update: dict[str, Any] | None = None
+    # Destinations of deferred mail probed at the server's request (automatic retry).
+    domain_probes: list[DomainProbeIn] | None = Field(default=None, max_length=50)
     errors: list[str] = Field(default_factory=list, max_length=20)
 
     @field_validator("autostart", "mail_test", "certificate", "carbonio_update")
@@ -607,7 +619,18 @@ async def services(body: ServicesIn, agent: CurrentAgent, db: DbSession) -> dict
     await monitoring.record_services(db, agent, report, now)
     # Lock the row: an administrator may be adding a queue action at the same moment.
     await db.refresh(agent, attribute_names=["storage"], with_for_update=True)
+    tuning = await agent_tuning.load(db)
+    probes = await queue_retry.handle(
+        db,
+        agent,
+        report,
+        now,
+        enabled=tuning.queue_auto_retry and agent.role != standby.STANDBY,
+        every_minutes=tuning.queue_auto_retry_minutes,
+    )
     answer: dict[str, Any] = {"queue_actions": mail_queue.deliver(agent, now)}
+    if probes:
+        answer["domain_probes"] = probes
     renew = (agent.storage or {}).get("cert_renew_request")
     if renew and not renew.get("sent_at"):
         answer["cert_renew"] = {"id": renew["id"]}

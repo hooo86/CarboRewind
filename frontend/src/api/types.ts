@@ -904,6 +904,25 @@ export interface MailQueueAgent {
   details: MailQueueDetail[] | null;
   pending: MailQueueAction[];
   results: (MailQueueAction & { done_at: string })[];
+  auto_retry?: QueueAutoRetry;
+}
+
+/** Deferred mail waiting for an unreachable domain, and the automatic retries. */
+export interface QueueAutoRetry {
+  waiting: {
+    domain: string;
+    server: string;
+    count: number;
+    reason: string;
+    probed_at: string | null;
+  }[];
+  history: {
+    at: string;
+    domain: string;
+    server: string;
+    count: number;
+    detail: string;
+  }[];
 }
 
 export interface MailQueueActionInput {
@@ -1130,6 +1149,8 @@ export interface AgentTuningInput {
   cert_alert_days: number;
   cert_renew_enabled: boolean;
   cert_renew_days: number;
+  queue_auto_retry: boolean;
+  queue_auto_retry_minutes: number;
 }
 
 export interface AgentTuning extends AgentTuningInput {

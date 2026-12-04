@@ -427,6 +427,8 @@ describe("agent settings", () => {
           cert_alert_days: 7,
           cert_renew_enabled: false,
           cert_renew_days: 7,
+          queue_auto_retry: true,
+          queue_auto_retry_minutes: 5,
           agents: [
             {
               name: "mx1-mail",
@@ -498,6 +500,8 @@ describe("agent settings", () => {
       cert_alert_days: 7,
       cert_renew_enabled: true,
       cert_renew_days: 7,
+      queue_auto_retry: true,
+      queue_auto_retry_minutes: 5,
       service_ports: { mta: 25, amavis: 10024, lmtp: 7025 },
     });
   });

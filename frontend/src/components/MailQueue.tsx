@@ -6,6 +6,7 @@ import type {
   MailQueueAgent,
   MailQueueDetail,
   MailQueueOp,
+  QueueAutoRetry,
 } from "../api/types";
 import { formatDate, formatRelative } from "../utils/format";
 import { errorMessage, useLoad } from "./common";
@@ -173,6 +174,55 @@ function QueueTable({
 }
 
 /** Supervision: messages waiting in the MTA queues, with requeue / hold / delete. */
+/** Destinations waiting to be reachable again, and the automatic retries. */
+function AutoRetry({ retry }: { retry: QueueAutoRetry }) {
+  const { t } = useTranslation();
+  if (retry.waiting.length === 0 && retry.history.length === 0) return null;
+  return (
+    <div className="stack">
+      {retry.waiting.length > 0 && (
+        <table aria-label={t("queue.retry.waiting")}>
+          <caption className="muted small">
+            {t("queue.retry.waitingHelp")}
+          </caption>
+          <thead>
+            <tr>
+              <th>{t("queue.retry.domain")}</th>
+              <th>{t("queue.retry.messages")}</th>
+              <th>{t("queue.retry.probed")}</th>
+              <th>{t("queue.reason")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {retry.waiting.map((w) => (
+              <tr key={`${w.server}|${w.domain}`}>
+                <td>{w.domain}</td>
+                <td>{w.count}</td>
+                <td>{w.probed_at ? formatDate(w.probed_at) : "—"}</td>
+                <td className="small">{w.reason}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {retry.history.length > 0 && (
+        <details>
+          <summary>{t("queue.retry.history")}</summary>
+          <ul className="small">
+            {retry.history.slice(0, 10).map((h) => (
+              <li key={`${h.at}-${h.server}-${h.domain}`}>
+                {formatDate(h.at)} —{" "}
+                {t("queue.retry.resent", { count: h.count, domain: h.domain })}
+                {h.detail && <span className="muted"> ({h.detail})</span>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function MailQueuePanel() {
   const { t } = useTranslation();
   const [load, reload] = useLoad(() => api.mailQueue(), [], REFRESH_MS);
@@ -245,6 +295,7 @@ export function MailQueuePanel() {
                 }}
               />
             ))}
+            {agent.auto_retry && <AutoRetry retry={agent.auto_retry} />}
             {agent.pending.length > 0 && (
               <p className="muted small" role="status">
                 {t("queue.pending", { count: agent.pending.length })}

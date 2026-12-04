@@ -152,6 +152,17 @@ export const resources = {
         },
         agentTooOld:
           "Mettez l'agent à jour pour voir les messages et agir sur la file d'attente.",
+        retry: {
+          waiting: "Domaines injoignables",
+          waitingHelp:
+            "Messages différés parce que le domaine destinataire ne répond pas : l'agent le sonde régulièrement et les renvoie dès qu'il répond à nouveau (Paramètres → Agent).",
+          domain: "Domaine",
+          messages: "Messages",
+          probed: "Dernière sonde",
+          history: "Renvois automatiques",
+          resent_one: "{{count}} message renvoyé vers {{domain}}",
+          resent_other: "{{count}} messages renvoyés vers {{domain}}",
+        },
       },
       blacklist: {
         title: "Listes noires (DNSBL)",
@@ -582,6 +593,12 @@ export const resources = {
         certAlertDays: "Alerter à partir de (jours avant l'expiration)",
         certRenew: "Renouveler automatiquement",
         certRenewDays: "Renouveler à (jours avant l'expiration)",
+        queueRetry: "Renvoi automatique des messages différés",
+        queueRetryEnabled:
+          "Renvoyer les messages différés dès que le domaine destinataire répond à nouveau",
+        queueRetryMinutes: "Sonder chaque domaine toutes les (minutes)",
+        queueRetryHelp:
+          "Quand un domaine destinataire ne répond pas (serveur MX injoignable, nom introuvable), Postfix garde ses messages en file différée et réessaie de plus en plus rarement (jusqu'à environ une heure). L'agent sonde ce domaine (accueil SMTP 220) et, dès qu'il répond, renvoie aussitôt ses messages. Les messages différés pour une autre raison (boîte pleine, liste grise, refus) restent gérés par Postfix.",
         certHelp:
           "L'agent lit toutes les heures le certificat présenté sur HTTPS 443, IMAPS 993, SMTP 25 et 587. Sous le seuil, une alerte part toutes les heures. Le renouvellement lance « certbot renew » pour ce nom, puis déploie le certificat dans Carbonio (zmcertmgr) et redémarre le proxy et le MTA. Le port 80 doit être joignable depuis Internet. Certbot ne renouvelle qu'à moins de 30 jours de l'expiration.",
         envOnly:
@@ -1348,6 +1365,8 @@ export const resources = {
           certificate_expired: "Certificat TLS expiré",
           certificate_renewed: "Certificat TLS renouvelé",
           certificate_renew_failed: "Échec du renouvellement du certificat",
+          queue_retry:
+            "Domaine joignable à nouveau : messages différés renvoyés",
         },
         digestHour: "Heure du résumé",
         saved: "Paramètres enregistrés.",
@@ -2551,6 +2570,17 @@ export const resources = {
         },
         agentTooOld:
           "Update the agent to see the messages and act on the queue.",
+        retry: {
+          waiting: "Unreachable domains",
+          waitingHelp:
+            "Messages deferred because the recipient domain does not answer: the agent probes it regularly and resends them as soon as it answers again (Settings → Agent).",
+          domain: "Domain",
+          messages: "Messages",
+          probed: "Last probe",
+          history: "Automatic retries",
+          resent_one: "{{count}} message resent to {{domain}}",
+          resent_other: "{{count}} messages resent to {{domain}}",
+        },
       },
       blacklist: {
         title: "Blacklists (DNSBL)",
@@ -2974,6 +3004,12 @@ export const resources = {
         certAlertDays: "Alert from (days before expiry)",
         certRenew: "Renew automatically",
         certRenewDays: "Renew at (days before expiry)",
+        queueRetry: "Automatic retry of deferred mail",
+        queueRetryEnabled:
+          "Resend deferred messages as soon as the recipient domain answers again",
+        queueRetryMinutes: "Probe each domain every (minutes)",
+        queueRetryHelp:
+          "When a recipient domain does not answer (MX server unreachable, name not found), Postfix keeps its messages in the deferred queue and retries less and less often (up to about an hour). The agent probes that domain (SMTP greeting 220) and resends its messages as soon as it answers. Messages deferred for another reason (mailbox full, greylisting, refusal) are left to Postfix.",
         certHelp:
           "Every hour the agent reads the certificate presented on HTTPS 443, IMAPS 993, SMTP 25 and 587. Below the threshold, an alert is sent every hour. Renewal runs certbot renew for this name, then deploys the certificate into Carbonio (zmcertmgr) and restarts the proxy and the MTA. Port 80 must be reachable from the Internet. Certbot only renews within 30 days of expiry.",
         envOnly:
@@ -3725,6 +3761,7 @@ export const resources = {
           certificate_expired: "TLS certificate expired",
           certificate_renewed: "TLS certificate renewed",
           certificate_renew_failed: "Certificate renewal failed",
+          queue_retry: "Domain reachable again: deferred messages resent",
         },
         digestHour: "Digest hour",
         saved: "Settings saved.",

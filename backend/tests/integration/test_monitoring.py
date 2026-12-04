@@ -18,6 +18,7 @@ from carborewind_api.config import Settings
 from carborewind_api.db.models import (
     Account,
     AccountAction,
+    Agent,
     AppSetting,
     BackupType,
     Job,
@@ -661,6 +662,83 @@ def test_mail_queue_messages_and_actions(api: TestClient, engine: Engine) -> Non
     viewer = login(api, engine, Role.DOMAIN_ADMIN)
     assert api.post(url, json=body, headers=viewer).status_code == 403
     assert api.get("/api/monitoring/queue", headers=viewer).status_code == 403
+
+
+def test_deferred_mail_resent_when_the_domain_answers_again(
+    api: TestClient, engine: Engine
+) -> None:
+    from carborewind_api.db.models import AuditEvent
+
+    h = login(api, engine)
+    agent = enroll(api, h)
+    timeout = "connect to mx.example.com[203.0.113.5]:25: Connection timed out"
+    items = [
+        {"id": "AAAA11", "from": "u@lnhc.dz", "to": "a@example.com", "reason": timeout},
+        {"id": "BBBB22", "from": "u@lnhc.dz", "to": "b@example.com", "reason": timeout},
+        {"id": "CCCC33", "from": "u@lnhc.dz", "to": "c@full.test", "reason": "said: 452 full"},
+    ]
+
+    def report(probes: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "services": [{"name": "mta", "ok": True, "source": "carbonio"}],
+            "queue": {"deferred": 3},
+            "queue_items": [
+                {"server": "mail.example.test", "queue": "deferred", "total": 3, "items": items}
+            ],
+        }
+        if probes is not None:
+            body["domain_probes"] = probes
+        r = agent.post("/services", body)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    key = "mail.example.test|example.com"
+    first = report()
+    assert first["domain_probes"] == [
+        {
+            "key": key,
+            "domain": "example.com",
+            "host": "mx.example.com",
+            "ip": "203.0.113.5",
+            "port": 25,
+        }
+    ]
+    assert "domain_probes" not in report()  # probed again only after 5 minutes
+    # Still down: nothing is requeued.
+    down = report([{"key": key, "domain": "example.com", "ok": False, "detail": "timed out"}])
+    assert down["queue_actions"] == []
+    up = report([{"key": key, "domain": "example.com", "ok": True, "detail": "220 mx ESMTP"}])
+    (action,) = up["queue_actions"]
+    assert action["op"] == "requeue" and action["queue"] == "deferred"
+    assert action["ids"] == ["AAAA11", "BBBB22"] and action["server"] == "mail.example.test"
+    # A probe of a destination with nothing left waiting is ignored.
+    report([{"key": "mail.example.test|gone.test", "ok": True}])
+
+    shown = next(
+        q for q in api.get("/api/monitoring/queue", headers=h).json() if q["agent_id"] == agent.id
+    )
+    retry = shown["auto_retry"]
+    assert retry["waiting"][0]["domain"] == "example.com" and retry["waiting"][0]["count"] == 2
+    assert retry["history"][0]["domain"] == "example.com" and retry["history"][0]["count"] == 2
+    assert shown["pending"][0]["by"] == "auto-retry"
+    with Session(engine) as s:
+        assert (
+            s.scalar(
+                select(AuditEvent.target_id).where(AuditEvent.action == "mail_queue.auto_retry")
+            )
+            == "example.com"
+        )
+        assert s.scalar(select(Notification.id).where(Notification.event == "queue_retry"))
+
+    # Turned off in Settings -> Agent: no probe asked any more.
+    shown = api.get("/api/settings/agent", headers=h).json()
+    body = {k: v for k, v in shown.items() if k not in ("revision", "agents")}
+    assert body["queue_auto_retry"] is True and body["queue_auto_retry_minutes"] == 5
+    r = api.put("/api/settings/agent", json={**body, "queue_auto_retry": False}, headers=h)
+    assert r.status_code == 200, r.text
+    with Session(engine) as s, s.begin():
+        s.execute(update(Agent).where(Agent.id == uuid.UUID(agent.id)).values(storage={}))
+    assert "domain_probes" not in report()
 
 
 def test_autostart_and_sending_test(api: TestClient, engine: Engine) -> None:

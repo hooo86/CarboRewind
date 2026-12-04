@@ -1252,6 +1252,18 @@
             "title": "Min Free Percent Local",
             "type": "number"
           },
+          "queue_auto_retry": {
+            "default": true,
+            "title": "Queue Auto Retry",
+            "type": "boolean"
+          },
+          "queue_auto_retry_minutes": {
+            "default": 5,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Queue Auto Retry Minutes",
+            "type": "integer"
+          },
           "service_monitor": {
             "default": true,
             "title": "Service Monitor",
@@ -1385,6 +1397,18 @@
             "minimum": 0.0,
             "title": "Min Free Percent Local",
             "type": "number"
+          },
+          "queue_auto_retry": {
+            "default": true,
+            "title": "Queue Auto Retry",
+            "type": "boolean"
+          },
+          "queue_auto_retry_minutes": {
+            "default": 5,
+            "maximum": 120.0,
+            "minimum": 1.0,
+            "title": "Queue Auto Retry Minutes",
+            "type": "integer"
           },
           "revision": {
             "title": "Revision",
@@ -3484,6 +3508,38 @@
           "account_count"
         ],
         "title": "DomainOut",
+        "type": "object"
+      },
+      "DomainProbeIn": {
+        "properties": {
+          "detail": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Detail",
+            "type": "string"
+          },
+          "domain": {
+            "default": "",
+            "maxLength": 253,
+            "title": "Domain",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "ok": {
+            "default": false,
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "DomainProbeIn",
         "type": "object"
       },
       "EnrollRequest": {
@@ -9104,6 +9160,21 @@
               }
             ],
             "title": "Checked At"
+          },
+          "domain_probes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DomainProbeIn"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain Probes"
           },
           "errors": {
             "items": {

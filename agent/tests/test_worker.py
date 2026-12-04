@@ -31,6 +31,7 @@ class FakeApi:
         self.calls: list[tuple[str, Any]] = []
         self.config: dict[str, Any] | None = None
         self.queue_actions: list[dict[str, Any]] = []
+        self.answers: list[dict[str, Any]] = []  # scripted /services answers, in order
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/api/agent")
@@ -38,6 +39,8 @@ class FakeApi:
         self.calls.append((path, body))
         if path == "/config":
             return httpx.Response(200, json=self.config) if self.config else httpx.Response(204)
+        if path == "/services" and self.answers:
+            return httpx.Response(200, json=self.answers.pop(0))
         if path == "/services" and self.queue_actions:
             actions, self.queue_actions = self.queue_actions, []
             return httpx.Response(200, json={"queue_actions": actions})
