@@ -22,6 +22,8 @@ import {
 import { StorageSettingsSection } from "../components/StorageSettingsForm";
 import { formatDate } from "../utils/format";
 import { TimezoneSelect } from "../components/TimezoneSelect";
+import { RebuildPage } from "./RebuildPage";
+import { StandbyPage } from "./StandbyPage";
 
 export const EVENTS = [
   "job_failed",
@@ -583,6 +585,8 @@ const TABS = [
   "restoreTest",
   "serverBackup",
   "agent",
+  "standby",
+  "rebuild",
 ] as const;
 type Tab = (typeof TABS)[number];
 
@@ -650,6 +654,8 @@ export function SettingsPage() {
       {tab === "restoreTest" && <RestoreTestSettingsTab />}
       {tab === "serverBackup" && <ServerBackupTab />}
       {tab === "agent" && <AgentTab />}
+      {tab === "standby" && <StandbyPage embedded />}
+      {tab === "rebuild" && <RebuildPage embedded />}
     </>
   );
 }

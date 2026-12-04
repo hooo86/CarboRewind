@@ -11,7 +11,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   - Une tâche par boîte, chacune depuis sa dernière sauvegarde ou la dernière avant une date
     donnée.
   - Mode « dossiers d'origine » par défaut : aucun doublon, rien d'écrasé. Simulation possible.
-  - Confirmation en tapant le nombre de boîtes.
+  - « Restaurer toutes les boîtes » se trouve sur la page Sauvegardes. Un message de
+    confirmation rappelle le nombre de boîtes et le mode.
   - Une seule alerte récapitulative `restore_run` pour le lot.
   - API : `POST /api/restores/bulk`.
 - **Exporter la liste des comptes** en Excel (.xlsx) ou CSV : les comptes du filtre en cours,
@@ -24,6 +25,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 - **Le groupe Comptes du menu se replie et se déplie**, et son état est mémorisé.
 
 ### Changed
+- **Serveur de secours** et **Reconstruction** passent dans **Paramètres**, comme onglets ; les
+  anciennes adresses `/standby` et `/rebuild` y mènent.
+- « Exporter des contacts » est dans le menu **Exporter** de la liste des comptes.
+- Le logo d'origine revient en haut du menu.
 - Le bouton « Listes de comptes » est retiré de la page Comptes. Les listes restent accessibles
   par le menu **Listes**.
 

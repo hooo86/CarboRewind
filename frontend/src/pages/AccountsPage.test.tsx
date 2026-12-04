@@ -225,8 +225,15 @@ describe("compact toolbar and remembered search", () => {
 });
 
 describe("bulk restore", () => {
-  it("restores all mailboxes of the result after a typed confirmation", async () => {
-    const { calls } = open(user("super_admin"), [item(), ben], {
+  it("restores all mailboxes from the Backups page after a confirmation", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const calls = fakeApi({
+      "GET /api/auth/me": user("super_admin"),
+      "GET /api/accounts": { items: [item()], total: 2, limit: 1, offset: 0 },
+      "GET /api/policies": [],
+      "GET /api/domains": page([]),
+      "GET /api/lists": [],
+      "GET /api/org-units": { units: [], unassigned: 0, accounts: 0 },
       "POST /api/restores/bulk": {
         status: 202,
         body: {
@@ -239,27 +246,23 @@ describe("bulk restore", () => {
         },
       },
     });
-    await screen.findByRole("link", { name: "ana@example.org" });
+    window.history.pushState({}, "", "/policies");
+    render(<App />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Restore all mailboxes (2)" }),
+      await screen.findByRole("button", { name: "Restore all mailboxes (2)" }),
     );
     const form = screen.getByRole("form", {
       name: "Restore all mailboxes (2)",
     });
-    const submit = within(form).getByRole("button", {
-      name: "Restore 2 mailboxes",
-    });
-    expect(submit).toBeDisabled();
-    fireEvent.change(
-      within(form).getByLabelText(
-        "To confirm, type the number of mailboxes (2)",
-      ),
-      { target: { value: "2" } },
+    fireEvent.click(
+      within(form).getByRole("button", { name: "Restore 2 mailboxes" }),
     );
-    fireEvent.click(submit);
     expect(
       await screen.findByText(/1 restore\(s\) queued/),
     ).toBeInTheDocument();
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining("Restore 2 mailbox(es)"),
+    );
     expect(calls.find((c) => c.url === "/api/restores/bulk")?.body).toEqual({
       q: null,
       filters: [],
@@ -267,6 +270,29 @@ describe("bulk restore", () => {
       dry_run: false,
       before: null,
     });
+  });
+
+  it("does nothing when the confirmation is refused", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    const { calls } = open();
+    await screen.findByRole("link", { name: "ana@example.org" });
+    // Not on the Accounts page without a filter; the contacts export is in « Export ».
+    expect(
+      screen.queryByRole("button", { name: /Restore all mailboxes/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(
+      screen.getByRole("link", { name: "Export contacts" }),
+    ).toHaveAttribute("href", "/contacts-export");
+    const link = screen.getByRole("link", { name: "ana@example.org" });
+    fireEvent.click(
+      within(link.closest("tr") as HTMLElement).getByRole("checkbox"),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Restore the selection" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Restore 1 mailbox" }));
+    expect(calls.some((c) => c.url === "/api/restores/bulk")).toBe(false);
   });
 
   it("restores the selection", async () => {

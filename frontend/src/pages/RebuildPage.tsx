@@ -371,7 +371,7 @@ function StartForm({
 }
 
 /** Menu Reconstruction: rebuild the Carbonio server from zero on a new VM. */
-export function RebuildPage() {
+export function RebuildPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const { canManageSettings } = useAuth();
   const [load, reload] = useLoad<RebuildInfo>(() => api.rebuild(), [], 5000);
@@ -400,7 +400,7 @@ export function RebuildPage() {
   };
   return (
     <>
-      <h1>{t("rebuild.title")}</h1>
+      {!embedded && <h1>{t("rebuild.title")}</h1>}
       <p className="muted">{t("rebuild.intro")}</p>
       <NoticeBar notice={notice} />
       <LoadView load={load} reload={reload}>

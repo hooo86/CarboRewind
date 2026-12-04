@@ -39,11 +39,9 @@ dépôt chiffré de l'agent et réécrit les éléments choisis dans une boîte 
 
 ## Restauration en masse (plusieurs boîtes en une action)
 
-Page **Comptes** :
-
-- **Restaurer toutes les boîtes (N)** : sans filtre, toutes les boîtes visibles. Avec une
-  recherche ou des filtres, le bouton devient **Restaurer le résultat (N)**.
-- **Restaurer la sélection** dans la barre de sélection.
+- Page **Sauvegardes** : **Restaurer toutes les boîtes (N)**.
+- Page **Comptes**, avec une recherche ou des filtres : **Restaurer le résultat (N)**.
+- Page **Comptes**, barre de sélection : **Restaurer la sélection**.
 
 Le formulaire demande :
 
@@ -51,8 +49,10 @@ Le formulaire demande :
   recréés, sans doublon et sans rien écraser. L'autre choix est un nouveau dossier daté ;
 - une **date limite** facultative. Chaque boîte part de sa dernière sauvegarde prise au plus
   tard à cette date ; vide, de la plus récente ;
-- une **simulation** facultative ;
-- la **confirmation** : taper le nombre de boîtes.
+- une **simulation** facultative.
+
+Avant de lancer la restauration, un **message de confirmation** rappelle le nombre de boîtes et
+le mode choisi.
 
 Le serveur crée **une tâche de restauration par boîte**, partant de sa dernière sauvegarde
 complète ou partielle, jamais d'une sauvegarde expirée. Il n'en crée pas pour :

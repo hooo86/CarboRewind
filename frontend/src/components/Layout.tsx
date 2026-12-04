@@ -10,6 +10,7 @@ import { useLoad } from "./common";
 import { setLanguage, type Language } from "../i18n";
 import { savedTheme, setTheme, type Theme } from "../theme";
 import { Icon, type IconName } from "./Icon";
+import { Logo } from "./Logo";
 
 export function LanguageSelect() {
   const { t, i18n } = useTranslation();
@@ -336,12 +337,7 @@ export function Layout() {
       )}
       <aside id="main-menu" className={menuOpen ? "sidebar open" : "sidebar"}>
         <div className="brand">
-          <span className="brand-name">
-            <span className="brand-mark" aria-hidden="true">
-              <Icon name="brand" size={18} />
-            </span>
-            CarboRewind
-          </span>
+          <Logo size={30} withName />
           <span className="edition">Carbonio CE</span>
         </div>
         <nav aria-label="main">
@@ -367,8 +363,6 @@ export function Layout() {
             </p>
           )}
           {canManageUsers && item("/users", "user", t("nav.users"))}
-          {canManageUsers && item("/standby", "standby", t("nav.standby"))}
-          {canManageSettings && item("/rebuild", "rebuild", t("nav.rebuild"))}
           {canManageSettings && item("/logs", "logs", t("nav.logs"))}
           {canManageSettings &&
             item("/settings", "settings", t("nav.settings"))}

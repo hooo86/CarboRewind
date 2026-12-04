@@ -9,7 +9,6 @@ import type {
   AccountFacets,
   AccountGroup,
   AccountItem,
-  BulkRestoreRequest,
   ListMembersResult,
   BackupType,
   OrgAssignResult,
@@ -21,6 +20,7 @@ import type {
 import { useAuth } from "../auth/AuthContext";
 import { Icon, type IconName } from "../components/Icon";
 import { PasswordExpiry } from "../components/PasswordExpiry";
+import { BulkRestore } from "../components/BulkRestore";
 import { QuotaForm } from "../components/QuotaForm";
 import {
   LoadView,
@@ -1216,135 +1216,6 @@ function saveQuery(query: string): void {
   }
 }
 
-/** « Restaurer » several mailboxes at once: one restore job per mailbox. */
-function BulkRestore({
-  label,
-  count,
-  target,
-  onDone,
-}: {
-  label: string;
-  count: number;
-  target: Pick<BulkRestoreRequest, "account_ids" | "q" | "filters">;
-  onDone: (n: Notice) => void;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<BulkRestoreRequest["mode"]>("original");
-  const [before, setBefore] = useState("");
-  const [dryRun, setDryRun] = useState(false);
-  const [confirm, setConfirm] = useState("");
-  const [busy, setBusy] = useState(false);
-  const confirmed = dryRun || confirm.trim() === String(count);
-  const submit = async () => {
-    setBusy(true);
-    try {
-      const r = await api.bulkRestore({
-        ...target,
-        mode,
-        dry_run: dryRun,
-        before: before ? new Date(before).toISOString() : null,
-      });
-      onDone({
-        kind: r.queued > 0 ? "ok" : "error",
-        text: t(dryRun ? "bulkRestore.queuedDry" : "bulkRestore.queued", {
-          count: r.queued,
-          none: r.no_snapshot,
-          busy: r.busy,
-          refused: r.refused,
-        }),
-      });
-      setOpen(false);
-      setConfirm("");
-    } catch (err) {
-      onDone({
-        kind: "error",
-        text: t("error", { message: errorMessage(err) }),
-      });
-    } finally {
-      setBusy(false);
-    }
-  };
-  if (!open)
-    return (
-      <button
-        type="button"
-        className="small secondary"
-        onClick={() => setOpen(true)}
-      >
-        <Icon name="history" size={18} />
-        {label}
-      </button>
-    );
-  return (
-    <form
-      className="bulk-restore"
-      aria-label={label}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (confirmed) void submit();
-      }}
-    >
-      <p className="bulk-restore-intro">
-        <strong>{label}</strong> — {t("bulkRestore.intro", { count })}
-      </p>
-      <label>
-        {t("bulkRestore.mode")}
-        <select
-          value={mode}
-          onChange={(e) =>
-            setMode(e.target.value as BulkRestoreRequest["mode"])
-          }
-        >
-          <option value="original">{t("bulkRestore.modeOriginal")}</option>
-          <option value="new_folder">{t("bulkRestore.modeNewFolder")}</option>
-        </select>
-      </label>
-      <label>
-        {t("bulkRestore.before")}
-        <input
-          type="datetime-local"
-          value={before}
-          onChange={(e) => setBefore(e.target.value)}
-        />
-      </label>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={dryRun}
-          onChange={(e) => setDryRun(e.target.checked)}
-        />
-        {t("bulkRestore.dryRun")}
-      </label>
-      {!dryRun && (
-        <label>
-          {t("bulkRestore.confirm", { count })}
-          <input
-            inputMode="numeric"
-            value={confirm}
-            autoComplete="off"
-            onChange={(e) => setConfirm(e.target.value)}
-          />
-        </label>
-      )}
-      <span className="bulk-restore-buttons">
-        <button type="submit" disabled={busy || !confirmed}>
-          {t(dryRun ? "bulkRestore.submitDry" : "bulkRestore.submit", {
-            count,
-          })}
-        </button>
-        <button
-          type="button"
-          className="link small"
-          onClick={() => setOpen(false)}
-        >
-          {t("cancel")}
-        </button>
-      </span>
-    </form>
-  );
-}
-
 export function AccountsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -1613,26 +1484,20 @@ export function AccountsPage() {
                 }}
               />
             )}
-          {accounts.state === "ready" &&
+          {(filters.length > 0 || q) &&
+            accounts.state === "ready" &&
             accounts.data.total > 0 &&
             accounts.data.items.some((a) => canRestore(a.domain_id)) && (
               <BulkRestore
-                label={t(
-                  filters.length > 0 || q
-                    ? "bulkRestore.results"
-                    : "bulkRestore.all",
-                  { count: accounts.data.total },
-                )}
+                label={t("bulkRestore.results", {
+                  count: accounts.data.total,
+                })}
                 count={accounts.data.total}
                 target={{ q: q || null, filters }}
                 onDone={setNotice}
               />
             )}
         </div>
-        <Link className="button primary" to="/contacts-export">
-          <Icon name="download" size={18} />
-          {t("contactsExport.button")}
-        </Link>
       </div>
       <section
         className="filter-bar"
@@ -1835,6 +1700,11 @@ export function AccountsPage() {
                     </button>
                   </li>
                 ))}
+                <li>
+                  <Link className="link" to="/contacts-export">
+                    {t("contactsExport.button")}
+                  </Link>
+                </li>
               </ul>
             )}
           </Dropdown>

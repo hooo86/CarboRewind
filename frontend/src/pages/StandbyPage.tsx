@@ -21,7 +21,7 @@ function useLagText(): (seconds: number) => string {
 }
 
 /** Standby server: a clone of the Carbonio VM kept in line for a disaster. */
-export function StandbyPage() {
+export function StandbyPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const { canManageUsers } = useAuth();
   const [data, reload] = useLoad<StandbyOverview>(
@@ -51,7 +51,7 @@ export function StandbyPage() {
   if (!canManageUsers) return <p className="muted">{t("standby.forbidden")}</p>;
   return (
     <>
-      <h1>{t("standby.title")}</h1>
+      {!embedded && <h1>{t("standby.title")}</h1>}
       <p className="muted">{t("standby.intro")}</p>
       <NoticeBar notice={notice} />
       <LoadView load={data} reload={reload}>

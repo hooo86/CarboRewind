@@ -23,7 +23,9 @@ import {
   errorMessage,
   useLoad,
 } from "../components/common";
+import { BulkRestore } from "../components/BulkRestore";
 import { IconButton } from "../components/IconButton";
+import type { Notice } from "../components/notices";
 import { formatBytes, formatDate, formatRelative } from "../utils/format";
 import { TimezoneSelect } from "../components/TimezoneSelect";
 
@@ -952,6 +954,41 @@ function PolicyHistory({
   );
 }
 
+/** « Restaurer toutes les boîtes »: every mailbox from its latest backup, one job each. */
+function RestoreAll({ onDone }: { onDone: (n: Notice) => void }) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const allowed = (user?.roles ?? []).some((r) =>
+    ["super_admin", "domain_admin", "restore_operator"].includes(r.role),
+  );
+  const [total] = useLoad<number>(
+    () =>
+      allowed
+        ? api
+            .accountList({
+              filters: [],
+              sort: "email",
+              order: "asc",
+              limit: 1,
+              offset: 0,
+            })
+            .then((p) => p.total)
+        : Promise.resolve(0),
+    [allowed],
+  );
+  if (total.state !== "ready" || total.data === 0) return null;
+  return (
+    <div className="restore-all">
+      <BulkRestore
+        label={t("bulkRestore.all", { count: total.data })}
+        count={total.data}
+        target={{ q: null, filters: [] }}
+        onDone={onDone}
+      />
+    </div>
+  );
+}
+
 export function PoliciesPage() {
   const { t } = useTranslation();
   const { canManagePolicies } = useAuth();
@@ -1036,6 +1073,14 @@ export function PoliciesPage() {
         )}
       </div>
       <p className="muted">{t("policies.intro")}</p>
+      <RestoreAll
+        onDone={(n) => {
+          setError(null);
+          setInfo(null);
+          if (n?.kind === "ok") setInfo(n.text);
+          else if (n) setError(n.text);
+        }}
+      />
       {error && (
         <p role="alert" className="alert error">
           {error}

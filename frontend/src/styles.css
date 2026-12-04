@@ -3288,3 +3288,13 @@ button.nav-toggle:hover:not(:disabled) {
   max-width: 190px;
   text-overflow: ellipsis;
 }
+.restore-all {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 16px;
+}
+.restore-all > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

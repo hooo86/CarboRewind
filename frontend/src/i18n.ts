@@ -1277,6 +1277,8 @@ export const resources = {
           blacklist: "Listes noires (DNSBL)",
           restoreTest: "Test de restauration",
           serverBackup: "Sauvegarde du serveur",
+          standby: "Serveur de secours",
+          rebuild: "Reconstruction",
           agent: "Agent",
         },
         otherHelp:
@@ -2026,7 +2028,8 @@ export const resources = {
         modeNewFolder: "Dans un nouveau dossier daté",
         before: "Sauvegarde au plus tard le (vide = la plus récente)",
         dryRun: "Simulation seulement (rien n'est écrit)",
-        confirm: "Pour confirmer, tapez le nombre de boîtes ({{count}})",
+        confirmMessage:
+          "Restaurer {{count}} boîte(s) depuis leur dernière sauvegarde ?\n\nMode : {{mode}}\n\nUne tâche de restauration sera créée pour chaque boîte.",
         submit_one: "Restaurer {{count}} boîte",
         submit_other: "Restaurer {{count}} boîtes",
         submitDry: "Lancer la simulation",
@@ -3643,6 +3646,8 @@ export const resources = {
           blacklist: "Blacklists (DNSBL)",
           restoreTest: "Restore test",
           serverBackup: "Server backup",
+          standby: "Standby server",
+          rebuild: "Rebuild",
           agent: "Agent",
         },
         otherHelp: "The other settings sit with the feature they belong to:",
@@ -4366,7 +4371,8 @@ export const resources = {
         modeNewFolder: "Into a new dated folder",
         before: "Backup taken no later than (empty = latest)",
         dryRun: "Dry run only (nothing is written)",
-        confirm: "To confirm, type the number of mailboxes ({{count}})",
+        confirmMessage:
+          "Restore {{count}} mailbox(es) from their latest backup?\n\nMode: {{mode}}\n\nOne restore job will be created for each mailbox.",
         submit_one: "Restore {{count}} mailbox",
         submit_other: "Restore {{count}} mailboxes",
         submitDry: "Start the dry run",

@@ -25,8 +25,6 @@ import { BlockingPage } from "./pages/BlockingPage";
 import { ContactsExportPage } from "./pages/ContactsExportPage";
 import { ListsPage } from "./pages/ListsPage";
 import { OrgUnitsPage } from "./pages/OrgUnitsPage";
-import { RebuildPage } from "./pages/RebuildPage";
-import { StandbyPage } from "./pages/StandbyPage";
 import { UsersPage } from "./pages/UsersPage";
 
 export function AppRoutes() {
@@ -54,8 +52,14 @@ export function AppRoutes() {
         <Route path="archives" element={<ArchivesPage />} />
         <Route path="logs" element={<LogsPage />} />
         <Route path="users" element={<UsersPage />} />
-        <Route path="standby" element={<StandbyPage />} />
-        <Route path="rebuild" element={<RebuildPage />} />
+        <Route
+          path="standby"
+          element={<Navigate to="/settings?tab=standby" replace />}
+        />
+        <Route
+          path="rebuild"
+          element={<Navigate to="/settings?tab=rebuild" replace />}
+        />
         <Route path="contacts-export" element={<ContactsExportPage />} />
         <Route path="lists" element={<ListsPage />} />
         <Route path="structures" element={<OrgUnitsPage />} />
