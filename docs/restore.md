@@ -37,6 +37,41 @@ dépôt chiffré de l'agent et réécrit les éléments choisis dans une boîte 
 - Points de reprise tous les 50 éléments : un job relancé ne réinjecte pas les messages déjà écrits.
 - Audit : `restore.request`, `restore.dry_run`, `restore.complete` (source, snapshot, mode, compteurs).
 
+## Restauration en masse (plusieurs boîtes en une action)
+
+Page **Comptes** :
+
+- **Restaurer toutes les boîtes (N)** : sans filtre, toutes les boîtes visibles. Avec une
+  recherche ou des filtres, le bouton devient **Restaurer le résultat (N)**.
+- **Restaurer la sélection** dans la barre de sélection.
+
+Le formulaire demande :
+
+- le **mode**. Par défaut, **dans les dossiers d'origine** : seuls les éléments manquants sont
+  recréés, sans doublon et sans rien écraser. L'autre choix est un nouveau dossier daté ;
+- une **date limite** facultative. Chaque boîte part de sa dernière sauvegarde prise au plus
+  tard à cette date ; vide, de la plus récente ;
+- une **simulation** facultative ;
+- la **confirmation** : taper le nombre de boîtes.
+
+Le serveur crée **une tâche de restauration par boîte**, partant de sa dernière sauvegarde
+complète ou partielle, jamais d'une sauvegarde expirée. Il n'en crée pas pour :
+
+- les boîtes sans sauvegarde utilisable ;
+- les boîtes ayant déjà une restauration en cours ;
+- les boîtes hors des droits `restore:run` de l'utilisateur.
+
+Le résultat donne les nombres de chaque catégorie.
+
+Les tâches d'un même lot partagent un `params.run` (`restore:<uuid>`). Une boîte en échec ou
+incomplète n'envoie pas d'alerte à elle seule. Quand tout le lot est terminé, le planificateur
+envoie **un seul** message `restore_run` qui récapitule les boîtes réussies, incomplètes et en
+échec, avec les erreurs regroupées.
+
+API : `POST /api/restores/bulk`. Corps : `account_ids`, `emails`, ou `q` + `filters` (comme la
+liste des comptes), `before`, `mode` (`original` par défaut) et `dry_run`. L'action est inscrite
+au journal d'audit sous `restore.bulk`.
+
 ## Limites actuelles
 
 - Pas encore de restauration d'un **compte supprimé** dans un compte recréé (prochaine étape) ; il peut

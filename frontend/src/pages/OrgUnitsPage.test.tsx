@@ -237,3 +237,52 @@ it("filters accounts by direction and assigns the results to a structure", async
     "Accounts",
   );
 });
+
+it("edits the code, name and type of a structure; the Accounts menu folds", async () => {
+  const calls = fakeApi({
+    "GET /api/auth/me": user("super_admin"),
+    "GET /api/org-units": tree,
+    "PATCH /api/org-units/u36": { ...blida, kind: "unit", name: "Unité Blida" },
+  });
+  window.history.pushState({}, "", "/structures");
+  render(<App />);
+  const table = await screen.findByRole("table");
+  const row = within(table)
+    .getByText("Antenne Blida")
+    .closest("tr") as HTMLElement;
+  fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
+  const form = within(row).getByRole("form", {
+    name: 'Edit "Antenne Blida"',
+  });
+  const save = within(form).getByRole("button", { name: "Save" });
+  expect(save).toBeDisabled();
+  fireEvent.change(within(form).getByLabelText("Name"), {
+    target: { value: "Unité Blida" },
+  });
+  fireEvent.change(within(form).getByLabelText("Type"), {
+    target: { value: "unit" },
+  });
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({
+      name: "Unité Blida",
+      kind: "unit",
+    }),
+  );
+  expect(
+    await screen.findByText('Structure "Unité Blida" saved'),
+  ).toBeInTheDocument();
+
+  // The Accounts group of the menu closes and opens, and stays as left.
+  const toggle = screen.getByRole("button", { name: "Collapse Accounts" });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  fireEvent.click(toggle);
+  expect(
+    screen.queryByRole("list", { name: "Accounts by direction" }),
+  ).not.toBeInTheDocument();
+  expect(localStorage.getItem("carborewind.nav.accounts")).toBe("closed");
+  fireEvent.click(screen.getByRole("button", { name: "Expand Accounts" }));
+  expect(
+    screen.getByRole("list", { name: "Accounts by direction" }),
+  ).toBeInTheDocument();
+});

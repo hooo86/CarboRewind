@@ -135,6 +135,80 @@ function MoveForm({
   );
 }
 
+/** Change the code, the name and the type of a structure. */
+function EditForm({
+  unit,
+  onSave,
+  onCancel,
+}: {
+  unit: OrgUnit;
+  onSave: (changes: { code?: string; name?: string; kind?: OrgKind }) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [code, setCode] = useState(unit.code);
+  const [name, setName] = useState(unit.name);
+  const [kind, setKind] = useState<OrgKind>(unit.kind);
+  const changes = {
+    ...(code.trim() !== unit.code ? { code: code.trim() } : {}),
+    ...(name.trim() !== unit.name ? { name: name.trim() } : {}),
+    ...(kind !== unit.kind ? { kind } : {}),
+  };
+  return (
+    <form
+      className="row edit-unit"
+      aria-label={t("org.editTitle", { name: unit.name })}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(changes);
+      }}
+    >
+      <label>
+        {t("org.code")}
+        <input
+          value={code}
+          maxLength={64}
+          required
+          onChange={(e) => setCode(e.target.value)}
+        />
+      </label>
+      <label className="grow">
+        {t("org.name")}
+        <input
+          value={name}
+          maxLength={255}
+          required
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <label>
+        {t("org.kind")}
+        <select
+          value={kind}
+          onChange={(e) => setKind(e.target.value as OrgKind)}
+        >
+          {ORG_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {t(`org.kinds.${k}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        type="submit"
+        disabled={
+          Object.keys(changes).length === 0 || !code.trim() || !name.trim()
+        }
+      >
+        {t("save")}
+      </button>
+      <button type="button" className="link small" onClick={onCancel}>
+        {t("cancel")}
+      </button>
+    </form>
+  );
+}
+
 /** Menu Structures: DG, DR, units, antennas, and the accounts of each one. */
 export function OrgUnitsPage() {
   const { t } = useTranslation();
@@ -144,7 +218,7 @@ export function OrgUnitsPage() {
   const [notice, setNotice] = useState<Notice>(null);
   const [open, setOpen] = useState<{
     id: string;
-    what: "paste" | "move";
+    what: "paste" | "move" | "edit";
   } | null>(null);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -360,6 +434,20 @@ export function OrgUnitsPage() {
                                 }}
                               />
                             )}
+                            {open?.id === u.id && open.what === "edit" && (
+                              <EditForm
+                                unit={u}
+                                onCancel={() => setOpen(null)}
+                                onSave={(changes) =>
+                                  run(
+                                    () => api.updateOrgUnit(u.id, changes),
+                                    t("org.saved", {
+                                      name: changes.name ?? u.name,
+                                    }),
+                                  )
+                                }
+                              />
+                            )}
                             {open?.id === u.id && open.what === "move" && (
                               <MoveForm
                                 unit={u}
@@ -425,22 +513,19 @@ export function OrgUnitsPage() {
                                   <button
                                     type="button"
                                     className="link small"
-                                    onClick={() => {
-                                      const n = window.prompt(
-                                        t("org.renamePrompt"),
-                                        u.name,
-                                      );
-                                      if (n && n.trim() && n.trim() !== u.name)
-                                        run(
-                                          () =>
-                                            api.updateOrgUnit(u.id, {
-                                              name: n.trim(),
-                                            }),
-                                          null,
-                                        );
-                                    }}
+                                    aria-expanded={
+                                      open?.id === u.id && open.what === "edit"
+                                    }
+                                    onClick={() =>
+                                      setOpen(
+                                        open?.id === u.id &&
+                                          open.what === "edit"
+                                          ? null
+                                          : { id: u.id, what: "edit" },
+                                      )
+                                    }
                                   >
-                                    {t("lists.rename")}
+                                    {t("org.edit")}
                                   </button>
                                   <button
                                     type="button"

@@ -159,7 +159,149 @@ describe("pages of the account list", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Page 3" }));
     await waitFor(() => expect(lastQuery().get("offset")).toBe("100"));
-    expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
+    // The compact pager next to the search (Odoo): « 101-102 / 120 » ‹ ›.
+    const mini = screen.getByRole("group", { name: "Table pagination" });
+    expect(await within(mini).findByText("101-102 / 120")).toBeInTheDocument();
+    expect(
+      within(mini).getByRole("button", { name: "Previous" }),
+    ).toBeEnabled();
+    fireEvent.click(within(mini).getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(lastQuery().get("offset")).toBe("150"));
+  });
+});
+
+describe("compact toolbar and remembered search", () => {
+  it("remembers the last filters and restores them from the menu", async () => {
+    const { lastQuery } = open();
+    await screen.findByRole("link", { name: "ana@example.org" });
+    // No « Account lists » button on the page any more.
+    expect(
+      screen.queryByRole("link", { name: "Account lists" }),
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
+      target: { value: "ana" },
+    });
+    fireEvent.submit(screen.getByRole("search"));
+    await waitFor(() => expect(lastQuery().get("q")).toBe("ana"));
+    expect(localStorage.getItem("carborewind.accounts.query")).toBe("q=ana");
+  });
+
+  it("opens with the saved search", async () => {
+    localStorage.setItem("carborewind.accounts.query", "q=ben&sort=cos");
+    const { lastQuery } = open();
+    await waitFor(() => expect(lastQuery().get("q")).toBe("ben"));
+    expect(lastQuery().get("sort")).toBe("cos");
+    expect(screen.getByRole("searchbox", { name: "Search" })).toHaveValue(
+      "ben",
+    );
+    expect(window.location.search).toBe("?q=ben&sort=cos");
+  });
+
+  it("exports the filtered list with the visible columns", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    const { calls } = open(user("super_admin"), [item(), ben], {
+      "POST /api/accounts/export": () => ({
+        body: "x",
+        headers: {
+          "Content-Disposition": 'attachment; filename="comptes-1.xlsx"',
+          "X-Contacts-Count": "2",
+        },
+      }),
+    });
+    await screen.findByRole("link", { name: "ana@example.org" });
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    fireEvent.click(screen.getByRole("button", { name: "Excel (.xlsx)" }));
+    expect(
+      await screen.findByText("2 account(s) exported to comptes-1.xlsx"),
+    ).toBeInTheDocument();
+    const body = calls.find((c) => c.url === "/api/accounts/export")?.body as {
+      format: string;
+      columns: { key: string; label: string }[];
+    };
+    expect(body.format).toBe("xlsx");
+    expect(body.columns[0]).toEqual({ key: "email", label: "Account" });
+  });
+});
+
+describe("bulk restore", () => {
+  it("restores all mailboxes of the result after a typed confirmation", async () => {
+    const { calls } = open(user("super_admin"), [item(), ben], {
+      "POST /api/restores/bulk": {
+        status: 202,
+        body: {
+          run: "restore:1",
+          queued: 1,
+          no_snapshot: 1,
+          busy: 0,
+          refused: 0,
+          unknown: [],
+        },
+      },
+    });
+    await screen.findByRole("link", { name: "ana@example.org" });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Restore all mailboxes (2)" }),
+    );
+    const form = screen.getByRole("form", {
+      name: "Restore all mailboxes (2)",
+    });
+    const submit = within(form).getByRole("button", {
+      name: "Restore 2 mailboxes",
+    });
+    expect(submit).toBeDisabled();
+    fireEvent.change(
+      within(form).getByLabelText(
+        "To confirm, type the number of mailboxes (2)",
+      ),
+      { target: { value: "2" } },
+    );
+    fireEvent.click(submit);
+    expect(
+      await screen.findByText(/1 restore\(s\) queued/),
+    ).toBeInTheDocument();
+    expect(calls.find((c) => c.url === "/api/restores/bulk")?.body).toEqual({
+      q: null,
+      filters: [],
+      mode: "original",
+      dry_run: false,
+      before: null,
+    });
+  });
+
+  it("restores the selection", async () => {
+    const { calls } = open(user("super_admin"), [item(), ben], {
+      "POST /api/restores/bulk": {
+        status: 202,
+        body: {
+          run: "restore:1",
+          queued: 1,
+          no_snapshot: 0,
+          busy: 0,
+          refused: 0,
+          unknown: [],
+        },
+      },
+    });
+    const link = await screen.findByRole("link", { name: "ana@example.org" });
+    fireEvent.click(
+      within(link.closest("tr") as HTMLElement).getByRole("checkbox"),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Restore the selection" }),
+    );
+    const form = screen.getByRole("form", { name: "Restore the selection" });
+    fireEvent.click(
+      within(form).getByLabelText("Dry run only (nothing is written)"),
+    );
+    fireEvent.click(
+      within(form).getByRole("button", { name: "Start the dry run" }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.find((c) => c.url === "/api/restores/bulk")?.body,
+      ).toMatchObject({ account_ids: ["a1"], dry_run: true }),
+    );
   });
 });
 

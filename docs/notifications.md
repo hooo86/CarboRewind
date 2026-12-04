@@ -9,7 +9,8 @@ Menu **Paramètres** (super-administrateurs) → *Notifications par e-mail (SMTP
 - Expéditeur, destinataires, langue des messages (FR/EN).
 - Événements : job en échec définitif, sauvegarde partielle, sauvegarde de plusieurs boîtes
   terminée avec des échecs (`backup_run` : un seul message par créneau de politique ou par
-  sauvegarde groupée lancée à la main, au lieu d'une alerte par boîte), restauration incomplète, agent sans contact
+  sauvegarde groupée lancée à la main, au lieu d'une alerte par boîte), restauration incomplète, restauration en masse terminée avec des échecs
+  (`restore_run` : un seul message pour le lot), agent sans contact
   depuis 30 min, résumé quotidien des comptes sans sauvegarde réussie depuis 24 h (heure et fuseau réglables).
 - **Envoyer un e-mail de test** vérifie la configuration immédiatement et affiche l'erreur éventuelle.
 

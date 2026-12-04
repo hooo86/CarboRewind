@@ -55,6 +55,7 @@ EVENTS = (
     "backup_partial",
     "backup_run",
     "restore_failed",
+    "restore_run",
     "agent_offline",
     "daily_digest",
     "migration_done",
@@ -85,6 +86,7 @@ EVENTS = (
 URGENT_EVENTS = {
     "job_failed",
     "backup_run",
+    "restore_run",
     "agent_offline",
     "integrity_failed",
     "storage_full",
@@ -277,6 +279,18 @@ TEXTS: dict[str, dict[str, str]] = {
             "La restauration vers {account} s'est terminée avec {failed} élément(s) non "
             "restauré(s) ({restored} restauré(s)).\n"
         ),
+        "restore_run": (
+            "[CarboRewind] Restauration en masse : {failed} échec(s), {partial} incomplète(s) "
+            "sur {total} boîte(s)"
+        ),
+        "restore_run_body": (
+            "La restauration en masse lancée le {started} est terminée.\n\n"
+            "Boîtes : {total}\nRéussies : {ok}\nIncomplètes : {partial}\nEn échec : {failed}\n"
+            "Annulées : {cancelled}\n\nÉchecs (par erreur) :\n{list}\n\n"
+            "Incomplètes (éléments non restaurés) : {partial_list}\n\n"
+            "Relancer la restauration de ces boîtes en mode « dossiers d'origine » ne crée "
+            "pas de doublon.\n"
+        ),
         "agent_offline": "[CarboRewind] Agent {agent} silencieux",
         "agent_offline_body": (
             "L'agent {agent} ({host}) n'a pas contacté le serveur depuis {since}. "
@@ -468,6 +482,18 @@ TEXTS: dict[str, dict[str, str]] = {
         "restore_failed_body": (
             "The restore into {account} finished with {failed} item(s) not restored "
             "({restored} restored).\n"
+        ),
+        "restore_run": (
+            "[CarboRewind] Bulk restore: {failed} failed, {partial} incomplete "
+            "out of {total} mailbox(es)"
+        ),
+        "restore_run_body": (
+            "The bulk restore started {started} is finished.\n\n"
+            "Mailboxes: {total}\nSucceeded: {ok}\nIncomplete: {partial}\nFailed: {failed}\n"
+            "Cancelled: {cancelled}\n\nFailures (by error):\n{list}\n\n"
+            "Incomplete (items not restored): {partial_list}\n\n"
+            'Restoring these mailboxes again in "original folders" mode creates no '
+            "duplicates.\n"
         ),
         "agent_offline": "[CarboRewind] Agent {agent} is silent",
         "agent_offline_body": (

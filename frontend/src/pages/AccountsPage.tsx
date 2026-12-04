@@ -9,6 +9,7 @@ import type {
   AccountFacets,
   AccountGroup,
   AccountItem,
+  BulkRestoreRequest,
   ListMembersResult,
   BackupType,
   OrgAssignResult,
@@ -1154,10 +1155,201 @@ function AssignOrg({
   );
 }
 
+/** Odoo-style pager next to the search: « 1-50 / 120 » ‹ ›. */
+export function MiniPager({
+  page,
+  onOffset,
+}: {
+  page: Page<AccountItem>;
+  onOffset: (offset: number) => void;
+}) {
+  const { t } = useTranslation();
+  const size = Math.max(1, page.limit);
+  const last = page.offset + page.items.length;
+  return (
+    <div
+      className="mini-pager"
+      role="group"
+      aria-label={t("accounts.pagination")}
+    >
+      <span className="mini-range">
+        {page.total === 0 ? "0" : `${page.offset + 1}-${last}`} / {page.total}
+      </span>
+      <button
+        type="button"
+        className="secondary icon-btn"
+        aria-label={t("accounts.previous")}
+        disabled={page.offset === 0}
+        onClick={() => onOffset(Math.max(0, page.offset - size))}
+      >
+        <Icon name="chevronRight" size={18} className="flip" />
+      </button>
+      <button
+        type="button"
+        className="secondary icon-btn"
+        aria-label={t("accounts.next")}
+        disabled={last >= page.total}
+        onClick={() => onOffset(page.offset + size)}
+      >
+        <Icon name="chevronRight" size={18} />
+      </button>
+    </div>
+  );
+}
+
+const FILTER_KEY = "carborewind.accounts.query";
+
+/** Last search of the page Comptes (filters, grouping, sort), without the page offset. */
+export function loadSavedQuery(): string {
+  try {
+    return localStorage.getItem(FILTER_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function saveQuery(query: string): void {
+  try {
+    localStorage.setItem(FILTER_KEY, query);
+  } catch {
+    /* private window: the filter is simply not remembered */
+  }
+}
+
+/** « Restaurer » several mailboxes at once: one restore job per mailbox. */
+function BulkRestore({
+  label,
+  count,
+  target,
+  onDone,
+}: {
+  label: string;
+  count: number;
+  target: Pick<BulkRestoreRequest, "account_ids" | "q" | "filters">;
+  onDone: (n: Notice) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<BulkRestoreRequest["mode"]>("original");
+  const [before, setBefore] = useState("");
+  const [dryRun, setDryRun] = useState(false);
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const confirmed = dryRun || confirm.trim() === String(count);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const r = await api.bulkRestore({
+        ...target,
+        mode,
+        dry_run: dryRun,
+        before: before ? new Date(before).toISOString() : null,
+      });
+      onDone({
+        kind: r.queued > 0 ? "ok" : "error",
+        text: t(dryRun ? "bulkRestore.queuedDry" : "bulkRestore.queued", {
+          count: r.queued,
+          none: r.no_snapshot,
+          busy: r.busy,
+          refused: r.refused,
+        }),
+      });
+      setOpen(false);
+      setConfirm("");
+    } catch (err) {
+      onDone({
+        kind: "error",
+        text: t("error", { message: errorMessage(err) }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!open)
+    return (
+      <button
+        type="button"
+        className="small secondary"
+        onClick={() => setOpen(true)}
+      >
+        <Icon name="history" size={18} />
+        {label}
+      </button>
+    );
+  return (
+    <form
+      className="bulk-restore"
+      aria-label={label}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (confirmed) void submit();
+      }}
+    >
+      <p className="bulk-restore-intro">
+        <strong>{label}</strong> — {t("bulkRestore.intro", { count })}
+      </p>
+      <label>
+        {t("bulkRestore.mode")}
+        <select
+          value={mode}
+          onChange={(e) =>
+            setMode(e.target.value as BulkRestoreRequest["mode"])
+          }
+        >
+          <option value="original">{t("bulkRestore.modeOriginal")}</option>
+          <option value="new_folder">{t("bulkRestore.modeNewFolder")}</option>
+        </select>
+      </label>
+      <label>
+        {t("bulkRestore.before")}
+        <input
+          type="datetime-local"
+          value={before}
+          onChange={(e) => setBefore(e.target.value)}
+        />
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={dryRun}
+          onChange={(e) => setDryRun(e.target.checked)}
+        />
+        {t("bulkRestore.dryRun")}
+      </label>
+      {!dryRun && (
+        <label>
+          {t("bulkRestore.confirm", { count })}
+          <input
+            inputMode="numeric"
+            value={confirm}
+            autoComplete="off"
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </label>
+      )}
+      <span className="bulk-restore-buttons">
+        <button type="submit" disabled={busy || !confirmed}>
+          {t(dryRun ? "bulkRestore.submitDry" : "bulkRestore.submit", {
+            count,
+          })}
+        </button>
+        <button
+          type="button"
+          className="link small"
+          onClick={() => setOpen(false)}
+        >
+          {t("cancel")}
+        </button>
+      </span>
+    </form>
+  );
+}
+
 export function AccountsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { canRunBackup, canManagePolicies, canManageSettings } = useAuth();
+  const { canRunBackup, canRestore, canManagePolicies, canManageSettings } =
+    useAuth();
   const [params, setParams] = useSearchParams();
   const filters = params.getAll("f");
   const q = params.get("q") ?? "";
@@ -1240,6 +1432,22 @@ export function AccountsPage() {
     copy.delete("offset");
     return copy.toString();
   })();
+  // Back on the page from the menu (no parameters): the last search applied.
+  const restoring = useRef(params.toString() === "" && loadSavedQuery() !== "");
+  useEffect(() => {
+    if (!restoring.current) return;
+    const saved = new URLSearchParams(loadSavedQuery());
+    setParams(saved, { replace: true });
+    setDraft(saved.get("q") ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (restoring.current) {
+      if (viewQuery === "") return;
+      restoring.current = false;
+    }
+    saveQuery(viewQuery);
+  }, [viewQuery]);
   const toggleFilter = (filter: string) =>
     update({
       f: filters.includes(filter)
@@ -1256,6 +1464,8 @@ export function AccountsPage() {
   const selection = [...selected.values()];
   const mayBackup =
     selection.length > 0 && selection.every((a) => canRunBackup(a.domain_id));
+  const mayRestore =
+    selection.length > 0 && selection.every((a) => canRestore(a.domain_id));
   const mayPolicy =
     selection.length > 0 &&
     selection.every((a) => canManagePolicies(a.domain_id));
@@ -1297,6 +1507,31 @@ export function AccountsPage() {
       });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function exportList(format: "xlsx" | "csv") {
+    try {
+      const r = await api.exportAccounts({
+        q: q || null,
+        filters,
+        sort,
+        order,
+        format,
+        columns: visible.map((c) => ({
+          key: c.key,
+          label: columnLabel(c.key),
+        })),
+      });
+      setNotice({
+        kind: "ok",
+        text: t("accounts.exported", { count: r.count ?? 0, file: r.filename }),
+      });
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: t("error", { message: errorMessage(err) }),
+      });
     }
   }
 
@@ -1378,9 +1613,21 @@ export function AccountsPage() {
                 }}
               />
             )}
-          <Link className="button secondary" to="/lists">
-            {t("lists.title")}
-          </Link>
+          {accounts.state === "ready" &&
+            accounts.data.total > 0 &&
+            accounts.data.items.some((a) => canRestore(a.domain_id)) && (
+              <BulkRestore
+                label={t(
+                  filters.length > 0 || q
+                    ? "bulkRestore.results"
+                    : "bulkRestore.all",
+                  { count: accounts.data.total },
+                )}
+                count={accounts.data.total}
+                target={{ q: q || null, filters }}
+                onDone={setNotice}
+              />
+            )}
         </div>
         <Link className="button primary" to="/contacts-export">
           <Icon name="download" size={18} />
@@ -1571,6 +1818,26 @@ export function AccountsPage() {
               />
             )}
           </Dropdown>
+          <Dropdown label={t("accounts.export")} icon="download">
+            {(close) => (
+              <ul className="menu">
+                {(["xlsx", "csv"] as const).map((format) => (
+                  <li key={format}>
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        close();
+                        void exportList(format);
+                      }}
+                    >
+                      {t(`accounts.export_${format}`)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Dropdown>
           <Dropdown label={t("columns.picker")} icon="columns">
             {() => (
               <ul className="menu columns-menu">
@@ -1625,6 +1892,12 @@ export function AccountsPage() {
               </ul>
             )}
           </Dropdown>
+          {!groupBy && accounts.state === "ready" && (
+            <MiniPager
+              page={accounts.data}
+              onOffset={(o) => update({ offset: String(o) }, true)}
+            />
+          )}
         </div>
       </section>
 
@@ -1654,6 +1927,17 @@ export function AccountsPage() {
                 {t("accounts.bulkFull")}
               </button>
             </>
+          )}
+          {mayRestore && (
+            <BulkRestore
+              label={t("bulkRestore.selection")}
+              count={selected.size}
+              target={{ account_ids: [...selected.keys()] }}
+              onDone={(n) => {
+                setNotice(n);
+                setSelected(new Map());
+              }}
+            />
           )}
           {mayPolicy && (
             <button

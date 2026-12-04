@@ -5,6 +5,28 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+### Added
+- **Restauration en masse.** Page Comptes : « Restaurer toutes les boîtes », « Restaurer le
+  résultat » (recherche ou filtres) et « Restaurer la sélection ».
+  - Une tâche par boîte, chacune depuis sa dernière sauvegarde ou la dernière avant une date
+    donnée.
+  - Mode « dossiers d'origine » par défaut : aucun doublon, rien d'écrasé. Simulation possible.
+  - Confirmation en tapant le nombre de boîtes.
+  - Une seule alerte récapitulative `restore_run` pour le lot.
+  - API : `POST /api/restores/bulk`.
+- **Exporter la liste des comptes** en Excel (.xlsx) ou CSV : les comptes du filtre en cours,
+  avec les colonnes affichées. API : `POST /api/accounts/export`, inscrit au journal d'audit.
+- **Barre de recherche compacte**, comme sur Odoo : « Exporter » et le compteur de lignes
+  « 1-50 / 120 » ‹ › y sont regroupés.
+- **Le filtre de la page Comptes est mémorisé.** En revenant sur la page par le menu, on
+  retrouve la dernière recherche, avec ses filtres, son regroupement et son tri.
+- **Modifier une structure** : code, nom et type, depuis la page Structures.
+- **Le groupe Comptes du menu se replie et se déplie**, et son état est mémorisé.
+
+### Changed
+- Le bouton « Listes de comptes » est retiré de la page Comptes. Les listes restent accessibles
+  par le menu **Listes**.
+
 ### Fixed
 - **Actions en masse des listes : un filtre « domaine » (ou sur la dernière sauvegarde)
   sélectionnait tous les comptes.** « Ajouter les résultats à une liste » utilisait les filtres

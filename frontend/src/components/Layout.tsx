@@ -227,9 +227,29 @@ function Breadcrumb({ tree }: { tree: OrgTree | null }) {
 }
 
 /** Comptes, and below it one entry per DG / DR: the accounts of that direction and below it. */
+const NAV_ACCOUNTS_KEY = "carborewind.nav.accounts";
+
+function loadOpen(): boolean {
+  try {
+    return localStorage.getItem(NAV_ACCOUNTS_KEY) !== "closed";
+  } catch {
+    return true;
+  }
+}
+
 function AccountsGroup({ tree }: { tree: OrgTree | null }) {
   const { t } = useTranslation();
   const location = useLocation();
+  const [open, setOpen] = useState(loadOpen);
+  const toggle = () =>
+    setOpen((was) => {
+      try {
+        localStorage.setItem(NAV_ACCOUNTS_KEY, was ? "closed" : "open");
+      } catch {
+        /* not remembered */
+      }
+      return !was;
+    });
   const tops = tree
     ? orderTree(tree.units)
         .map(({ unit }) => unit)
@@ -241,13 +261,32 @@ function AccountsGroup({ tree }: { tree: OrgTree | null }) {
       : [];
   return (
     <div className="nav-group">
-      <NavLink to="/accounts">
-        <Icon name="mail" />
-        <span className="grow">{t("nav.accounts")}</span>
-        {tops.length > 0 && <Icon name="expand" />}
-      </NavLink>
-      {tops.length > 0 && (
-        <ul className="nav-sub" aria-label={t("org.byDirection")}>
+      <div className="nav-group-head">
+        <NavLink to="/accounts">
+          <Icon name="mail" />
+          <span className="grow">{t("nav.accounts")}</span>
+        </NavLink>
+        {tops.length > 0 && (
+          <button
+            type="button"
+            className="nav-toggle"
+            aria-expanded={open}
+            aria-controls="nav-accounts-sub"
+            aria-label={t(open ? "nav.collapse" : "nav.expand", {
+              name: t("nav.accounts"),
+            })}
+            onClick={toggle}
+          >
+            <Icon name="expand" className={open ? "flip-y" : undefined} />
+          </button>
+        )}
+      </div>
+      {tops.length > 0 && open && (
+        <ul
+          id="nav-accounts-sub"
+          className="nav-sub"
+          aria-label={t("org.byDirection")}
+        >
           {tops.map((u) => {
             const active = current.includes(`org:under:${u.id}`);
             return (

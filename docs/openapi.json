@@ -152,6 +152,67 @@
         "title": "AccountDetail",
         "type": "object"
       },
+      "AccountExport": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ExportColumn"
+            },
+            "maxItems": 80,
+            "minItems": 1,
+            "title": "Columns",
+            "type": "array"
+          },
+          "filters": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Filters",
+            "type": "array"
+          },
+          "format": {
+            "default": "xlsx",
+            "enum": [
+              "xlsx",
+              "csv"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "order": {
+            "default": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "Order",
+            "type": "string"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q"
+          },
+          "sort": {
+            "default": "email",
+            "title": "Sort",
+            "type": "string"
+          }
+        },
+        "required": [
+          "columns"
+        ],
+        "title": "AccountExport",
+        "type": "object"
+      },
       "AccountGroup": {
         "properties": {
           "count": {
@@ -2889,6 +2950,138 @@
         "title": "BulkBackupRequest",
         "type": "object"
       },
+      "BulkRestoreOut": {
+        "properties": {
+          "busy": {
+            "description": "Accounts with a restore already queued or running",
+            "title": "Busy",
+            "type": "integer"
+          },
+          "no_snapshot": {
+            "description": "Accounts without a usable snapshot",
+            "title": "No Snapshot",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "refused": {
+            "description": "Accounts outside the caller's restore rights",
+            "title": "Refused",
+            "type": "integer"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run"
+          },
+          "unknown": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run",
+          "queued",
+          "no_snapshot",
+          "busy",
+          "refused",
+          "unknown"
+        ],
+        "title": "BulkRestoreOut",
+        "type": "object"
+      },
+      "BulkRestoreRequest": {
+        "additionalProperties": false,
+        "description": "Restore many mailboxes at once: each one from its own latest snapshot (or the latest\ntaken at or before ``before``), back into itself.",
+        "properties": {
+          "account_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50000,
+            "title": "Account Ids",
+            "type": "array"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Use the latest snapshot taken at or before this time",
+            "title": "Before"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "emails": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50000,
+            "title": "Emails",
+            "type": "array"
+          },
+          "filters": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filters"
+          },
+          "mode": {
+            "default": "original",
+            "description": "original (default): back into the original folders, never duplicating an item still present; new_folder: into a new dated folder",
+            "enum": [
+              "new_folder",
+              "original"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Search of the account list",
+            "title": "Q"
+          }
+        },
+        "title": "BulkRestoreRequest",
+        "type": "object"
+      },
       "CancelResult": {
         "properties": {
           "cancelled": {
@@ -3343,6 +3536,26 @@
           "not_after"
         ],
         "title": "EnrollResponse",
+        "type": "object"
+      },
+      "ExportColumn": {
+        "properties": {
+          "key": {
+            "maxLength": 64,
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ExportColumn",
         "type": "object"
       },
       "ExportIn": {
@@ -11974,6 +12187,46 @@
         ]
       }
     },
+    "/api/accounts/export": {
+      "post": {
+        "description": "The accounts of the list as filtered on screen, with its visible columns.",
+        "operationId": "export_accounts_api_accounts_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Accounts",
+        "tags": [
+          "accounts"
+        ]
+      }
+    },
     "/api/accounts/facets": {
       "get": {
         "description": "Values for filter dropdowns, within the caller's scope.",
@@ -19265,6 +19518,48 @@
           }
         },
         "summary": "Start Restore",
+        "tags": [
+          "restores"
+        ]
+      }
+    },
+    "/api/restores/bulk": {
+      "post": {
+        "description": "One restore job per mailbox, sharing a ``run``: one summary alert for the lot.",
+        "operationId": "start_bulk_restore_api_restores_bulk_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkRestoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BulkRestoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Bulk Restore",
         "tags": [
           "restores"
         ]

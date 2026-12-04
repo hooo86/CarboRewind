@@ -1220,7 +1220,8 @@ async def restore_complete(
     account = await db.get(Account, job.account_id) if job.account_id else None
     if job.params.get("test"):
         await restore_test.record_result(db, job, summary)
-    elif body.failed and not body.dry_run:
+    elif body.failed and not body.dry_run and not job.params.get("run"):
+        # A bulk restore (params.run) sends one restore_run summary instead.
         await notify(
             db,
             "restore_failed",
@@ -1748,7 +1749,7 @@ async def _notify_failure(db: DbSession, job: Job) -> None:
         return
     if job.kind is JobKind.ARCHIVE:
         await archiving.finish_run(db, job, datetime.now(UTC))
-    if job.kind is JobKind.BACKUP and job.params.get("run"):
+    if job.kind in (JobKind.BACKUP, JobKind.RESTORE) and job.params.get("run"):
         return  # one summary for the whole run (backup_runs), not one alert per mailbox
     if job.kind is JobKind.MIGRATE and job.params.get("batch_id"):
         # Copies: the batch summary (migration_done) lists them. Connection tests: the

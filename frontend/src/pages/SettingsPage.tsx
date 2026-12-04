@@ -28,6 +28,7 @@ export const EVENTS = [
   "backup_partial",
   "backup_run",
   "restore_failed",
+  "restore_run",
   "agent_offline",
   "daily_digest",
   "migration_done",

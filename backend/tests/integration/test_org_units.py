@@ -156,3 +156,50 @@ def test_org_units(
     with Session(engine) as s:
         assert s.get(Account, bob.id).org_unit_id is None  # type: ignore[union-attr]
         assert str(s.get(Account, alice.id).org_unit_id) == unit["id"]  # type: ignore[union-attr]
+
+
+def test_export_accounts(
+    app_client: Callable[[], TestClient],  # noqa: F811
+    engine: Engine,
+    domains: tuple[uuid.UUID, uuid.UUID],  # noqa: F811
+) -> None:
+    from openpyxl import load_workbook
+
+    mine, other = domains
+    with Session(engine) as s:
+        name = s.scalars(select(Account.email).where(Account.domain_id == mine)).first()
+        assert name is not None
+        domain = name.split("@")[1]
+        s.execute(
+            Account.__table__.update()
+            .where(Account.email == f"alice@{domain}")
+            .values(display_name="=HYPERLINK(1)", used_bytes=3 * 1_048_576)
+        )
+        s.commit()
+    admin, h, _ = _as(app_client, engine, [(Role.SUPER_ADMIN, None)])
+    body = {
+        "filters": [f"domain:eq:{domain}"],
+        "columns": [
+            {"key": "email", "label": "Adresse"},
+            {"key": "display_name", "label": "Nom"},
+            {"key": "used_bytes", "label": "Utilisé"},
+            {"key": "nope", "label": "x"},
+        ],
+    }
+    r = admin.post("/api/accounts/export", json=body, headers=h)
+    assert r.status_code == 200, r.text
+    assert r.headers["content-disposition"].endswith('.xlsx"')
+    sheet = load_workbook(io.BytesIO(r.content)).active
+    rows = list(sheet.iter_rows(values_only=True))  # type: ignore[union-attr]
+    assert rows[0] == ("Adresse", "Nom", "Utilisé (Mo)")
+    alice = next(row for row in rows if row[0] == f"alice@{domain}")
+    assert alice[1:] == ("'=HYPERLINK(1)", 3.0)
+    assert all(row[0].endswith(domain) for row in rows[1:])
+    r = admin.post("/api/accounts/export", json={**body, "format": "csv"}, headers=h)
+    assert r.text.startswith("﻿Adresse;Nom;Utilisé (Mo)")
+    # Only the accounts the caller may see.
+    dom, hd, _ = _as(app_client, engine, [(Role.DOMAIN_ADMIN, other)])
+    r = dom.post("/api/accounts/export", json={**body, "format": "csv"}, headers=hd)
+    assert r.status_code == 200 and f"@{domain}" not in r.text
+    bad = {**body, "columns": [{"key": "id"}]}
+    assert admin.post("/api/accounts/export", json=bad, headers=h).status_code == 422

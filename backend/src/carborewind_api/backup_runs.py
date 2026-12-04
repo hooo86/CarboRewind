@@ -6,6 +6,10 @@ carry the same ``params.run``. They raise no ``job_failed`` / ``backup_partial``
 own: once none of them is queued or running, the scheduler sends one ``backup_run``
 summary if any mailbox failed or is partial. A single mailbox backed up by hand has no run
 and keeps its own alerts.
+
+Restores of several mailboxes started together (``POST /api/restores/bulk``) work the same
+way: their jobs share a ``params.run`` starting with ``restore:`` and raise one
+``restore_run`` summary instead of a ``job_failed`` / ``restore_failed`` per mailbox.
 """
 
 from __future__ import annotations
@@ -39,6 +43,10 @@ def manual_run() -> str:
     return f"manual:{uuid.uuid4().hex}"
 
 
+def restore_run() -> str:
+    return f"restore:{uuid.uuid4().hex}"
+
+
 def dedup(run: str) -> str:
     return f"backup_run:{run}"
 
@@ -55,7 +63,7 @@ async def notify_finished(db: AsyncSession, now: datetime) -> int:
                 func.max(Job.finished_at).label("last"),
             )
             .where(
-                Job.kind == JobKind.BACKUP,
+                Job.kind.in_((JobKind.BACKUP, JobKind.RESTORE)),
                 run.is_not(None),
                 Job.created_at >= now - WINDOW - timedelta(days=1),
             )
@@ -84,6 +92,8 @@ async def notify_finished(db: AsyncSession, now: datetime) -> int:
 
 
 async def _summarise(db: AsyncSession, key: str) -> bool:
+    if key.startswith("restore:"):
+        return await _summarise_restore(db, key)
     jobs = list(
         (
             await db.execute(
@@ -133,6 +143,51 @@ async def _summarise(db: AsyncSession, key: str) -> bool:
         "partial_list": partial_text or "-",
     }
     return await notify(db, "backup_run", dedup_key=dedup(key), **values)
+
+
+async def _summarise_restore(db: AsyncSession, key: str) -> bool:
+    jobs = list(
+        (
+            await db.execute(
+                select(Job, Account.email)
+                .outerjoin(Account, Account.id == Job.account_id)
+                .where(Job.kind == JobKind.RESTORE, Job.params["run"].astext == key)
+                .order_by(Account.email)
+            )
+        ).all()
+    )
+    failed = [(email, job.error) for job, email in jobs if job.status is JobStatus.FAILED]
+    partial = [
+        (email, int((job.progress or {}).get("failed_count") or 0))
+        for job, email in jobs
+        if job.status is JobStatus.SUCCEEDED and (job.progress or {}).get("failed_count")
+    ]
+    if not jobs or (not failed and not partial) or jobs[0][0].params.get("dry_run"):
+        return False
+    lines: list[str] = []
+    by_error: dict[str, list[str]] = {}
+    for email, error in failed:
+        by_error.setdefault((error or "?").splitlines()[0][:300], []).append(email or "?")
+    for error, emails in sorted(by_error.items(), key=lambda kv: -len(kv[1])):
+        shown = ", ".join(emails[:10]) + (f" … (+{len(emails) - 10})" if len(emails) > 10 else "")
+        lines.append(f"- {error}\n  {len(emails)} : {shown}")
+        if len(lines) >= MAX_LINES:
+            break
+    partial_text = ", ".join(f"{e or '?'} ({n})" for e, n in partial[:20])
+    if len(partial) > 20:
+        partial_text += f" … (+{len(partial) - 20})"
+    ok = sum(1 for job, _ in jobs if job.status is JobStatus.SUCCEEDED) - len(partial)
+    values: dict[str, Any] = {
+        "total": len(jobs),
+        "ok": ok,
+        "failed": len(failed),
+        "partial": len(partial),
+        "cancelled": sum(1 for job, _ in jobs if job.status is JobStatus.CANCELLED),
+        "started": min(job.created_at for job, _ in jobs).strftime("%Y-%m-%d %H:%M UTC"),
+        "list": "\n".join(lines) or "-",
+        "partial_list": partial_text or "-",
+    }
+    return await notify(db, "restore_run", dedup_key=dedup(key), **values)
 
 
 async def _name(db: AsyncSession, job: Job, count: int) -> str:

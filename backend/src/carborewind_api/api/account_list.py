@@ -19,13 +19,16 @@ Only whitelisted fields can be filtered or sorted on; values are bound parameter
 
 from __future__ import annotations
 
+import csv
+import enum
+import io
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
 from pydantic import Field as PydanticField
 from sqlalchemy import (
@@ -46,6 +49,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import aliased
 
+from .. import audit
 from ..authz import Permission
 from ..db.models import (
     Account,
@@ -55,6 +59,7 @@ from ..db.models import (
     BackupType,
     Domain,
     OrgUnit,
+    Outcome,
     Policy,
     PolicyAccount,
     Snapshot,
@@ -63,7 +68,7 @@ from ..db.models import (
 )
 from .accounts import latest_snapshots
 from .agent import PROFILE_FIELDS
-from .deps import DbSession, Principal, require
+from .deps import DbSession, Principal, client_ip, require
 from .schemas import MAX_PAGE, Page
 
 router = APIRouter(tags=["accounts"])
@@ -586,4 +591,135 @@ async def account_facets(principal: Reader, db: DbSession) -> Facets:
         domains=[{"id": str(i), "name": n} for i, n in await db.execute(domains)],
         cos=[c for c in await db.scalars(cos) if c],
         fields={name: field.type for name, field in FIELDS.items()},
+    )
+
+
+# ------------------------------------------------------------------ export (« Exporter »)
+
+MAX_EXPORT = 50_000
+
+
+class ExportColumn(BaseModel):
+    key: str = PydanticField(max_length=64)
+    label: str = PydanticField(default="", max_length=120)
+
+
+class AccountExport(BaseModel):
+    q: str | None = PydanticField(default=None, max_length=320)
+    filters: list[str] = PydanticField(default_factory=list, max_length=50)
+    sort: str = "email"
+    order: Literal["asc", "desc"] = "asc"
+    columns: list[ExportColumn] = PydanticField(min_length=1, max_length=80)
+    format: Literal["xlsx", "csv"] = "xlsx"
+
+
+def _cell(item: dict[str, Any], key: str) -> Any:
+    """A spreadsheet value: sizes in MB, dates without seconds, lists joined."""
+    value = item.get(key) if key in item else (item.get("profile") or {}).get(key)
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value)
+    if isinstance(value, bool):
+        return "oui" if value else "non"
+    if isinstance(value, datetime):
+        return value.astimezone(UTC).strftime("%Y-%m-%d %H:%M")
+    if isinstance(value, enum.Enum):
+        return str(value.value)
+    if key.endswith("_bytes") and isinstance(value, int):
+        return round(value / 1_048_576, 1)
+    return value
+
+
+def _text(value: Any) -> str:
+    """No formula injection when the file is opened in a spreadsheet."""
+    text = "" if value is None else str(value).replace("\r", " ").replace("\n", " ")
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t") else text
+
+
+def _header(column: ExportColumn) -> str:
+    label = column.label.strip() or column.key
+    return f"{label} (Mo)" if column.key.endswith("_bytes") else label
+
+
+@router.post("/api/accounts/export")
+async def export_accounts(
+    body: AccountExport, principal: Reader, db: DbSession, request: Request
+) -> Response:
+    """The accounts of the list as filtered on screen, with its visible columns."""
+    known = set(AccountListItem.model_fields) | set(PROFILE_FIELDS)
+    columns = [c for c in body.columns if c.key in known and c.key not in ("id", "profile")]
+    if not columns:
+        raise _bad("no exportable column")
+    rows: list[list[Any]] = []
+    total = 0
+    while len(rows) < MAX_EXPORT:
+        page = await list_all_accounts(
+            principal,
+            db,
+            request,
+            q=body.q,
+            f=body.filters,
+            sort=body.sort,
+            order=body.order,
+            limit=MAX_PAGE,
+            offset=len(rows),
+        )
+        total = page.total
+        for item in page.items:
+            fields = item.model_dump()
+            rows.append([_cell(fields, c.key) for c in columns])
+        if len(page.items) < MAX_PAGE:
+            break
+    rows = rows[:MAX_EXPORT]
+    headers = [_header(c) for c in columns]
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M")
+    if body.format == "csv":
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, delimiter=";")
+        writer.writerow(headers)
+        writer.writerows([[_text(v) for v in r] for r in rows])
+        data = ("﻿" + buffer.getvalue()).encode()
+        media = "text/csv; charset=utf-8"
+    else:
+        from openpyxl import Workbook  # heavy import, only when needed
+
+        workbook = Workbook()
+        sheet = workbook.active
+        assert sheet is not None  # noqa: S101 - a new workbook has one sheet
+        sheet.title = "Comptes"
+        sheet.append(headers)
+        for r in rows:
+            sheet.append([v if isinstance(v, int | float) else _text(v) for v in r])
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
+        for idx, header in enumerate(headers, start=1):
+            letter = sheet.cell(row=1, column=idx).column_letter
+            sheet.column_dimensions[letter].width = min(48, max(12, len(header) + 4))
+        out = io.BytesIO()
+        workbook.save(out)
+        data = out.getvalue()
+        media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    await audit.record(
+        db,
+        action="accounts.export",
+        outcome=Outcome.SUCCESS,
+        actor_id=str(principal.user.id),
+        actor_name=principal.user.username,
+        source_ip=client_ip(request),
+        details={
+            "rows": len(rows),
+            "total": total,
+            "format": body.format,
+            "q": body.q,
+            "filters": body.filters,
+            "columns": [c.key for c in columns],
+        },
+    )
+    return Response(
+        data,
+        media_type=media,
+        headers={
+            "Content-Disposition": f'attachment; filename="comptes-{stamp}.{body.format}"',
+            "X-Contacts-Count": str(len(rows)),
+            "Cache-Control": "no-store",
+        },
     )

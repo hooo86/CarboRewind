@@ -336,6 +336,33 @@ export interface AccountFacets {
   groupable?: string[];
 }
 
+export interface BulkRestoreRequest {
+  account_ids?: string[];
+  q?: string | null;
+  filters?: string[];
+  before?: string | null;
+  mode: "original" | "new_folder";
+  dry_run: boolean;
+}
+
+export interface BulkRestoreResult {
+  run: string | null;
+  queued: number;
+  no_snapshot: number;
+  busy: number;
+  refused: number;
+  unknown: string[];
+}
+
+export interface AccountExportRequest {
+  q: string | null;
+  filters: string[];
+  sort: string;
+  order: "asc" | "desc";
+  columns: { key: string; label: string }[];
+  format: "xlsx" | "csv";
+}
+
 export interface BulkBackupResult {
   queued: number;
   skipped_busy: number;

@@ -3187,3 +3187,104 @@ textarea::placeholder {
     display: none;
   }
 }
+
+/* ---- Comptes: collapsible menu group, Odoo-style pager, bulk restore */
+.nav-group-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.nav-group-head > a {
+  flex: 1;
+  min-width: 0;
+}
+.nav-group-head > a .grow {
+  flex: 1;
+}
+button.nav-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+button.nav-toggle:hover:not(:disabled) {
+  background: var(--high);
+  color: var(--text);
+}
+.icon.flip {
+  transform: scaleX(-1);
+}
+.icon.flip-y {
+  transform: rotate(180deg);
+}
+.mini-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mini-pager .mini-range {
+  padding: 0 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.mini-pager button.icon-btn {
+  width: 28px;
+  height: 28px;
+  background: var(--surface);
+}
+.bulk-restore {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.bulk-restore-intro {
+  flex-basis: 100%;
+  margin: 0;
+}
+.bulk-restore label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.bulk-restore label.check {
+  flex-direction: row;
+  align-items: center;
+}
+.bulk-restore-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.page-actions-left .bulk-restore {
+  margin-top: 4px;
+}
+.page-actions-left button .icon,
+.selection-bar button .icon {
+  margin-right: 4px;
+  vertical-align: -4px;
+}
+.edit-unit {
+  margin-top: 8px;
+  align-items: flex-end;
+}
+.filter-tools .tool-select select {
+  max-width: 190px;
+  text-overflow: ellipsis;
+}

@@ -1,6 +1,9 @@
 import { downloadFile, request } from "./client";
 import type {
   AccountListInfo,
+  AccountExportRequest,
+  BulkRestoreRequest,
+  BulkRestoreResult,
   OrgAssignResult,
   OrgImportResult,
   OrgKind,
@@ -204,6 +207,10 @@ export const api = {
       limit: 20,
       offset,
     }),
+  bulkRestore: (body: BulkRestoreRequest) =>
+    request<BulkRestoreResult>("POST", "/api/restores/bulk", body),
+  exportAccounts: (body: AccountExportRequest) =>
+    downloadFile("/api/accounts/export", body),
   bulkBackup: (accountIds: string[], backupType: BackupType) =>
     request<BulkBackupResult>("POST", "/api/backups/bulk", {
       account_ids: accountIds,

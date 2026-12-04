@@ -50,6 +50,11 @@ signalées avec leur numéro ; les autres sont appliquées.
 Un compte affecté quitte sa structure précédente. Il faut le droit de gérer les politiques du
 domaine du compte (`policies:manage`) ; modifier l'arbre demande `settings:manage`.
 
+## Modifier une structure
+
+Page **Structures**, bouton **Modifier** sur la ligne. On peut changer le **code**, le **nom** et
+le **type** (DG, DR, unité, antenne, autre). Le bouton **Déplacer** change le parent.
+
 ## Filtrer
 
 - Menu **Comptes** : une entrée par DG / DR ; elle ouvre les comptes de la direction et de
@@ -58,6 +63,7 @@ domaine du compte (`policies:manage`) ; modifier l'arbre demande `settings:manag
   `org:under:<id>`, `org:not_under:<id>`, `org:in:<id>[,<id>]` (la structure seule),
   `org:set`, `org:not_set`.
 - Colonne **Structure** (chemin complet en infobulle), regroupement par structure.
+- Le groupe **Comptes** du menu se replie et se déplie avec la flèche. Son état est mémorisé.
 
 ## API
 

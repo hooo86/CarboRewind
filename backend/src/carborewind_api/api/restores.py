@@ -6,6 +6,8 @@
   or text (``content:preview``: subjects and senders are mailbox content).
 * ``POST /api/restores``: queue a restore (or a dry run) for the agent (``restore:run`` on
   both the source and the target domain).
+* ``POST /api/restores/bulk``: restore many mailboxes in one action (selection, pasted
+  addresses or a search of the account list), each from its own latest snapshot.
 
 "As it was at snapshot ``seq``" means catalogue rows with ``from_seq <= seq`` and
 (``to_seq`` null or ``> seq``).
@@ -20,9 +22,11 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 
 from .. import audit
 from ..authz import Permission
+from ..backup_runs import restore_run
 from ..db.models import (
     Account,
     AccountStatus,
@@ -38,6 +42,7 @@ from ..db.models import (
 )
 from .backups import JobOut
 from .deps import DbSession, Principal, client_ip, deny, require
+from .lists import MAX_BULK, resolve_accounts
 from .schemas import MAX_PAGE, Page
 
 router = APIRouter(tags=["restores"])
@@ -282,3 +287,131 @@ async def start_restore(
         },
     )
     return JobOut.of(job, target.email)
+
+
+class BulkRestoreRequest(BaseModel):
+    """Restore many mailboxes at once: each one from its own latest snapshot (or the latest
+    taken at or before ``before``), back into itself."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    account_ids: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_BULK)
+    emails: list[str] = Field(default_factory=list, max_length=MAX_BULK)
+    q: str | None = Field(default=None, max_length=320, description="Search of the account list")
+    filters: list[str] | None = Field(default=None, max_length=50)
+    before: datetime | None = Field(
+        default=None, description="Use the latest snapshot taken at or before this time"
+    )
+    mode: Literal["new_folder", "original"] = Field(
+        default="original",
+        description="original (default): back into the original folders, never duplicating "
+        "an item still present; new_folder: into a new dated folder",
+    )
+    dry_run: bool = False
+
+    @model_validator(mode="after")
+    def _something(self) -> BulkRestoreRequest:
+        if not (self.account_ids or self.emails or self.q is not None or self.filters is not None):
+            raise ValueError("name accounts, addresses or a search")
+        return self
+
+
+class BulkRestoreOut(BaseModel):
+    run: str | None
+    queued: int
+    no_snapshot: int = Field(description="Accounts without a usable snapshot")
+    busy: int = Field(description="Accounts with a restore already queued or running")
+    refused: int = Field(description="Accounts outside the caller's restore rights")
+    unknown: list[str]
+
+
+@router.post(
+    "/api/restores/bulk", response_model=BulkRestoreOut, status_code=status.HTTP_202_ACCEPTED
+)
+async def start_bulk_restore(
+    body: BulkRestoreRequest, principal: Restorer, db: DbSession, request: Request
+) -> BulkRestoreOut:
+    """One restore job per mailbox, sharing a ``run``: one summary alert for the lot."""
+    wanted, unknown = await resolve_accounts(
+        db, principal, body.account_ids, body.emails, body.q, body.filters
+    )
+    allowed = [a for a, d in wanted.items() if principal.access.allows(Permission.RESTORE_RUN, d)]
+    refused = len(wanted) - len(allowed)
+    busy_ids = set(
+        await db.scalars(
+            select(Job.account_id).where(
+                Job.kind == JobKind.RESTORE,
+                Job.status.in_((JobStatus.QUEUED, JobStatus.RUNNING)),
+                Job.account_id.in_(allowed),
+            )
+        )
+    )
+    candidates = [a for a in allowed if a not in busy_ids]
+    usable: list[ColumnElement[bool]] = [
+        Snapshot.account_id.in_(candidates),
+        Snapshot.status.in_((SnapshotStatus.COMPLETE, SnapshotStatus.PARTIAL)),
+    ]
+    if body.before is not None:
+        usable.append(Snapshot.taken_at <= body.before)
+    rows = (
+        await db.execute(
+            select(Snapshot, Account)
+            .join(Account, Account.id == Snapshot.account_id)
+            .where(*usable)
+            .order_by(Snapshot.account_id, Snapshot.taken_at.desc(), Snapshot.seq.desc())
+            .ext(distinct_on(Snapshot.account_id))
+        )
+    ).all()
+    run = restore_run() if rows else None
+    for snap, account in rows:
+        db.add(
+            Job(
+                kind=JobKind.RESTORE,
+                status=JobStatus.QUEUED,
+                account_id=account.id,
+                created_by=principal.user.id,
+                priority=45,  # after a restore of a single mailbox someone is waiting for
+                max_attempts=1 if body.dry_run else 3,
+                params={
+                    "run": run,
+                    "source_account_id": str(account.id),
+                    "source_carbonio_id": account.carbonio_id,
+                    "source_email": account.email,
+                    "snapshot_id": str(snap.id),
+                    "seq": snap.seq,
+                    "mode": body.mode,
+                    "dry_run": body.dry_run,
+                    "label": f"CarboRewind {snap.taken_at:%Y-%m-%d %H.%M} UTC #{snap.seq}",
+                    "folder_ids": [],
+                    "item_ids": [],
+                },
+            )
+        )
+    out = BulkRestoreOut(
+        run=run,
+        queued=len(rows),
+        no_snapshot=len(candidates) - len(rows),
+        busy=len(busy_ids),
+        refused=refused,
+        unknown=unknown,
+    )
+    await audit.record(
+        db,
+        action="restore.bulk",
+        outcome=Outcome.SUCCESS if rows else Outcome.FAILURE,
+        actor_id=str(principal.user.id),
+        actor_name=principal.user.username,
+        target_type="accounts",
+        target_id=run,
+        source_ip=client_ip(request),
+        details={
+            **out.model_dump(exclude={"unknown", "run"}),
+            "unknown": len(unknown),
+            "mode": body.mode,
+            "dry_run": body.dry_run,
+            "before": body.before.isoformat() if body.before else None,
+            "q": body.q,
+            "filters": body.filters,
+        },
+    )
+    return out

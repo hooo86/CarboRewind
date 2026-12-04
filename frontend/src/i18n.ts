@@ -748,6 +748,8 @@ export const resources = {
         configuration: "Configuration",
         breadcrumb: "Fil d'Ariane",
         openMenu: "Ouvrir le menu de navigation",
+        collapse: "Replier {{name}}",
+        expand: "Déplier {{name}}",
         userMenu: "Menu du compte",
         security: "Mot de passe et double authentification",
         twoFactorOn: "Active",
@@ -818,6 +820,9 @@ export const resources = {
         moveUnder: "Rattacher « {{name}} » à",
         moved: "« {{name}} » déplacée.",
         renamePrompt: "Nouveau nom de la structure",
+        edit: "Modifier",
+        editTitle: "Modifier « {{name}} »",
+        saved: "Structure « {{name}} » enregistrée",
         deleteConfirm:
           "Supprimer la structure « {{name}} » ? Ses comptes deviennent sans structure (ils ne sont pas touchés).",
         deleted: "Structure « {{name}} » supprimée.",
@@ -1308,6 +1313,8 @@ export const resources = {
           backup_run:
             "Sauvegarde de plusieurs boîtes terminée avec des échecs (une seule alerte récapitulative)",
           restore_failed: "Restauration avec des éléments non restaurés",
+          restore_run:
+            "Restauration en masse terminée avec des échecs (une seule alerte récapitulative)",
           agent_offline: "Agent sans contact depuis 30 minutes",
           daily_digest:
             "Résumé quotidien des comptes non sauvegardés depuis 24 h",
@@ -2003,8 +2010,37 @@ export const resources = {
         storageUnreachable: "inaccessible !",
         recentJobs: "Jobs récents",
       },
+      bulkRestore: {
+        selection: "Restaurer la sélection",
+        results_one: "Restaurer le résultat ({{count}} boîte)",
+        results_other: "Restaurer le résultat ({{count}} boîtes)",
+        all_one: "Restaurer toutes les boîtes ({{count}})",
+        all_other: "Restaurer toutes les boîtes ({{count}})",
+        intro_one:
+          "{{count}} boîte sera restaurée depuis sa dernière sauvegarde, une tâche par boîte.",
+        intro_other:
+          "{{count}} boîtes seront restaurées, chacune depuis sa dernière sauvegarde, une tâche par boîte.",
+        mode: "Mode",
+        modeOriginal:
+          "Dans les dossiers d'origine (recrée ce qui manque, aucun doublon, rien d'écrasé)",
+        modeNewFolder: "Dans un nouveau dossier daté",
+        before: "Sauvegarde au plus tard le (vide = la plus récente)",
+        dryRun: "Simulation seulement (rien n'est écrit)",
+        confirm: "Pour confirmer, tapez le nombre de boîtes ({{count}})",
+        submit_one: "Restaurer {{count}} boîte",
+        submit_other: "Restaurer {{count}} boîtes",
+        submitDry: "Lancer la simulation",
+        queued:
+          "{{count}} restauration(s) en file — sans sauvegarde : {{none}}, déjà en cours : {{busy}}, hors de vos droits : {{refused}}. Une seule alerte récapitulative sera envoyée en cas d'échec.",
+        queuedDry:
+          "{{count}} simulation(s) en file — sans sauvegarde : {{none}}, déjà en cours : {{busy}}, hors de vos droits : {{refused}}.",
+      },
       accounts: {
         title: "Comptes",
+        export: "Exporter",
+        export_xlsx: "Excel (.xlsx)",
+        export_csv: "CSV (;)",
+        exported: "{{count}} compte(s) exporté(s) dans {{file}}",
         domain: "Domaine",
         search: "Rechercher",
         searchPlaceholder: "adresse, nom ou alias",
@@ -3082,6 +3118,8 @@ export const resources = {
       nav: {
         breadcrumb: "Breadcrumb",
         openMenu: "Open the navigation menu",
+        collapse: "Collapse {{name}}",
+        expand: "Expand {{name}}",
         userMenu: "Account menu",
         security: "Password and two-factor authentication",
         twoFactorOn: "On",
@@ -3153,6 +3191,9 @@ export const resources = {
         moveUnder: 'Place "{{name}}" under',
         moved: '"{{name}}" moved.',
         renamePrompt: "New name of the structure",
+        edit: "Edit",
+        editTitle: 'Edit "{{name}}"',
+        saved: 'Structure "{{name}}" saved',
         deleteConfirm:
           'Delete the structure "{{name}}"? Its accounts are left without a structure (they are not touched).',
         deleted: 'Structure "{{name}}" deleted.',
@@ -3635,6 +3676,8 @@ export const resources = {
           backup_run:
             "Backup of several mailboxes finished with failures (one summary alert)",
           restore_failed: "Restore with items not restored",
+          restore_run:
+            "Bulk restore finished with failures (one summary alert)",
           agent_offline: "Agent silent for 30 minutes",
           daily_digest: "Daily digest of accounts not backed up for 24 h",
           migration_done: "Migration batch finished",
@@ -4307,8 +4350,37 @@ export const resources = {
         storageUnreachable: "unreachable!",
         recentJobs: "Recent jobs",
       },
+      bulkRestore: {
+        selection: "Restore the selection",
+        results_one: "Restore the result ({{count}} mailbox)",
+        results_other: "Restore the result ({{count}} mailboxes)",
+        all_one: "Restore all mailboxes ({{count}})",
+        all_other: "Restore all mailboxes ({{count}})",
+        intro_one:
+          "{{count}} mailbox will be restored from its latest backup, one job per mailbox.",
+        intro_other:
+          "{{count}} mailboxes will be restored, each from its latest backup, one job per mailbox.",
+        mode: "Mode",
+        modeOriginal:
+          "Into the original folders (recreates what is missing, no duplicates, nothing overwritten)",
+        modeNewFolder: "Into a new dated folder",
+        before: "Backup taken no later than (empty = latest)",
+        dryRun: "Dry run only (nothing is written)",
+        confirm: "To confirm, type the number of mailboxes ({{count}})",
+        submit_one: "Restore {{count}} mailbox",
+        submit_other: "Restore {{count}} mailboxes",
+        submitDry: "Start the dry run",
+        queued:
+          "{{count}} restore(s) queued — no backup: {{none}}, already running: {{busy}}, outside your rights: {{refused}}. One summary alert is sent if any fails.",
+        queuedDry:
+          "{{count}} dry run(s) queued — no backup: {{none}}, already running: {{busy}}, outside your rights: {{refused}}.",
+      },
       accounts: {
         title: "Accounts",
+        export: "Export",
+        export_xlsx: "Excel (.xlsx)",
+        export_csv: "CSV (;)",
+        exported: "{{count}} account(s) exported to {{file}}",
         domain: "Domain",
         search: "Search",
         searchPlaceholder: "address, name or alias",
