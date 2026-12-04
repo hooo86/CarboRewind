@@ -28,6 +28,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   par le menu **Listes**.
 
 ### Fixed
+- **Le serveur ne démarrait plus après une réinstallation** (API « unhealthy », connexion en
+  erreur 500 : `get_logger() takes 1 positional argument`). L'image Docker installait les
+  dernières versions des dépendances, et une nouvelle version de FastAPI était incompatible avec
+  OpenTelemetry. L'image s'installe désormais avec les versions exactes de `uv.lock`, celles des
+  tests.
 - **Actions en masse des listes : un filtre « domaine » (ou sur la dernière sauvegarde)
   sélectionnait tous les comptes.** « Ajouter les résultats à une liste » utilisait les filtres
   de la liste des comptes sans leurs jointures ; il prend désormais exactement les comptes
