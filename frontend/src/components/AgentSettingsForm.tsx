@@ -77,8 +77,6 @@ export function AgentSettingsForm({
         cert_alert_days,
         cert_renew_enabled,
         cert_renew_days,
-        queue_auto_retry,
-        queue_auto_retry_minutes,
       } = form;
       await api.saveAgentTuning({
         max_concurrent_accounts,
@@ -99,8 +97,6 @@ export function AgentSettingsForm({
         cert_alert_days,
         cert_renew_enabled,
         cert_renew_days,
-        queue_auto_retry,
-        queue_auto_retry_minutes,
         service_ports: parsed,
       });
       setNotice({ kind: "ok", text: t("agentSettings.saved") });
@@ -342,29 +338,6 @@ export function AgentSettingsForm({
           />
         </label>
         <p className="muted small">{t("agentSettings.certHelp")}</p>
-      </fieldset>
-      <fieldset>
-        <legend>{t("agentSettings.queueRetry")}</legend>
-        <label className="inline">
-          <input
-            type="checkbox"
-            checked={form.queue_auto_retry}
-            onChange={(e) => set("queue_auto_retry", e.target.checked)}
-          />
-          {t("agentSettings.queueRetryEnabled")}
-        </label>
-        <label>
-          {t("agentSettings.queueRetryMinutes")}
-          <input
-            type="number"
-            min={1}
-            max={120}
-            value={form.queue_auto_retry_minutes}
-            disabled={!form.queue_auto_retry}
-            onChange={num("queue_auto_retry_minutes")}
-          />
-        </label>
-        <p className="muted small">{t("agentSettings.queueRetryHelp")}</p>
       </fieldset>
       <p className="muted small">{t("agentSettings.envOnly")}</p>
       <NoticeBar notice={notice} />

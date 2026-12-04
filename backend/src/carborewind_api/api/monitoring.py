@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
 
-from .. import agent_tuning, audit, blacklist, mail_queue, monitoring, queue_retry, restore_test
+from .. import agent_tuning, audit, blacklist, mail_queue, monitoring, restore_test
 from ..authz import Permission
 from ..db.models import Account, AccountStatus, Agent, AgentStatus, Job, JobStatus, Outcome
 from ..scheduling import Cron, CronError, zone
@@ -399,7 +399,7 @@ async def get_queue(principal: Admin, db: DbSession) -> list[dict[str, Any]]:
     agents = await db.scalars(
         select(Agent).where(Agent.status == AgentStatus.ACTIVE).order_by(Agent.name)
     )
-    return [{**mail_queue.view(a), "auto_retry": queue_retry.view(a)} for a in agents if a.services]
+    return [mail_queue.view(a) for a in agents if a.services]
 
 
 @router.post("/queue/actions", status_code=status.HTTP_202_ACCEPTED)

@@ -28,7 +28,6 @@ import time
 from datetime import UTC, datetime
 from typing import Any
 
-from . import domainprobe
 from .api_client import AgentApi, ApiError
 from .autostart import AutoStart
 from .carbonio import CarbonioClient, SoapFaultError
@@ -185,7 +184,6 @@ class ServiceMonitor:
         self.test_after_start = True
         self.recipients: dict[str, str] = {}
         self.cert_enabled = True
-        self.probes: list[dict[str, Any]] = []  # domain probes to report (automatic retry)
 
     def configure(
         self, enabled: bool, ports: dict[str, int], cfg: dict[str, Any] | None = None
@@ -235,8 +233,6 @@ class ServiceMonitor:
         report["autostart"] = self.autostart.report()
         report["carbonio_update"] = self.updates.report(now)
         report["mail_test"] = self.test.report() if self.test else None
-        if self.probes:  # only when the server asked (older servers refuse the field)
-            report["domain_probes"], self.probes = self.probes, []
         return report
 
     def tick(self) -> dict[str, Any]:
@@ -248,20 +244,13 @@ class ServiceMonitor:
         renew = answer.get("cert_renew")
         if isinstance(renew, dict) and renew.get("id"):
             self.cert.renew(time.time(), "manual", str(renew["id"]))
-        # Queue actions, and destinations of deferred mail to probe: act, then report again
-        # at once (the server requeues what became reachable; show results without delay).
-        for _ in range(3):
-            actions = answer.get("queue_actions") or []
-            for action in actions:
-                error = apply_queue_action(self._carbonio, action)
-                self._api.queue_action_done(str(action["id"]), error)
-            probes = answer.get("domain_probes")
-            if isinstance(probes, list) and probes:
-                self.probes = domainprobe.probe_all(probes)
-            if not actions and not self.probes:
-                break
+        actions = answer.get("queue_actions") or []
+        for action in actions:
+            error = apply_queue_action(self._carbonio, action)
+            self._api.queue_action_done(str(action["id"]), error)
+        if actions:  # show the result at once rather than in a minute
             report = self._extend(collect(self._carbonio, self._ports, mta=self._mta))
-            answer = self._api.services(report) or {}
+            self._api.services(report)
         return report
 
     def run(self, stop: threading.Event) -> None:

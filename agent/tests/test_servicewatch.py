@@ -331,36 +331,3 @@ def test_monitor_applies_the_queue_actions(
     # reported again at once, without the deleted message
     assert api.paths().count("/services") == 2
     assert report["queue_items"][0]["total"] == 1
-
-
-def test_monitor_probes_destinations_and_reports_at_once(
-    tmp_path: Path, client: CarbonioClient, fake: FakeCarbonio, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fake.services = {"mta": (True, NOW)}
-    fake.queues = {"deferred": 1}
-    fake.queue_items = {"deferred": _queued(1)}
-    queued = fake.queue_items["deferred"][0]["id"]
-    asked: list[dict[str, Any]] = []
-
-    def probe_all(requests: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        asked.extend(requests)
-        return [{"key": r["key"], "domain": r["domain"], "ok": True} for r in requests]
-
-    import carborewind_agent.servicewatch as sw
-
-    monkeypatch.setattr(sw.domainprobe, "probe_all", probe_all)
-    api = FakeApi([])
-    api.answers = [
-        {"queue_actions": [], "domain_probes": [{"key": "s|example.com", "domain": "example.com"}]},
-        {"queue_actions": [{"id": "q1", "op": "requeue", "queue": "deferred", "ids": [queued]}]},
-    ]
-    monitor = ServiceMonitor(AgentApi(_settings(tmp_path), http=api.client()), client, {})
-    monitor.tick()
-    reports = [b for p, b in api.calls if p == "/services"]
-    assert "domain_probes" not in reports[0]  # never sent unasked (older servers refuse it)
-    assert reports[1]["domain_probes"] == [
-        {"key": "s|example.com", "domain": "example.com", "ok": True}
-    ]
-    assert "domain_probes" not in reports[2]
-    assert [r["key"] for r in asked] == ["s|example.com"]
-    assert fake.queue_ops == [("deferred", "requeue", queued)]

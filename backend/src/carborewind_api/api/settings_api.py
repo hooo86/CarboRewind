@@ -642,8 +642,6 @@ class AgentTuningIn(BaseModel):
     cert_alert_days: int = Field(default=7, ge=1, le=90)
     cert_renew_enabled: bool = False
     cert_renew_days: int = Field(default=7, ge=1, le=60)
-    queue_auto_retry: bool = True
-    queue_auto_retry_minutes: int = Field(default=5, ge=1, le=120)
 
     @field_validator("cert_name")
     @classmethod
