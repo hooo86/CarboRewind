@@ -47,6 +47,7 @@ blockquote{margin:12px 0;padding:4px 14px;border-left:4px solid var(--accent);co
 <li><span class="toc-chapter">Sauvegarde et restauration</span><ul><li><a href="#scheduling">Planification, rétention et purge</a></li><li><a href="#backup-engine">Moteur de sauvegarde</a></li><li><a href="#restore">Restauration</a></li><li><a href="#server-backup">Sauvegarde et restauration du serveur CarboRewind</a></li><li><a href="#standby">Serveur de secours (reprise rapide après sinistre)</a></li><li><a href="#rebuild">Reconstruction du serveur Carbonio (menu Reconstruction)</a></li></ul></li>
 <li><span class="toc-chapter">Archives et migrations</span><ul><li><a href="#archives">Archivage</a></li><li><a href="#migrations">Migrations IMAP vers Carbonio</a></li></ul></li>
 <li><span class="toc-chapter">Supervision et sécurité</span><ul><li><a href="#monitoring">Supervision</a></li><li><a href="#notifications">Notifications par e-mail</a></li><li><a href="#mail-traffic">Trafic mail : limites d'envoi, spams</a></li><li><a href="#security-logins">Connexions échouées, IP bloquées et origine du spam</a></li><li><a href="#logs">Journaux dans l'interface</a></li><li><a href="#audit">Journal d'audit</a></li></ul></li>
+<li><span class="toc-chapter">Exploitation de Carbonio</span><ul><li><a href="#carbonio-update">Mise à jour de Carbonio CE (serveur mail.lnhc.dz)</a></li></ul></li>
 <li><span class="toc-chapter">Utilisateurs et droits</span><ul><li><a href="#rbac">Rôles et permissions (RBAC)</a></li><li><a href="#authentication">Authentification</a></li></ul></li>
 <li><span class="toc-chapter">Référence technique</span><ul><li><a href="#carbonio-integration">Intégration Carbonio</a></li><li><a href="#agent-protocol">Protocole agent ↔ API</a></li><li><a href="#data-model">Modèle de données</a></li><li><a href="#roadmap">Feuille de route</a></li></ul></li>
 </ul>
@@ -2646,7 +2647,516 @@ docker compose run --rm api carborewind-api audit-verify
 <p>En cas de chaîne rompue, suivez le runbook (M5) : figer la base, comparer avec la dernière
 tête ancrée, et identifier l&#39;événement <code>broken_id</code> ainsi que les accès propriétaire récents.</p>
 </article></section>
-<section class="chapter" id="chapitre-6"><h1>Utilisateurs et droits</h1>
+<section class="chapter" id="chapitre-6"><h1>Exploitation de Carbonio</h1>
+<article class="doc-page" id="page-carbonio-update">
+<h2 id="carbonio-update">Mise à jour de Carbonio CE (serveur mail.lnhc.dz)</h2>
+<p>Procédure de mise à jour de Carbonio CE sur le serveur unique <strong>mail.lnhc.dz</strong> (192.168.8.40,
+Ubuntu). Un instantané de la VM garantit le retour arrière. La procédure intègre les leçons de
+la mise à jour 26.3.2 → 26.9.2 du 20 novembre 2026, et la remise en place automatique de la
+<strong>personnalisation LNHC</strong> (script <code>lnhc-branding.sh</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>Valeur</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Serveur</td>
+<td>mail.lnhc.dz — 192.168.8.40</td>
+</tr>
+<tr>
+<td>Sauvegarde des boîtes</td>
+<td>CarboRewind — vm-carborewind, 192.168.8.41</td>
+</tr>
+<tr>
+<td>Durée d&#39;intervention</td>
+<td>1 h à 1 h 30, dont 15 à 30 min de coupure de la messagerie</td>
+</tr>
+<tr>
+<td>Créneau conseillé</td>
+<td>soir ou week-end, hors activité</td>
+</tr>
+<tr>
+<td>Retour arrière</td>
+<td>restauration de l&#39;instantané de la VM : 10 à 20 min</td>
+</tr>
+<tr>
+<td>Intervenant</td>
+<td>administrateur système, accès root (sudo) au serveur</td>
+</tr>
+</tbody></table>
+<p>Toutes les commandes s&#39;exécutent en root (<code>sudo -i</code>), sauf mention contraire. Ne jamais coller
+de mot de passe dans un ticket, un e-mail ou une discussion.</p>
+<h3 id="carbonio-update--personnalisation-lnhc-installation-une-fois-pour-toutes">Personnalisation LNHC : installation une fois pour toutes</h3>
+<p>Une mise à jour de Carbonio remplace <code>/opt/zextras/web</code> et efface la personnalisation LNHC :</p>
+<ul>
+<li>le fond et le logo de la page de connexion ;</li>
+<li>le logo du webmail ;</li>
+<li>l&#39;icône d&#39;onglet ;</li>
+<li>le titre « Messagerie LNHC » ;</li>
+<li>la taille du logo et la couleur du bouton.</li>
+</ul>
+<p>Le script <code>lnhc-branding.sh</code> remet tout en place. Il ne refait que ce qui manque, on peut donc le
+lancer autant de fois qu&#39;on veut. Il garde ses fichiers de référence hors de Carbonio, dans
+<code>/usr/local/share/lnhc-branding</code>.</p>
+<p>Une fois installé, un <strong>déclencheur APT</strong> (<code>/etc/apt/apt.conf.d/99lnhc-branding</code>) le relance
+<strong>automatiquement après chaque installation ou mise à jour de paquets</strong>. L&#39;étape 6 de la mise à
+jour n&#39;est donc qu&#39;une vérification.</p>
+<p>Le paquet se trouve dans le dépôt CarboRewind, dans <code>deploy/carbonio/lnhc-branding/</code> :</p>
+<table>
+<thead>
+<tr>
+<th>Fichier</th>
+<th>Rôle</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>install.sh</code></td>
+<td>installe le script, les images et le déclencheur APT, puis applique la personnalisation</td>
+</tr>
+<tr>
+<td><code>lnhc-branding.sh</code></td>
+<td>réapplique la personnalisation (détail plus bas)</td>
+</tr>
+<tr>
+<td><code>wallpaper.jpg</code>, <code>login.png</code>, <code>inside_logo.png</code>, <code>favicon.*</code></td>
+<td>fond, logos et icônes LNHC</td>
+</tr>
+</tbody></table>
+<p>Le logo du webmail utilise aussi le script communautaire <code>carbonio_customLogo.sh</code>. Il n&#39;est pas
+dans le dépôt. <code>install.sh</code> le prend dans le paquet ou dans <code>~/lnhc-login/</code> sur le serveur. S&#39;il
+est absent, il affiche un avertissement.</p>
+<p><strong>Installation</strong> (une seule fois, ou après une réinstallation du serveur). Depuis vm-carborewind :</p>
+<pre><code class="language-bash">scp -r ~/carborewind-m4/deploy/carbonio/lnhc-branding 192.168.8.40:/tmp/
+</code></pre>
+<p>Puis sur mail.lnhc.dz :</p>
+<pre><code class="language-bash">cd /tmp/lnhc-branding &amp;&amp; sudo ./install.sh
+</code></pre>
+<p><strong>Utilisation</strong> :</p>
+<pre><code class="language-bash">sudo lnhc-branding.sh            # applique et affiche ce qui est fait
+sudo lnhc-branding.sh --check    # dit seulement si quelque chose manque (« tout est en place »)
+sudo lnhc-branding.sh --quiet    # applique sans rien afficher (utilisé par le déclencheur APT)
+</code></pre>
+<p>Chaque passage est journalisé dans <code>/var/log/lnhc-branding.log</code>.</p>
+<p>Pour changer une image : la remplacer dans <code>/usr/local/share/lnhc-branding/</code>, puis lancer
+<code>sudo lnhc-branding.sh</code>.</p>
+<h3 id="carbonio-update--preparation-j-7-a-j-1">Préparation (J-7 à J-1)</h3>
+<p>La mise à jour ne se lance qu&#39;une fois ces cinq points vérifiés.</p>
+<ul>
+<li><input disabled="" type="checkbox"> <strong>Version cible et notes de version.</strong> Relever la version actuelle
+(<code>su - zextras -c &quot;zmcontrol -v&quot;</code>) et les mises à jour proposées
+(<code>apt update &amp;&amp; apt list --upgradable 2&gt;/dev/null | grep -i carbonio</code>). Lire le guide de mise
+à jour Zextras de la version cible : paquets à ajouter, montée de PostgreSQL, saut de version
+autorisé ou non.</li>
+<li><input disabled="" type="checkbox"> <strong>Essai sur un clone</strong> (fortement conseillé) : cloner la VM sur un réseau isolé et y
+dérouler la procédure, contrôles compris. Le serveur de secours de CarboRewind
+(Paramètres › Serveur de secours) peut servir de clone, à condition de bloquer ses envois
+sortants.</li>
+<li><input disabled="" type="checkbox"> <strong>Mot de passe du cluster (Carbonio Mesh)</strong> : vérifier qu&#39;il est lisible dans
+<code>/var/lib/service-discover/password</code>. <code>pending-setups -a</code> le demande et refuse tout autre moyen
+que la saisie au clavier.</li>
+<li><input disabled="" type="checkbox"> <strong>Accès à l&#39;hyperviseur</strong> : savoir prendre et restaurer seul un instantané de la VM
+mail.lnhc.dz (VMware ou Veeam).</li>
+<li><input disabled="" type="checkbox"> <strong>Information des utilisateurs</strong> : annoncer la date, l&#39;heure et la durée de la coupure.
+Préciser qu&#39;après la mise à jour, une erreur « auth credentials have expired » se règle en
+vidant le cache du navigateur ou en navigation privée.</li>
+<li><input disabled="" type="checkbox"> <strong>Personnalisation LNHC installée</strong> : <code>sudo lnhc-branding.sh --check</code> répond « tout est en
+place ». Sinon, installer le paquet (section précédente).</li>
+</ul>
+<h3 id="carbonio-update--sauvegardes-avant-intervention">Sauvegardes avant intervention</h3>
+<p>Trois sauvegardes, dans cet ordre, le jour même. Sans elles, pas de mise à jour.</p>
+<ol>
+<li><p><strong>Sauvegarde complète CarboRewind</strong> : Tableau de bord → Sauvegarde manuelle → Tous les
+domaines, type Complète → Lancer. Attendre que tous les jobs soient « réussi » dans <strong>Jobs</strong>.</p>
+</li>
+<li><p><strong>Configuration de Carbonio</strong> (Postfix compris), sur mail.lnhc.dz :</p>
+<pre><code class="language-bash">D=/root/avant-maj-$(date +%Y%m%d-%H%M)
+mkdir -p $D &amp;&amp; tar czf $D/conf.tgz /opt/zextras/common/conf /opt/zextras/conf 2&gt;/dev/null
+su - zextras -c &quot;postconf -n&quot; &gt; $D/postconf-n.txt
+su - zextras -c &quot;postconf -M&quot; &gt; $D/postconf-M.txt
+grep -cE &quot;smtp-amavis|:10025&quot; $D/postconf-M.txt
+echo &quot;Sauvegarde : $D&quot;
+</code></pre>
+<p>Le chiffre affiché doit valoir <strong>2 ou plus</strong> : le circuit antivirus est présent. Le noter.</p>
+</li>
+<li><p><strong>Instantané de la VM</strong> mail.lnhc.dz, juste avant l&#39;arrêt de Carbonio, nommé
+<code>avant-maj-&lt;version&gt;-&lt;date&gt;</code>. Noter aussi l&#39;heure de l&#39;instantané : tout e-mail reçu ensuite
+serait perdu en cas de retour arrière.</p>
+</li>
+</ol>
+<h3 id="carbonio-update--mise-a-jour-pas-a-pas">Mise à jour pas à pas</h3>
+<p>Six étapes, dans l&#39;ordre, sans en sauter. <code>pending-setups -a</code> et la restauration de <code>master.cf</code>
+sont les deux oublis qui ont bloqué l&#39;envoi le 20 novembre.</p>
+<ol>
+<li><p><strong>Ouvrir une session protégée.</strong> Une coupure SSH n&#39;interrompt alors rien ; on reprend avec
+<code>screen -r maj</code> :</p>
+<pre><code class="language-bash">screen -S maj
+</code></pre>
+</li>
+<li><p><strong>Arrêter Carbonio</strong> :</p>
+<pre><code class="language-bash">su - zextras -c &quot;zmcontrol stop&quot;
+</code></pre>
+</li>
+<li><p><strong>Mettre à jour les paquets.</strong> À toute question sur un fichier de configuration modifié,
+répondre <strong>N</strong> (garder la version actuelle) :</p>
+<pre><code class="language-bash">apt update &amp;&amp; apt full-upgrade
+</code></pre>
+<p>À la fin, le déclencheur APT relance <code>lnhc-branding.sh</code> tout seul.</p>
+</li>
+<li><p><strong>Terminer la configuration.</strong> Afficher le mot de passe du cluster et le copier :</p>
+<pre><code class="language-bash">cat /var/lib/service-discover/password; echo
+</code></pre>
+<p>Puis taper soi-même la commande suivante et coller le mot de passe à la demande (la saisie est
+invisible) :</p>
+<pre><code class="language-bash">pending-setups -a
+</code></pre>
+<p>La relancer : elle doit répondre « There are no pending-setups to run ». Ne jamais lui passer
+le mot de passe par un tube ou un fichier : elle exige un vrai terminal.</p>
+</li>
+<li><p><strong>Vérifier le circuit antivirus de Postfix</strong> avant de redémarrer :</p>
+<pre><code class="language-bash">su - zextras -c &quot;postconf -M&quot; | grep -cE &quot;smtp-amavis|:10025&quot;
+</code></pre>
+<p>Un résultat de <strong>0</strong> veut dire que la mise à jour a écrasé <code>master.cf</code>. Appliquer tout de suite
+la correction « master.cf écrasé » (section Problèmes connus).</p>
+</li>
+<li><p><strong>Vérifier la personnalisation LNHC, puis redémarrer</strong> :</p>
+<pre><code class="language-bash">lnhc-branding.sh --check || lnhc-branding.sh
+reboot
+</code></pre>
+</li>
+</ol>
+<h3 id="carbonio-update--controles-apres-mise-a-jour">Contrôles après mise à jour</h3>
+<p>La messagerie n&#39;est rouverte aux utilisateurs que si les huit contrôles sont bons. Le contrôle
+technique tient en une commande, après le redémarrage :</p>
+<pre><code class="language-bash">D=$(ls -d /root/avant-maj-* | tail -1)
+su - zextras -c &quot;zmcontrol -v&quot;
+su - zextras -c &quot;zmcontrol status&quot; | grep -v Running
+systemctl list-units &#39;carbonio-*&#39; --all --no-legend | grep -vE &#39; running| exited&#39;
+su - zextras -c &quot;postconf -M&quot; | grep -cE &quot;smtp-amavis|:10025&quot;
+su - zextras -c &quot;postconf&quot; | grep -c 10031
+ss -ltn | grep -E &quot;:(25|465|587|10025) &quot;
+diff &lt;(cut -c1-60 $D/postconf-M.txt) &lt;(su - zextras -c &quot;postconf -M&quot; | cut -c1-60)
+lnhc-branding.sh --check
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Contrôle</th>
+<th>Attendu</th>
+<th>Sinon</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Version</td>
+<td>la version cible</td>
+<td>relancer <code>pending-setups -a</code></td>
+</tr>
+<tr>
+<td><code>zmcontrol status</code></td>
+<td>aucun service « Stopped »</td>
+<td><code>zmcontrol start</code>, puis journaux</td>
+</tr>
+<tr>
+<td>Services <code>carbonio-*</code></td>
+<td>aucune ligne (rien en « auto-restart »)</td>
+<td>« no healthy upstream » (Problèmes connus)</td>
+</tr>
+<tr>
+<td>Circuit antivirus</td>
+<td>2 ou plus</td>
+<td>« master.cf écrasé » (Problèmes connus)</td>
+</tr>
+<tr>
+<td>Références à cbpolicyd (10031)</td>
+<td>0 si cbpolicyd est désactivé</td>
+<td>« cbpolicyd » (Problèmes connus)</td>
+</tr>
+<tr>
+<td>Ports 25, 465, 587, 10025</td>
+<td>les 4 à l&#39;écoute</td>
+<td>« master.cf écrasé »</td>
+</tr>
+<tr>
+<td>Envoi interne, envoi externe, réception</td>
+<td>les 3 aboutissent, depuis le webmail et Outlook</td>
+<td><code>postqueue -p</code> et <code>/var/log/carbonio.log</code></td>
+</tr>
+<tr>
+<td>Page de connexion et webmail</td>
+<td>fond, logo et bouton LNHC ; pièce jointe et Fichiers fonctionnent (fenêtre privée)</td>
+<td><code>lnhc-branding.sh</code></td>
+</tr>
+</tbody></table>
+<p>Côté CarboRewind :</p>
+<ul>
+<li><strong>Supervision</strong> : aucun service arrêté, et dernier contact de l&#39;agent de moins de 2 minutes.
+Si la mise à jour a écrasé <code>master.cf</code>, Supervision affiche « circuit antivirus de Postfix
+(envoi bloqué : vérifier master.cf) » et une alerte est envoyée (voir
+<a href="#monitoring">la supervision</a>).</li>
+<li><strong>Trafic mail</strong> continue de recevoir des chiffres.</li>
+</ul>
+<h3 id="carbonio-update--problemes-connus-et-corrections">Problèmes connus et corrections</h3>
+<p>Cinq incidents ont été vus lors de la mise à jour 26.3.2 → 26.9.2. Chacun a sa correction testée.</p>
+<h4 id="carbonio-update--master-cf-ecrase-envoi-bloque-mail-transport-unavailable">master.cf écrasé (envoi bloqué, « mail transport unavailable »)</h4>
+<p>La mise à jour remplace <code>master.cf</code> par celui d&#39;origine de Postfix : plus de <code>smtp-amavis</code>, ni de
+ports 465/587. Restaurer celui sauvegardé avant l&#39;intervention :</p>
+<pre><code class="language-bash">D=$(ls -d /root/avant-maj-* | tail -1)
+cp -a /opt/zextras/common/conf/master.cf /opt/zextras/common/conf/master.cf.casse
+cd / &amp;&amp; tar xzpf $D/conf.tgz opt/zextras/common/conf/master.cf \
+  &amp;&amp; su - zextras -c &quot;postfix check&quot; &amp;&amp; su - zextras -c &quot;postfix reload&quot; \
+  &amp;&amp; su - zextras -c &quot;postqueue -f&quot;
+</code></pre>
+<p>Vérifier ensuite que le circuit antivirus vaut 2 ou plus, y compris après <code>zmcontrol restart</code>.
+Ne jamais recopier <code>master.cf.casse</code> : c&#39;est le fichier défectueux.</p>
+<h4 id="carbonio-update--cbpolicyd-envois-refuses-starting-cbpolicyd-failed">cbpolicyd (envois refusés, « Starting cbpolicyd… Failed »)</h4>
+<p>Postfix interroge cbpolicyd sur le port 10031. S&#39;il ne tourne pas, chaque envoi est refusé. Il
+est désactivé à la LNHC, car les limites d&#39;envoi sont gérées par CarboRewind :</p>
+<pre><code class="language-bash">su - zextras -c &quot;zmprov ms mail.lnhc.dz -zimbraServiceEnabled cbpolicyd&quot; \
+  &amp;&amp; su - zextras -c &quot;zmconfigdctl restart&quot; &amp;&amp; sleep 20 &amp;&amp; su - zextras -c &quot;zmmtactl restart&quot;
+su - zextras -c &quot;postconf&quot; | grep -c 10031
+</code></pre>
+<p>Le dernier chiffre doit être 0. Dépannage immédiat si besoin :
+<code>su - zextras -c &quot;zmcbpolicydctl start&quot;</code>.</p>
+<h4 id="carbonio-update--pending-setups-incorrect-key-ou-not-a-terminal">pending-setups : « incorrect key » ou « not a terminal »</h4>
+<p>Le mot de passe du cluster doit être collé à la main dans un terminal interactif (étape 4). Il se
+trouve dans <code>/var/lib/service-discover/password</code>.</p>
+<h4 id="carbonio-update--no-healthy-upstream-dans-le-webmail">« no healthy upstream » dans le webmail</h4>
+<p>Des services <code>carbonio-*</code> (files, message-dispatcher, tasks…) redémarrent en boucle : la
+configuration n&#39;est pas terminée. Relancer <code>pending-setups -a</code>, puis
+<code>systemctl restart service-discover</code> et <code>su - zextras -c &quot;zmcontrol restart&quot;</code>.</p>
+<h4 id="carbonio-update--auth-credentials-have-expired-a-la-connexion">« auth credentials have expired » à la connexion</h4>
+<p>Le navigateur garde le cookie de l&#39;ancienne session. Vider les cookies de mail.lnhc.dz ou utiliser
+la navigation privée. Si cela persiste, vérifier l&#39;heure du serveur (<code>timedatectl</code>).</p>
+<h4 id="carbonio-update--personnalisation-lnhc-absente-apres-la-mise-a-jour">Personnalisation LNHC absente après la mise à jour</h4>
+<p><code>lnhc-branding.sh --check</code> liste ce qui manque. <code>sudo lnhc-branding.sh</code> le remet. Si le logo du
+webmail reste celui de Carbonio, le journal <code>/var/log/lnhc-branding.log</code> indique que le script
+communautaire ne reconnaît pas cette version de Carbonio. Le reste de la personnalisation (page
+de connexion, titre, icônes) est appliqué malgré tout.</p>
+<h3 id="carbonio-update--retour-arriere">Retour arrière</h3>
+<p>On restaure l&#39;instantané si l&#39;envoi ou la réception ne fonctionne toujours pas 45 minutes après le
+redémarrage, corrections connues comprises.</p>
+<ol>
+<li><strong>Garder une trace avant de restaurer</strong> : copier <code>/root/avant-maj-*</code>, la sortie du contrôle
+technique et les 50 dernières lignes de <code>/var/log/carbonio.log</code> sur un autre poste, pour
+comprendre et pour Zextras.</li>
+<li><strong>Restaurer l&#39;instantané</strong> <code>avant-maj-&lt;version&gt;-&lt;date&gt;</code> depuis VMware ou Veeam, puis démarrer
+la VM.</li>
+<li><strong>Contrôler</strong> avec la commande de la section Contrôles : ancienne version, services, circuit
+antivirus, envoi et réception.</li>
+<li><strong>Vérifier l&#39;heure du serveur</strong> (<code>timedatectl</code>) : elle doit être synchronisée.</li>
+<li><strong>Dans CarboRewind, lancer une sauvegarde complète</strong> de toutes les boîtes et la laisser finir.
+Carbonio est revenu en arrière : sans elle, les sauvegardes incrémentales suivantes
+manqueraient des messages.</li>
+<li><strong>Messages de la période perdue</strong> : ceux sauvegardés par CarboRewind après l&#39;heure de
+l&#39;instantané se restaurent depuis la fiche du compte, ou pour toutes les boîtes avec
+<strong>Restaurer toutes les boîtes</strong> (page Sauvegardes, mode « dossiers d&#39;origine », sans doublon).
+Ceux restés en file d&#39;attente sont perdus : les expéditeurs doivent les renvoyer.</li>
+<li><strong>Prévenir les utilisateurs</strong> de vider le cache de leur navigateur.</li>
+</ol>
+<h3 id="carbonio-update--apres-l-39-intervention">Après l&#39;intervention</h3>
+<p>Ces actions se font dans les 24 heures. La procédure est ensuite mise à jour avec ce qui a été
+appris.</p>
+<ul>
+<li><input disabled="" type="checkbox"> <strong>Personnalisation LNHC</strong> : <code>lnhc-branding.sh --check</code> doit répondre « tout est en place »
+(sinon <code>lnhc-branding.sh</code>). Vérifier en navigation privée la page de connexion et le logo du
+webmail.</li>
+<li><input disabled="" type="checkbox"> <strong>CarboRewind</strong> : la sauvegarde planifiée suivante réussit ; Trafic mail et IP bloquées
+continuent de recevoir des données.</li>
+<li><input disabled="" type="checkbox"> <strong>Journal d&#39;intervention</strong> : date, version de départ et d&#39;arrivée, durée de coupure,
+incidents et corrections appliquées.</li>
+<li><input disabled="" type="checkbox"> <strong>Signalement à Zextras</strong> si un défaut est confirmé (comme le <code>master.cf</code> écrasé), sur le
+forum Carbonio.</li>
+<li><input disabled="" type="checkbox"> <strong>Supprimer l&#39;instantané</strong> après 7 jours sans incident : un instantané conservé ralentit la
+VM et remplit le stockage.</li>
+</ul>
+<h3 id="carbonio-update--le-script-lnhc-branding-sh">Le script lnhc-branding.sh</h3>
+<p>Copie du fichier <code>deploy/carbonio/lnhc-branding/lnhc-branding.sh</code> :</p>
+<pre><code class="language-bash">#!/usr/bin/env bash
+# lnhc-branding.sh — réapplique la personnalisation LNHC de Carbonio CE :
+#   fond et logo de la page de connexion, logo du webmail, icône d&#39;onglet,
+#   titre « Messagerie LNHC », taille du logo et couleur du bouton.
+#
+# Une mise à jour de Carbonio remplace /opt/zextras/web : ce script remet tout
+# en place. Il ne modifie que ce qui manque (on peut le lancer autant de fois
+# qu&#39;on veut). Les fichiers de référence sont gardés hors de Carbonio, dans
+# /usr/local/share/lnhc-branding.
+#
+#   sudo lnhc-branding.sh            # applique et affiche ce qui est fait
+#   sudo lnhc-branding.sh --quiet    # idem, sans affichage (déclencheur APT)
+#   sudo lnhc-branding.sh --check    # dit seulement si quelque chose manque
+
+set -u
+
+SRC=${LNHC_SRC:-/usr/local/share/lnhc-branding}
+WEB=${LNHC_WEB:-/opt/zextras/web}
+HOST=${LNHC_HOST:-mail.lnhc.dz}
+TITLE=&quot;Messagerie LNHC&quot;
+LOGOS=&quot;$WEB/logos/$HOST&quot;
+LOGIN=&quot;$WEB/login&quot;
+LOG=/var/log/lnhc-branding.log
+
+MODE=apply
+case &quot;${1:-}&quot; in
+  --quiet) MODE=quiet ;;
+  --check) MODE=check ;;
+  &quot;&quot;) ;;
+  *) echo &quot;usage: $0 [--quiet|--check]&quot;; exit 2 ;;
+esac
+
+say() { [ &quot;$MODE&quot; = quiet ] || echo &quot;[lnhc] $*&quot;; echo &quot;$(date &#39;+%F %T&#39;) $*&quot; &gt;&gt;&quot;$LOG&quot; 2&gt;/dev/null || true; }
+missing=0
+todo() { missing=1; say &quot;à refaire : $*&quot;; }
+
+if [ &quot;${LNHC_WEB:-}&quot; = &quot;&quot; ] &amp;&amp; [ &quot;$(id -u)&quot; != 0 ]; then echo &quot;À lancer avec sudo.&quot;; exit 1; fi
+if [ ! -d &quot;$LOGIN&quot; ]; then say &quot;$LOGIN introuvable : Carbonio n&#39;est pas installé ici, rien à faire.&quot;; exit 0; fi
+
+# ---------------------------------------------------------------- 1. images
+mkdir -p &quot;$LOGOS&quot; 2&gt;/dev/null
+for f in wallpaper.jpg login.png inside_logo.png favicon.png favicon.ico favicon.svg; do
+  [ -f &quot;$SRC/$f&quot; ] || continue
+  if ! cmp -s &quot;$SRC/$f&quot; &quot;$LOGOS/$f&quot;; then
+    if [ &quot;$MODE&quot; = check ]; then todo &quot;image $f&quot;; else install -m 644 &quot;$SRC/$f&quot; &quot;$LOGOS/$f&quot; &amp;&amp; say &quot;image $f installée&quot;; fi
+  fi
+done
+[ &quot;$MODE&quot; = check ] || chmod 755 &quot;$WEB/logos&quot; &quot;$LOGOS&quot; 2&gt;/dev/null
+
+# ------------------------------------- 2. script communautaire (logo du webmail)
+# La page de connexion (fond, logo, titre, icône, bouton) est imposée par
+# lnhc-brand.js (étape 3). Le script communautaire ne sert plus qu&#39;au logo du
+# webmail : il remplace le logo Carbonio dans les fichiers de l&#39;interface, que
+# chaque mise à jour remet d&#39;origine.
+if ! grep -rqs --include=&#39;*.js&#39; &quot;inside_logo&quot; &quot;$WEB/iris&quot;; then
+  if [ &quot;$MODE&quot; = check ]; then
+    todo &quot;logo du webmail (script communautaire)&quot;
+  elif [ -f &quot;$SRC/carbonio_customLogo.sh&quot; ]; then
+    [ -d &quot;$WEB/backup_orig&quot; ] &amp;&amp; mv &quot;$WEB/backup_orig&quot; &quot;$WEB/backup_orig.$(date +%Y%m%d%H%M%S)&quot;
+    say &quot;logo du webmail d&#39;origine détecté : application du script communautaire&quot;
+    if (cd &quot;$SRC&quot; &amp;&amp; bash ./carbonio_customLogo.sh &quot;$HOST&quot; &lt;/dev/null &gt;&gt;&quot;$LOG&quot; 2&gt;&amp;1); then
+      grep -rqs --include=&#39;*.js&#39; &quot;inside_logo&quot; &quot;$WEB/iris&quot; &amp;&amp; say &quot;logo du webmail appliqué&quot;         || say &quot;ATTENTION : le script communautaire ne reconnaît pas cette version de Carbonio (logo du webmail inchangé), voir $LOG&quot;
+    else
+      say &quot;ATTENTION : le script communautaire a échoué, voir $LOG&quot;
+    fi
+  else
+    say &quot;ATTENTION : $SRC/carbonio_customLogo.sh absent, logo du webmail non appliqué&quot;
+  fi
+fi
+
+# ------------------------------------- 3. titre, icône, taille du logo, couleur du bouton
+JS_TMP=$(mktemp)
+cat &gt;&quot;$JS_TMP&quot; &lt;&lt;&#39;EOF&#39;
+/* LNHC : titre, icône d&#39;onglet, taille du logo et couleur du bouton (lnhc-branding.sh) */
+(function () {
+  var TITLE = &quot;__TITLE__&quot;;
+  var ICON = &quot;/static/logos/__HOST__/favicon.png&quot;;
+  var LOGO = &quot;/static/logos/__HOST__/login.png&quot;;
+  var WALL = &quot;/static/logos/__HOST__/wallpaper.jpg&quot;;
+  function set(el, prop, value) {
+    if (el.style.getPropertyValue(prop) !== value || el.style.getPropertyPriority(prop) !== &quot;important&quot;)
+      el.style.setProperty(prop, value, &quot;important&quot;);
+  }
+  function apply() {
+    if (document.title !== TITLE) document.title = TITLE;
+    var links = document.querySelectorAll(&#39;link[rel~=&quot;icon&quot;]&#39;);
+    if (!links.length) {
+      var l = document.createElement(&quot;link&quot;);
+      l.rel = &quot;icon&quot;;
+      document.head.appendChild(l);
+      links = [l];
+    }
+    links.forEach(function (l) {
+      if (l.getAttribute(&quot;href&quot;) !== ICON) { l.type = &quot;image/png&quot;; l.href = ICON; }
+    });
+    // Fond : tout bloc de la page qui affiche une image de fond autre que la nôtre.
+    var app = document.getElementById(&quot;app&quot;) || document.body;
+    if (app) {
+      [app].concat(Array.prototype.slice.call(app.querySelectorAll(&quot;div&quot;))).forEach(function (el) {
+        var bg = getComputedStyle(el).backgroundImage || &quot;&quot;;
+        if (bg.indexOf(&quot;url(&quot;) !== -1 &amp;&amp; bg.indexOf(WALL) === -1) {
+          set(el, &quot;background-image&quot;, &quot;url(&quot; + WALL + &quot;)&quot;);
+          set(el, &quot;background-size&quot;, &quot;cover&quot;);
+          set(el, &quot;background-position&quot;, &quot;center&quot;);
+        }
+      });
+    }
+    document.querySelectorAll(&#39;img[data-testid=&quot;logo&quot;]&#39;).forEach(function (img) {
+      if (img.getAttribute(&quot;src&quot;) !== LOGO &amp;&amp; img.src.indexOf(LOGO) === -1) img.setAttribute(&quot;src&quot;, LOGO);
+      if (img.hasAttribute(&quot;width&quot;)) img.removeAttribute(&quot;width&quot;);
+      set(img, &quot;width&quot;, &quot;100%&quot;);
+      set(img, &quot;max-width&quot;, &quot;340px&quot;);
+      set(img, &quot;height&quot;, &quot;auto&quot;);
+      set(img, &quot;max-height&quot;, &quot;none&quot;);
+    });
+    document.querySelectorAll(&#39;[data-testid=&quot;form-container&quot;] button, form[data-testid=&quot;credentials-form&quot;] button&#39;).forEach(function (b) {
+      if (!b.textContent.trim()) return; // l&#39;œil du mot de passe : on n&#39;y touche pas
+      set(b, &quot;background&quot;, &quot;linear-gradient(90deg, #E52528, #F26F22)&quot;);
+      set(b, &quot;border-color&quot;, &quot;transparent&quot;);
+      set(b, &quot;color&quot;, &quot;#ffffff&quot;);
+      set(b, &quot;font-weight&quot;, &quot;700&quot;);
+      set(b, &quot;border-radius&quot;, &quot;6px&quot;);
+    });
+    document.querySelectorAll(&#39;[data-testid=&quot;form-container&quot;] a&#39;).forEach(function (a) {
+      if (a.querySelector(&quot;img&quot;)) return; // le lien du logo
+      set(a, &quot;color&quot;, &quot;#E52528&quot;);
+    });
+  }
+  apply();
+  new MutationObserver(apply).observe(document.documentElement, {
+    childList: true, subtree: true, characterData: true,
+    attributes: true, attributeFilter: [&quot;width&quot;, &quot;src&quot;, &quot;href&quot;, &quot;class&quot;]
+  });
+  window.addEventListener(&quot;load&quot;, apply);
+})();
+EOF
+sed -i &quot;s#__TITLE__#${TITLE}#; s#__HOST__#${HOST}#g&quot; &quot;$JS_TMP&quot;
+if ! cmp -s &quot;$JS_TMP&quot; &quot;$LOGIN/lnhc-brand.js&quot;; then
+  if [ &quot;$MODE&quot; = check ]; then todo &quot;lnhc-brand.js&quot;; else install -m 644 &quot;$JS_TMP&quot; &quot;$LOGIN/lnhc-brand.js&quot; &amp;&amp; say &quot;lnhc-brand.js installé&quot;; fi
+fi
+rm -f &quot;$JS_TMP&quot;
+
+INDEX=&quot;$LOGIN/index.html&quot;
+if [ -f &quot;$INDEX&quot; ] &amp;&amp; ! grep -q &#39;lnhc-brand.js&#39; &quot;$INDEX&quot;; then
+  if [ &quot;$MODE&quot; = check ]; then
+    todo &quot;chargement de lnhc-brand.js dans index.html&quot;
+  else
+    cp -f &quot;$INDEX&quot; &quot;$INDEX.orig&quot;
+    sed -i &#39;s#&lt;/head&gt;#&lt;script src=&quot;/static/login/lnhc-brand.js&quot;&gt;&lt;/script&gt;&lt;/head&gt;#&#39; &quot;$INDEX&quot;
+    sed -i &#39;s#&lt;style id=&quot;lnhc-logo&quot;&gt;[^&lt;]*&lt;/style&gt;##&#39; &quot;$INDEX&quot;
+    grep -q &#39;lnhc-brand.js&#39; &quot;$INDEX&quot; &amp;&amp; say &quot;index.html : lnhc-brand.js ajouté&quot; || say &quot;ATTENTION : index.html non modifié (pas de &lt;/head&gt; ?)&quot;
+  fi
+fi
+
+# ---------------------------------------------------------------- 4. icônes d&#39;onglet
+while IFS= read -r -d &#39;&#39; f; do
+  case &quot;$f&quot; in
+    *.ico) s=&quot;$SRC/favicon.ico&quot; ;;
+    *.svg) s=&quot;$SRC/favicon.svg&quot; ;;
+    *.png) s=&quot;$SRC/favicon.png&quot; ;;
+    *) continue ;;
+  esac
+  [ -f &quot;$s&quot; ] || continue
+  if ! cmp -s &quot;$s&quot; &quot;$f&quot;; then
+    if [ &quot;$MODE&quot; = check ]; then todo &quot;icône ${f#$WEB/}&quot;; else [ -e &quot;$f.orig&quot; ] || cp &quot;$f&quot; &quot;$f.orig&quot;; install -m 644 &quot;$s&quot; &quot;$f&quot; &amp;&amp; say &quot;icône ${f#$WEB/} remplacée&quot;; fi
+  fi
+done &lt; &lt;(find &quot;$WEB&quot; -type f -iname &#39;favicon*&#39; -not -name &#39;*.orig&#39; -not -path &quot;$LOGOS/*&quot; -not -path &quot;$WEB/backup_orig*&quot; -print0 2&gt;/dev/null)
+
+if [ &quot;$MODE&quot; = check ]; then
+  [ $missing = 0 ] &amp;&amp; say &quot;tout est en place&quot; ; exit $missing
+fi
+say &quot;terminé&quot;
+exit 0
+</code></pre>
+<h3 id="carbonio-update--sources">Sources</h3>
+<ul>
+<li><a href="https://docs.zextras.com/" rel="noopener noreferrer">Upgrade to Carbonio CE 26.9.0 — Zextras Docs</a></li>
+<li>Upgrade from Previous Version — Zextras Docs</li>
+<li>Upgrade from Older Versions — Zextras Docs</li>
+<li>Upgrade Carbonio and Ubuntu — Zextras Docs</li>
+<li>Release 26.9.0 — Carbonio Administration Guide</li>
+<li>Mastering the upgrade process of Carbonio CE — Zextras Community</li>
+</ul>
+</article></section>
+<section class="chapter" id="chapitre-7"><h1>Utilisateurs et droits</h1>
 <article class="doc-page" id="page-rbac">
 <h2 id="rbac">Rôles et permissions (RBAC)</h2>
 <blockquote>
@@ -3098,7 +3608,7 @@ déblocage après trop d&#39;échecs, désactivation et suppression (jamais soi-
 super-administrateur actif ; l&#39;historique d&#39;audit est conservé). Chacun change son propre mot de passe
 dans <strong>Mon compte</strong> (ses autres sessions sont fermées).</p>
 </article></section>
-<section class="chapter" id="chapitre-7"><h1>Référence technique</h1>
+<section class="chapter" id="chapitre-8"><h1>Référence technique</h1>
 <article class="doc-page" id="page-carbonio-integration">
 <h2 id="carbonio-integration">Intégration Carbonio / Carbonio integration</h2>
 <blockquote>

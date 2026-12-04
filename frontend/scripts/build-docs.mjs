@@ -41,6 +41,7 @@ export const CHAPTERS = [
       "audit",
     ],
   ],
+  ["Exploitation de Carbonio", ["carbonio-update"]],
   ["Utilisateurs et droits", ["rbac", "authentication"]],
   [
     "Référence technique",
@@ -64,6 +65,17 @@ const slugify = (s) =>
     .replace(/&[a-z]+;/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+
+/** `<!-- include: path -->` (from the repository root): the file, as a code block. */
+function withIncludes(source) {
+  return source.replace(/<!-- include: ([\w./-]+) -->/g, (_, path) => {
+    if (path.includes(".."))
+      throw new Error(`include outside the repository: ${path}`);
+    const text = readFileSync(join(DOCS_DIR, "..", path), "utf8").trimEnd();
+    const lang = path.endsWith(".sh") ? "bash" : "";
+    return "```" + lang + "\n" + text + "\n```";
+  });
+}
 
 function renderPage(slug, source) {
   const headings = [];
@@ -106,7 +118,10 @@ export function buildDocs() {
   const chapters = CHAPTERS.map(([name, slugs]) => ({
     name,
     pages: slugs.map((slug) =>
-      renderPage(slug, readFileSync(join(DOCS_DIR, `${slug}.md`), "utf8")),
+      renderPage(
+        slug,
+        withIncludes(readFileSync(join(DOCS_DIR, `${slug}.md`), "utf8")),
+      ),
     ),
   }));
   const toc = chapters

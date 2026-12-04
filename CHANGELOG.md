@@ -6,6 +6,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ## [Unreleased]
 
 ### Added
+- **Documentation : mise à jour de Carbonio CE.** Nouveau chapitre « Exploitation de Carbonio ».
+  - La procédure complète : préparation, trois sauvegardes, six étapes, contrôles, problèmes
+    connus et retour arrière.
+  - La personnalisation LNHC : le script `lnhc-branding.sh` et son installation.
+  - Le paquet est versionné dans `deploy/carbonio/lnhc-branding/` : script, images et
+    `install.sh`, qui pose un déclencheur APT relançant le script après chaque mise à jour.
 - **Documentation intégrée** : menu principal **Documentation**, accessible à tous les
   utilisateurs. Les 28 pages de `docs/` y sont regroupées par chapitre, avec un sommaire.
   - Boutons « Ouvrir dans un nouvel onglet » et « Télécharger (HTML) ».
