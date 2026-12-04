@@ -168,7 +168,17 @@ export interface Dashboard {
   services_down?: string[];
   blacklisted?: string[];
   carbonio_update?: CarbonioUpdate | null;
+  stuck_mail?: StuckMail | null;
   mail_queue_total?: number | null;
+}
+
+/** Messages blocked in the mail queue for more than 24 hours. */
+export interface StuckMail {
+  count: number;
+  oldest: string;
+  queues: string[];
+  partial: boolean;
+  agents: string[];
 }
 
 export type RestoreMode = "new_folder" | "original";

@@ -3396,6 +3396,18 @@
           "stored_bytes": {
             "title": "Stored Bytes",
             "type": "integer"
+          },
+          "stuck_mail": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stuck Mail"
           }
         },
         "required": [

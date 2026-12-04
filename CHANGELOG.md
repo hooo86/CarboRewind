@@ -6,6 +6,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ## [Unreleased]
 
 ### Added
+- **Tableau de bord : messages bloqués plus de 24 h.** Un bandeau orange apparaît quand des
+  messages attendent depuis plus de 24 heures dans la file différée ou retenue. Il donne leur
+  nombre, la date du plus ancien et un lien vers la file d'attente. Seul le serveur change :
+  l'agent remontait déjà l'heure d'arrivée des messages.
 - **Tableau de bord : mise à jour Carbonio CE disponible.** Une fois par heure, l'agent compare
   les paquets `carbonio*` installés avec ceux qu'APT installerait. Il ne fait que lire, sans
   `apt update` ni installation. Le bandeau liste les paquets (version installée → nouvelle), la

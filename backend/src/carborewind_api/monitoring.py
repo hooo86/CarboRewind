@@ -360,6 +360,36 @@ def services_view(agent: Agent, now: datetime) -> dict[str, Any] | None:
     }
 
 
+STUCK_AFTER = timedelta(hours=24)
+
+
+def stuck_mail(agent: Agent, now: datetime) -> dict[str, Any] | None:
+    """Messages waiting in the deferred / hold queues for more than :data:`STUCK_AFTER`.
+
+    Counted among the messages the agent lists (up to 50 per queue and server), from their
+    arrival time: ``{"count", "oldest", "queues", "partial"}``, or None when there are none.
+    ``partial``: a queue holds more messages than were listed, there may be more."""
+    limit = (now - STUCK_AFTER).timestamp()
+    count, oldest, queues, partial = 0, None, set(), False
+    for detail in (agent.services or {}).get("queue_items") or []:
+        items = detail.get("items") or []
+        stuck = [int(i["time"]) for i in items if i.get("time") and int(i["time"]) < limit]
+        if not stuck:
+            continue
+        count += len(stuck)
+        oldest = min(stuck) if oldest is None else min(oldest, *stuck)
+        queues.add(str(detail.get("queue")))
+        partial = partial or int(detail.get("total") or 0) > len(items)
+    if not count:
+        return None
+    return {
+        "count": count,
+        "oldest": datetime.fromtimestamp(oldest or 0, UTC).isoformat(),
+        "queues": sorted(queues),
+        "partial": partial,
+    }
+
+
 # ------------------------------------------------------------------ storage
 
 

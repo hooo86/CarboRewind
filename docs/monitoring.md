@@ -42,6 +42,18 @@ La page **Supervision** affiche les services (arrêtés en premier) et la file d
 de bord affiche un bandeau rouge tant qu'un service est arrêté. Métriques Prometheus :
 `carborewind_carbonio_service_up{agent,service}` et `carborewind_mail_queue_messages{agent}`.
 
+**Messages bloqués plus de 24 heures.** Le tableau de bord affiche un bandeau orange
+quand des messages attendent depuis plus de 24 heures dans la file différée (deferred) ou
+retenue (hold). Le bandeau donne leur nombre et la date du plus ancien, avec un lien vers
+Supervision → File d'attente.
+
+- L'âge vient de l'heure d'arrivée de chaque message, telle que l'agent la relève chaque
+  minute.
+- L'agent liste au plus 50 messages par file : au-delà, le bandeau indique « au moins N
+  messages ».
+- Le bandeau disparaît dès que ces messages sont livrés, supprimés ou renvoyés.
+- Postfix renvoie à l'expéditeur un message encore bloqué au bout de 5 jours.
+
 Quand Amavis est arrêté, Postfix ne peut plus lui confier les messages : **envoi et réception
 s'arrêtent**, les messages attendent dans la file (rien n'est perdu). Correction :
 

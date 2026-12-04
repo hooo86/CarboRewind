@@ -175,6 +175,27 @@ describe("dashboard", () => {
     ).toBeInTheDocument();
   });
 
+  it("warns about mail stuck in the queue for more than 24 hours", async () => {
+    open(user("super_admin"), {
+      "GET /api/dashboard": {
+        ...dashboard,
+        stuck_mail: {
+          count: 3,
+          oldest: "2026-11-17T08:00:00Z",
+          queues: ["deferred"],
+          partial: true,
+          agents: ["mx1"],
+        },
+      },
+    });
+    const banner = await screen.findByText(
+      /At least 3 messages stuck in the mail queue for more than 24 h/,
+    );
+    expect(
+      within(banner).getByRole("link", { name: "See the mail queue" }),
+    ).toHaveAttribute("href", "/monitoring");
+  });
+
   it("says when a Carbonio CE update is available", async () => {
     open(user("super_admin"), {
       "GET /api/dashboard": {

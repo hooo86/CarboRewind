@@ -997,6 +997,20 @@ export function DashboardPage() {
       {stats.state === "ready" && stats.data.carbonio_update && (
         <CarbonioUpdateBanner update={stats.data.carbonio_update} />
       )}
+      {stats.state === "ready" && stats.data.stuck_mail && (
+        <p role="alert" className="alert warn">
+          {t(
+            stats.data.stuck_mail.partial
+              ? "alerts.stuckMailPartial"
+              : "alerts.stuckMail",
+            {
+              count: stats.data.stuck_mail.count,
+              oldest: formatDate(stats.data.stuck_mail.oldest),
+            },
+          )}{" "}
+          <Link to="/monitoring">{t("alerts.seeQueue")}</Link>
+        </p>
+      )}
       {stats.state === "ready" && (stats.data.blacklisted?.length ?? 0) > 0 && (
         <p role="alert" className="alert error">
           {t("alerts.blacklisted", {

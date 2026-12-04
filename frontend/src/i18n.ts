@@ -2287,6 +2287,15 @@ export const resources = {
           "Mise à jour Carbonio CE disponible : {{count}} paquets à mettre à jour ({{list}}).",
         carbonioUpdateLists: "Liste des paquets du {{when}}.",
         carbonioUpdateHow: "Procédure de mise à jour",
+        stuckMail_one:
+          "{{count}} message bloqué depuis plus de 24 h dans la file d'attente (le plus ancien depuis le {{oldest}}).",
+        stuckMail_other:
+          "{{count}} messages bloqués depuis plus de 24 h dans la file d'attente (le plus ancien depuis le {{oldest}}).",
+        stuckMailPartial_one:
+          "Au moins {{count}} message bloqué depuis plus de 24 h dans la file d'attente (le plus ancien depuis le {{oldest}}).",
+        stuckMailPartial_other:
+          "Au moins {{count}} messages bloqués depuis plus de 24 h dans la file d'attente (le plus ancien depuis le {{oldest}}).",
+        seeQueue: "Voir la file d'attente",
         blacklisted:
           "Adresse(s) du serveur en liste noire : {{list}}. Des destinataires peuvent refuser vos messages.",
         seeAccounts: "Voir les comptes",
@@ -4645,6 +4654,15 @@ export const resources = {
           "Carbonio CE update available: {{count}} packages to update ({{list}}).",
         carbonioUpdateLists: "Package lists of {{when}}.",
         carbonioUpdateHow: "Update procedure",
+        stuckMail_one:
+          "{{count}} message stuck in the mail queue for more than 24 h (the oldest since {{oldest}}).",
+        stuckMail_other:
+          "{{count}} messages stuck in the mail queue for more than 24 h (the oldest since {{oldest}}).",
+        stuckMailPartial_one:
+          "At least {{count}} message stuck in the mail queue for more than 24 h (the oldest since {{oldest}}).",
+        stuckMailPartial_other:
+          "At least {{count}} messages stuck in the mail queue for more than 24 h (the oldest since {{oldest}}).",
+        seeQueue: "See the mail queue",
         blacklisted:
           "Server address(es) blacklisted: {{list}}. Recipients may refuse your messages.",
         seeAccounts: "See accounts",

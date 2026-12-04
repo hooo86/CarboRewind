@@ -869,3 +869,36 @@ def test_carbonio_update_on_the_dashboard(api: TestClient, engine: Engine) -> No
     up_to_date = {**update, "available": 0, "packages": []}
     agent.post("/services", {"services": [], "carbonio_update": up_to_date})
     assert api.get("/api/dashboard", headers=h).json()["carbonio_update"] is None
+
+
+def test_mail_stuck_in_the_queue_on_the_dashboard(api: TestClient, engine: Engine) -> None:
+    h = login(api, engine)
+    agent = enroll(api, h)
+
+    def stuck() -> dict[str, Any] | None:
+        return api.get("/api/dashboard", headers=h).json()["stuck_mail"]
+
+    before = (stuck() or {}).get("count", 0)
+    now = int(datetime.now(UTC).timestamp())
+    items = [
+        {"id": "AAAA11", "to": "a@example.com", "time": now - 30 * 3600, "reason": "timed out"},
+        {"id": "BBBB22", "to": "b@example.com", "time": now - 50 * 3600, "reason": "timed out"},
+        {"id": "CCCC33", "to": "c@example.com", "time": now - 3600, "reason": "timed out"},
+        {"id": "DDDD44", "to": "d@example.com", "time": None, "reason": ""},
+    ]
+    body = {
+        "services": [],
+        "queue": {"deferred": 60},
+        "queue_items": [
+            {"server": "mail.example.test", "queue": "deferred", "total": 60, "items": items}
+        ],
+    }
+    assert agent.post("/services", body).status_code == 200
+    shown = stuck()
+    assert shown is not None and shown["count"] == before + 2
+    assert shown["queues"] == ["deferred"] and shown["partial"] is True  # 60 > 4 listed
+    assert shown["oldest"] <= datetime.fromtimestamp(now - 50 * 3600, UTC).isoformat()
+    # Delivered (or deleted) since: the banner goes away.
+    body["queue_items"][0]["items"] = items[2:]
+    agent.post("/services", body)
+    assert (stuck() or {}).get("count", 0) == before
