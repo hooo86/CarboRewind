@@ -356,6 +356,18 @@ def test_cli_enroll_reports_errors(
     assert "error" in capsys.readouterr().err
 
 
+def test_cli_enroll_without_token_explains_what_to_paste(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Regression: an empty line used to reach the server and come back as an HTTP 422."""
+    import io
+
+    monkeypatch.setenv("CARBOREWIND_AGENT_API_URL", "https://127.0.0.1:9")
+    monkeypatch.setattr("sys.stdin", io.StringIO("\n"))
+    assert main(["enroll"]) == 2
+    assert "agent-create" in capsys.readouterr().err
+
+
 def test_tls_context_loads_client_certificate(tmp_path: Path) -> None:
     """Regression: the client certificate must be part of the TLS context itself."""
     from cryptography import x509

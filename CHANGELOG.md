@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- Agent : `carborewind-agent enroll` lancé sans jeton affiche maintenant une invite (« enrolment token … ») et, si la ligne est vide, explique quoi coller au lieu de renvoyer une erreur HTTP 422 du serveur.
+
 - Tableau de bord : le bandeau « Mise à jour Carbonio CE disponible » s'affichait comme un gros bouton bleu illisible ; il reprend la maquette (encadré ambre, nombre de paquets, date de vérification, ligne « paquet ancienne → nouvelle version », lien « Procédure de mise à jour » à droite) et s'ouvre toujours d'un clic pour le détail.
 - **Suppression des messages de la file d'attente.** Elle passe désormais par Postfix
   (`postsuper -d`, exécuté en root par le nouveau service `carborewind-ops`). Le nombre de

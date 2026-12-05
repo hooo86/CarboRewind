@@ -105,11 +105,20 @@ def enroll_command(args: argparse.Namespace) -> int:
 
     try:
         settings = AgentSettings()
-        token = (
-            Path(args.token_file).read_text().strip()
-            if args.token_file
-            else sys.stdin.readline().strip()
-        )
+        if args.token_file:
+            token = Path(args.token_file).read_text().strip()
+        else:
+            if sys.stdin.isatty():
+                print("enrolment token (from agent-create), then Enter: ", end="", file=sys.stderr)
+                sys.stderr.flush()
+            token = sys.stdin.readline().strip()
+        if not token:
+            print(
+                "error: no token given: paste the token printed by agent-create, or use"
+                " echo '<token>' | sudo carborewind-agent enroll",
+                file=sys.stderr,
+            )
+            return 2
         server_ca = Path(args.server_ca) if args.server_ca else settings.api_ca_file
         agent_id = enroll(settings, token, server_ca)
     except (ValidationError, ApiError, OSError, httpx.HTTPError) as exc:
