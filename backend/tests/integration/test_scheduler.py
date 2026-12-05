@@ -221,7 +221,11 @@ def test_tick_queues_due_backups_once(migrated: str, engine: Engine) -> None:
     with Session(engine) as s:
         jobs = s.scalars(select(Job).where(Job.policy_id == pid)).all()
         assert [j.account_id for j in jobs] == [a]
-        assert jobs[0].params == {"backup_type": "full"} and jobs[0].priority == 70
+        assert jobs[0].params == {
+            "backup_type": "full",
+            "run": f"policy:{pid}:20261118T0000",  # one alert for the slot
+        }
+        assert jobs[0].priority == 70
         # 01:00 in Algiers is 00:00 UTC.
         assert jobs[0].idempotency_key == f"policy:{pid}:20261118T0000:{a}"
         policy = s.get(Policy, pid)

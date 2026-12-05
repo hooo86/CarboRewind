@@ -1,0 +1,384 @@
+# Mise à jour de Carbonio CE (serveur mail.lnhc.dz)
+
+Procédure de mise à jour de Carbonio CE sur le serveur unique **mail.lnhc.dz** (192.168.8.40,
+Ubuntu). Un instantané de la VM garantit le retour arrière. La procédure intègre les leçons de
+la mise à jour 26.3.2 → 26.9.2 du 20 novembre 2026, et la remise en place automatique de la
+**personnalisation LNHC** (script `lnhc-branding.sh`).
+
+| Élément | Valeur |
+|---|---|
+| Serveur | mail.lnhc.dz — 192.168.8.40 |
+| Sauvegarde des boîtes | CarboRewind — vm-carborewind, 192.168.8.41 |
+| Durée d'intervention | 1 h à 1 h 30, dont 15 à 30 min de coupure de la messagerie |
+| Créneau conseillé | soir ou week-end, hors activité |
+| Retour arrière | restauration de l'instantané de la VM : 10 à 20 min |
+| Intervenant | administrateur système, accès root (sudo) au serveur |
+
+Toutes les commandes s'exécutent en root (`sudo -i`), sauf mention contraire. Ne jamais coller
+de mot de passe dans un ticket, un e-mail ou une discussion.
+
+## Savoir qu'une mise à jour est disponible
+
+Le **tableau de bord** de CarboRewind affiche le widget « Mise à jour Carbonio CE disponible »
+quand des paquets Carbonio peuvent être mis à jour. Il apparaît aussi quand le serveur
+principal et le serveur de secours n'ont pas la même version de Carbonio.
+
+- **Fermé**, il résume la situation par serveur, par exemple « 4 paquets sur mx1
+  (principal) ».
+- **Cliquez dessus** pour ouvrir le détail. Pour chaque serveur (principal et secours), il
+  affiche :
+  - la version de Carbonio installée ;
+  - les paquets à mettre à jour, avec la version installée et la nouvelle ;
+  - les **nouveautés** : les entrées du journal des modifications plus récentes que la version
+    installée (`apt-get changelog`). Si le dépôt de Zextras n'en publie pas pour un paquet,
+    consultez les notes de version de Zextras ;
+  - la date de la liste des paquets et un lien vers cette procédure.
+
+Une fois par heure, l'agent de chaque serveur Carbonio compare, pour chaque paquet `carbonio*`
+installé, la version en place avec celle qu'APT installerait (`apt-cache policy`). Il ne fait que
+lire : il ne lance jamais `apt update` ni aucune installation. Les listes de paquets sont celles
+qu'Ubuntu rafraîchit lui-même deux fois par jour (`apt-daily.timer`). Pour forcer une vérification
+tout de suite, lancer `sudo apt update` sur le serveur ; le bandeau se met à jour dans l'heure.
+
+## Serveur de secours : le mettre à jour aussi
+
+**Oui : chaque mise à jour de Carbonio se fait sur les deux serveurs**, le principal
+(mail.lnhc.dz) et le serveur de secours (voir « Serveur de secours »). Ils doivent garder la
+**même version** de Carbonio, pour deux raisons :
+
+- en cas de bascule, les utilisateurs retrouvent la même version (webmail, clients mobiles) ;
+- le rejeu des boîtes vers le secours suppose que les deux Carbonio ont le même comportement.
+
+Le widget du tableau de bord signale l'écart (« pas la même version de Carbonio ») tant que
+les deux serveurs ne sont pas alignés.
+
+**Ordre conseillé : le secours d'abord, comme répétition.**
+
+1. **Suspendre la réplication** : page Paramètres → Serveur de secours, désactiver le rejeu.
+2. **Mettre à jour le serveur de secours** avec toute cette procédure : instantané de la VM,
+   six étapes, contrôles et script `lnhc-branding.sh`. Les incidents se découvrent ainsi sans
+   coupure pour les utilisateurs. Notez-les et leurs corrections.
+3. **Contrôler le secours** : `zmcontrol status`, et vérifier que l'agent de secours répond
+   (page Agents, dernier contact récent).
+4. **Mettre à jour le serveur principal** dans le créneau prévu, en appliquant les corrections
+   notées à l'étape 2.
+5. **Réactiver la réplication** : Paramètres → Serveur de secours. Le rejeu reprend là où il
+   s'était arrêté, sans doublon.
+6. **Vérifier** que le widget du tableau de bord a disparu, ce qui veut dire que les deux
+   serveurs sont à jour et à la même version.
+
+Pour mettre à jour le secours seul, sans toucher au principal, suspendez aussi la réplication
+pendant l'intervention, puis réactivez-la.
+
+**Paquet de l'agent CarboRewind** : à chaque nouvelle version de l'agent, installez-la sur les
+**deux** serveurs Carbonio, d'abord le principal puis le secours, avec la même commande `dpkg -i`.
+Le serveur CarboRewind (vm-carborewind) se met toujours à jour **avant** les agents.
+
+## Personnalisation LNHC : installation une fois pour toutes
+
+Une mise à jour de Carbonio remplace `/opt/zextras/web` et efface la personnalisation LNHC :
+
+- le fond et le logo de la page de connexion ;
+- le logo du webmail ;
+- l'icône d'onglet ;
+- le titre « Messagerie LNHC » ;
+- la taille du logo et la couleur du bouton.
+
+Le script `lnhc-branding.sh` remet tout en place. Il ne refait que ce qui manque, on peut donc le
+lancer autant de fois qu'on veut. Il garde ses fichiers de référence hors de Carbonio, dans
+`/usr/local/share/lnhc-branding`.
+
+Une fois installé, un **déclencheur APT** (`/etc/apt/apt.conf.d/99lnhc-branding`) le relance
+**automatiquement après chaque installation ou mise à jour de paquets**. L'étape 6 de la mise à
+jour n'est donc qu'une vérification.
+
+Le paquet se trouve dans le dépôt CarboRewind, dans `deploy/carbonio/lnhc-branding/` :
+
+| Fichier | Rôle |
+|---|---|
+| `install.sh` | installe le script, les images et le déclencheur APT, puis applique la personnalisation |
+| `lnhc-branding.sh` | réapplique la personnalisation (détail plus bas) |
+| `wallpaper.jpg`, `login.png`, `inside_logo.png`, `favicon.*` | fond, logos et icônes LNHC |
+
+Le logo du webmail utilise aussi le script communautaire `carbonio_customLogo.sh`. Il n'est pas
+dans le dépôt. `install.sh` le prend dans le paquet ou dans `~/lnhc-login/` sur le serveur. S'il
+est absent, il affiche un avertissement.
+
+**Installation** (une seule fois, ou après une réinstallation du serveur). Depuis vm-carborewind :
+
+```bash
+scp -r ~/carborewind-m4/deploy/carbonio/lnhc-branding 192.168.8.40:/tmp/
+```
+
+Puis sur mail.lnhc.dz :
+
+```bash
+cd /tmp/lnhc-branding && sudo ./install.sh
+```
+
+**Utilisation** :
+
+```bash
+sudo lnhc-branding.sh            # applique et affiche ce qui est fait
+sudo lnhc-branding.sh --check    # dit seulement si quelque chose manque (« tout est en place »)
+sudo lnhc-branding.sh --quiet    # applique sans rien afficher (utilisé par le déclencheur APT)
+```
+
+Chaque passage est journalisé dans `/var/log/lnhc-branding.log`.
+
+Pour changer une image : la remplacer dans `/usr/local/share/lnhc-branding/`, puis lancer
+`sudo lnhc-branding.sh`.
+
+## Préparation (J-7 à J-1)
+
+La mise à jour ne se lance qu'une fois ces cinq points vérifiés.
+
+- [ ] **Version cible et notes de version.** Relever la version actuelle
+  (`su - zextras -c "zmcontrol -v"`) et les mises à jour proposées
+  (`apt update && apt list --upgradable 2>/dev/null | grep -i carbonio`). Lire le guide de mise
+  à jour Zextras de la version cible : paquets à ajouter, montée de PostgreSQL, saut de version
+  autorisé ou non.
+- [ ] **Essai sur un clone** (fortement conseillé) : cloner la VM sur un réseau isolé et y
+  dérouler la procédure, contrôles compris. Le serveur de secours de CarboRewind
+  (Paramètres › Serveur de secours) peut servir de clone, à condition de bloquer ses envois
+  sortants.
+- [ ] **Mot de passe du cluster (Carbonio Mesh)** : vérifier qu'il est lisible dans
+  `/var/lib/service-discover/password`. `pending-setups -a` le demande et refuse tout autre moyen
+  que la saisie au clavier.
+- [ ] **Accès à l'hyperviseur** : savoir prendre et restaurer seul un instantané de la VM
+  mail.lnhc.dz (VMware ou Veeam).
+- [ ] **Information des utilisateurs** : annoncer la date, l'heure et la durée de la coupure.
+  Préciser qu'après la mise à jour, une erreur « auth credentials have expired » se règle en
+  vidant le cache du navigateur ou en navigation privée.
+- [ ] **Personnalisation LNHC installée** : `sudo lnhc-branding.sh --check` répond « tout est en
+  place ». Sinon, installer le paquet (section précédente).
+
+## Sauvegardes avant intervention
+
+Trois sauvegardes, dans cet ordre, le jour même. Sans elles, pas de mise à jour.
+
+1. **Sauvegarde complète CarboRewind** : Tableau de bord → Sauvegarde manuelle → Tous les
+   domaines, type Complète → Lancer. Attendre que tous les jobs soient « réussi » dans **Jobs**.
+2. **Configuration de Carbonio** (Postfix compris), sur mail.lnhc.dz :
+
+   ```bash
+   D=/root/avant-maj-$(date +%Y%m%d-%H%M)
+   mkdir -p $D && tar czf $D/conf.tgz /opt/zextras/common/conf /opt/zextras/conf 2>/dev/null
+   su - zextras -c "postconf -n" > $D/postconf-n.txt
+   su - zextras -c "postconf -M" > $D/postconf-M.txt
+   grep -cE "smtp-amavis|:10025" $D/postconf-M.txt
+   echo "Sauvegarde : $D"
+   ```
+
+   Le chiffre affiché doit valoir **2 ou plus** : le circuit antivirus est présent. Le noter.
+3. **Instantané de la VM** mail.lnhc.dz, juste avant l'arrêt de Carbonio, nommé
+   `avant-maj-<version>-<date>`. Noter aussi l'heure de l'instantané : tout e-mail reçu ensuite
+   serait perdu en cas de retour arrière.
+
+## Mise à jour pas à pas
+
+Six étapes, dans l'ordre, sans en sauter. `pending-setups -a` et la restauration de `master.cf`
+sont les deux oublis qui ont bloqué l'envoi le 20 novembre.
+
+1. **Ouvrir une session protégée.** Une coupure SSH n'interrompt alors rien ; on reprend avec
+   `screen -r maj` :
+
+   ```bash
+   screen -S maj
+   ```
+
+2. **Arrêter Carbonio** :
+
+   ```bash
+   su - zextras -c "zmcontrol stop"
+   ```
+
+3. **Mettre à jour les paquets.** À toute question sur un fichier de configuration modifié,
+   répondre **N** (garder la version actuelle) :
+
+   ```bash
+   apt update && apt full-upgrade
+   ```
+
+   À la fin, le déclencheur APT relance `lnhc-branding.sh` tout seul.
+
+4. **Terminer la configuration.** Afficher le mot de passe du cluster et le copier :
+
+   ```bash
+   cat /var/lib/service-discover/password; echo
+   ```
+
+   Puis taper soi-même la commande suivante et coller le mot de passe à la demande (la saisie est
+   invisible) :
+
+   ```bash
+   pending-setups -a
+   ```
+
+   La relancer : elle doit répondre « There are no pending-setups to run ». Ne jamais lui passer
+   le mot de passe par un tube ou un fichier : elle exige un vrai terminal.
+
+5. **Vérifier le circuit antivirus de Postfix** avant de redémarrer :
+
+   ```bash
+   su - zextras -c "postconf -M" | grep -cE "smtp-amavis|:10025"
+   ```
+
+   Un résultat de **0** veut dire que la mise à jour a écrasé `master.cf`. Appliquer tout de suite
+   la correction « master.cf écrasé » (section Problèmes connus).
+
+6. **Vérifier la personnalisation LNHC, puis redémarrer** :
+
+   ```bash
+   lnhc-branding.sh --check || lnhc-branding.sh
+   reboot
+   ```
+
+## Contrôles après mise à jour
+
+La messagerie n'est rouverte aux utilisateurs que si les huit contrôles sont bons. Le contrôle
+technique tient en une commande, après le redémarrage :
+
+```bash
+D=$(ls -d /root/avant-maj-* | tail -1)
+su - zextras -c "zmcontrol -v"
+su - zextras -c "zmcontrol status" | grep -v Running
+systemctl list-units 'carbonio-*' --all --no-legend | grep -vE ' running| exited'
+su - zextras -c "postconf -M" | grep -cE "smtp-amavis|:10025"
+su - zextras -c "postconf" | grep -c 10031
+ss -ltn | grep -E ":(25|465|587|10025) "
+diff <(cut -c1-60 $D/postconf-M.txt) <(su - zextras -c "postconf -M" | cut -c1-60)
+lnhc-branding.sh --check
+```
+
+| Contrôle | Attendu | Sinon |
+|---|---|---|
+| Version | la version cible | relancer `pending-setups -a` |
+| `zmcontrol status` | aucun service « Stopped » | `zmcontrol start`, puis journaux |
+| Services `carbonio-*` | aucune ligne (rien en « auto-restart ») | « no healthy upstream » (Problèmes connus) |
+| Circuit antivirus | 2 ou plus | « master.cf écrasé » (Problèmes connus) |
+| Références à cbpolicyd (10031) | 0 si cbpolicyd est désactivé | « cbpolicyd » (Problèmes connus) |
+| Ports 25, 465, 587, 10025 | les 4 à l'écoute | « master.cf écrasé » |
+| Envoi interne, envoi externe, réception | les 3 aboutissent, depuis le webmail et Outlook | `postqueue -p` et `/var/log/carbonio.log` |
+| Page de connexion et webmail | fond, logo et bouton LNHC ; pièce jointe et Fichiers fonctionnent (fenêtre privée) | `lnhc-branding.sh` |
+
+Côté CarboRewind :
+
+- **Supervision** : aucun service arrêté, et dernier contact de l'agent de moins de 2 minutes.
+  Si la mise à jour a écrasé `master.cf`, Supervision affiche « circuit antivirus de Postfix
+  (envoi bloqué : vérifier master.cf) » et une alerte est envoyée (voir
+  [la supervision](monitoring.md)).
+- **Trafic mail** continue de recevoir des chiffres.
+
+## Problèmes connus et corrections
+
+Cinq incidents ont été vus lors de la mise à jour 26.3.2 → 26.9.2. Chacun a sa correction testée.
+
+### master.cf écrasé (envoi bloqué, « mail transport unavailable »)
+
+La mise à jour remplace `master.cf` par celui d'origine de Postfix : plus de `smtp-amavis`, ni de
+ports 465/587. Restaurer celui sauvegardé avant l'intervention :
+
+```bash
+D=$(ls -d /root/avant-maj-* | tail -1)
+cp -a /opt/zextras/common/conf/master.cf /opt/zextras/common/conf/master.cf.casse
+cd / && tar xzpf $D/conf.tgz opt/zextras/common/conf/master.cf \
+  && su - zextras -c "postfix check" && su - zextras -c "postfix reload" \
+  && su - zextras -c "postqueue -f"
+```
+
+Vérifier ensuite que le circuit antivirus vaut 2 ou plus, y compris après `zmcontrol restart`.
+Ne jamais recopier `master.cf.casse` : c'est le fichier défectueux.
+
+### cbpolicyd (envois refusés, « Starting cbpolicyd… Failed »)
+
+Postfix interroge cbpolicyd sur le port 10031. S'il ne tourne pas, chaque envoi est refusé. Il
+est désactivé à la LNHC, car les limites d'envoi sont gérées par CarboRewind :
+
+```bash
+su - zextras -c "zmprov ms mail.lnhc.dz -zimbraServiceEnabled cbpolicyd" \
+  && su - zextras -c "zmconfigdctl restart" && sleep 20 && su - zextras -c "zmmtactl restart"
+su - zextras -c "postconf" | grep -c 10031
+```
+
+Le dernier chiffre doit être 0. Dépannage immédiat si besoin :
+`su - zextras -c "zmcbpolicydctl start"`.
+
+### pending-setups : « incorrect key » ou « not a terminal »
+
+Le mot de passe du cluster doit être collé à la main dans un terminal interactif (étape 4). Il se
+trouve dans `/var/lib/service-discover/password`.
+
+### « no healthy upstream » dans le webmail
+
+Des services `carbonio-*` (files, message-dispatcher, tasks…) redémarrent en boucle : la
+configuration n'est pas terminée. Relancer `pending-setups -a`, puis
+`systemctl restart service-discover` et `su - zextras -c "zmcontrol restart"`.
+
+### « auth credentials have expired » à la connexion
+
+Le navigateur garde le cookie de l'ancienne session. Vider les cookies de mail.lnhc.dz ou utiliser
+la navigation privée. Si cela persiste, vérifier l'heure du serveur (`timedatectl`).
+
+### Personnalisation LNHC absente après la mise à jour
+
+`lnhc-branding.sh --check` liste ce qui manque. `sudo lnhc-branding.sh` le remet. Si le logo du
+webmail reste celui de Carbonio, le journal `/var/log/lnhc-branding.log` indique que le script
+communautaire ne reconnaît pas cette version de Carbonio. Le reste de la personnalisation (page
+de connexion, titre, icônes) est appliqué malgré tout.
+
+## Retour arrière
+
+On restaure l'instantané si l'envoi ou la réception ne fonctionne toujours pas 45 minutes après le
+redémarrage, corrections connues comprises.
+
+1. **Garder une trace avant de restaurer** : copier `/root/avant-maj-*`, la sortie du contrôle
+   technique et les 50 dernières lignes de `/var/log/carbonio.log` sur un autre poste, pour
+   comprendre et pour Zextras.
+2. **Restaurer l'instantané** `avant-maj-<version>-<date>` depuis VMware ou Veeam, puis démarrer
+   la VM.
+3. **Contrôler** avec la commande de la section Contrôles : ancienne version, services, circuit
+   antivirus, envoi et réception.
+4. **Vérifier l'heure du serveur** (`timedatectl`) : elle doit être synchronisée.
+5. **Dans CarboRewind, lancer une sauvegarde complète** de toutes les boîtes et la laisser finir.
+   Carbonio est revenu en arrière : sans elle, les sauvegardes incrémentales suivantes
+   manqueraient des messages.
+6. **Messages de la période perdue** : ceux sauvegardés par CarboRewind après l'heure de
+   l'instantané se restaurent depuis la fiche du compte, ou pour toutes les boîtes avec
+   **Restaurer toutes les boîtes** (page Sauvegardes, mode « dossiers d'origine », sans doublon).
+   Ceux restés en file d'attente sont perdus : les expéditeurs doivent les renvoyer.
+7. **Prévenir les utilisateurs** de vider le cache de leur navigateur.
+
+## Après l'intervention
+
+Ces actions se font dans les 24 heures. La procédure est ensuite mise à jour avec ce qui a été
+appris.
+
+- [ ] **Personnalisation LNHC** : `lnhc-branding.sh --check` doit répondre « tout est en place »
+  (sinon `lnhc-branding.sh`). Vérifier en navigation privée la page de connexion et le logo du
+  webmail.
+- [ ] **CarboRewind** : la sauvegarde planifiée suivante réussit ; Trafic mail et IP bloquées
+  continuent de recevoir des données.
+- [ ] **Serveur de secours** : à jour, à la même version que le principal, et réplication
+  réactivée. Le widget « Mise à jour Carbonio CE » ne s'affiche plus.
+- [ ] **Journal d'intervention** : date, version de départ et d'arrivée, durée de coupure,
+  incidents et corrections appliquées.
+- [ ] **Signalement à Zextras** si un défaut est confirmé (comme le `master.cf` écrasé), sur le
+  forum Carbonio.
+- [ ] **Supprimer l'instantané** après 7 jours sans incident : un instantané conservé ralentit la
+  VM et remplit le stockage.
+
+## Le script lnhc-branding.sh
+
+Copie du fichier `deploy/carbonio/lnhc-branding/lnhc-branding.sh` :
+
+<!-- include: deploy/carbonio/lnhc-branding/lnhc-branding.sh -->
+
+## Sources
+
+- [Upgrade to Carbonio CE 26.9.0 — Zextras Docs](https://docs.zextras.com/)
+- Upgrade from Previous Version — Zextras Docs
+- Upgrade from Older Versions — Zextras Docs
+- Upgrade Carbonio and Ubuntu — Zextras Docs
+- Release 26.9.0 — Carbonio Administration Guide
+- Mastering the upgrade process of Carbonio CE — Zextras Community

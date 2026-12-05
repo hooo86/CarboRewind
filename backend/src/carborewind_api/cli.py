@@ -10,10 +10,12 @@ from __future__ import annotations
 import argparse
 import asyncio
 import getpass
+import os
 import secrets
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import func, select, update
@@ -150,7 +152,7 @@ def _sessionmaker() -> tuple[Any, async_sessionmaker[Any]]:
     return engine, async_sessionmaker(engine, expire_on_commit=False)
 
 
-async def agent_create(name: str, hostname: str) -> tuple[str, str]:
+async def agent_create(name: str, hostname: str, role: str = "primary") -> tuple[str, str]:
     """Register an agent, or re-issue the token of one not enrolled yet.
 
     Returns (agent id, one-time enrolment token). Refuses to touch an agent that is
@@ -170,7 +172,7 @@ async def agent_create(name: str, hostname: str) -> tuple[str, str]:
                 )
             action = "agent.token.reissue" if agent is not None else "agent.create"
             if agent is None:
-                agent = Agent(name=name, hostname=hostname, status=AgentStatus.PENDING)
+                agent = Agent(name=name, hostname=hostname, status=AgentStatus.PENDING, role=role)
                 db.add(agent)
             agent.hostname = hostname
             agent.enrollment_token_hash = token_digest(token)
@@ -205,6 +207,15 @@ async def backup_request(email: str, full: bool) -> str:
             if account is None:
                 raise SystemExit(f"unknown account {email} (has the agent synced the inventory?)")
             backup_type = BackupType.FULL if full else BackupType.INCREMENTAL
+            pending = await db.scalar(
+                select(Job.id).where(
+                    Job.kind == JobKind.BACKUP,
+                    Job.status.in_([JobStatus.QUEUED, JobStatus.RUNNING]),
+                    Job.account_id == account.id,
+                )
+            )
+            if pending is not None:
+                raise SystemExit(f"a backup of {email} is already queued or running ({pending})")
             job = Job(
                 kind=JobKind.BACKUP,
                 status=JobStatus.QUEUED,
@@ -237,7 +248,12 @@ async def run_scheduler(interval: float, once: bool) -> int:
     from .scheduler import log as scheduler_log
     from .scheduler import run_forever, tick
 
-    configure_logging(get_settings().log_level)
+    settings = get_settings()
+    configure_logging(
+        settings.log_level,
+        settings.redis_url.get_secret_value() if settings.redis_url else None,
+        "scheduler",
+    )
     engine, factory = _sessionmaker()
     try:
         if once:
@@ -261,6 +277,52 @@ async def run_scheduler(interval: float, once: bool) -> int:
         await engine.dispose()
 
 
+def _restore_key() -> str:
+    """The private key of the server backups: CARBOREWIND_RESTORE_KEY, else stdin (piped)
+    or a hidden prompt. Never an argument: it would show in the process list."""
+    value = os.environ.get("CARBOREWIND_RESTORE_KEY", "")
+    if value:
+        return value
+    if sys.stdin.isatty():
+        return getpass.getpass("Clé de restauration (crsbk1_…) : ")
+    return sys.stdin.readline()
+
+
+def _server_restore(step: str, path: Path, dest: Path | None) -> int:
+    from . import server_backup
+
+    try:
+        if step == "load":
+            settings = get_settings()
+            if settings.database_url is None:
+                print("error: CARBOREWIND_DATABASE_URL is not set", file=sys.stderr)
+                return 1
+            counts = server_backup.load(
+                path, settings.database_url.get_secret_value(), settings.pki_dir
+            )
+            print(f"database restored: {sum(counts.values())} row(s) in {len(counts)} table(s)")
+            return 0
+        key = _restore_key()
+        if step == "verify":
+            private = server_backup.parse_private(key)
+            with path.open("rb") as source:
+                size = sum(len(c) for c in server_backup.decrypt(source, private))
+            print(f"archive OK: {size} byte(s) of compressed content, key accepted")
+            return 0
+        if dest is None:
+            print("error: unpack needs a destination directory", file=sys.stderr)
+            return 2
+        manifest = server_backup.unpack(path, key, dest)
+        print(
+            f"archive of {manifest['created_at']} (schema {manifest['revision']}) "
+            f"unpacked into {dest}"
+        )
+        return 0
+    except (server_backup.ServerBackupError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="carborewind-api")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -279,12 +341,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     agent = sub.add_parser("agent-create", help="register an agent, print its enrolment token")
     agent.add_argument("name")
     agent.add_argument("hostname")
+    agent.add_argument(
+        "--role",
+        choices=("primary", "standby"),
+        default="primary",
+        help="standby: agent of the clone kept in line for a disaster (never backs up)",
+    )
+    restore = sub.add_parser(
+        "server-restore", help="restore the CarboRewind server from an encrypted archive"
+    )
+    restore.add_argument("step", choices=("verify", "unpack", "load"))
+    restore.add_argument("path", help="archive (verify, unpack) or unpacked directory (load)")
+    restore.add_argument("dest", nargs="?", help="unpack: directory to create")
     backup = sub.add_parser("backup", help="queue a backup of one account")
     backup.add_argument("email")
     backup.add_argument("--full", action="store_true", help="force a full backup")
     args = parser.parse_args(argv)
     if args.command == "agent-create":
-        agent_id, token = asyncio.run(agent_create(args.name, args.hostname))
+        agent_id, token = asyncio.run(agent_create(args.name, args.hostname, args.role))
         print(
             f"agent {agent_id} registered; one-time enrolment token (valid "
             f"{get_settings().agent_enrollment_minutes} min):\n{token}"
@@ -297,6 +371,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return asyncio.run(run_scheduler(args.interval, args.once))
     if args.command == "audit-verify":
         return asyncio.run(audit_verify())
+    if args.command == "server-restore":
+        return _server_restore(args.step, Path(args.path), Path(args.dest) if args.dest else None)
     if args.command == "pki-init":
         directory = get_settings().pki_dir
         try:

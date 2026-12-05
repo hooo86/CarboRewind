@@ -41,7 +41,12 @@ services:
       # CARBOREWIND_AGENT_PROXY_SECRET instead (see nginx/carborewind.conf.template).
       CARBOREWIND_AGENT_PROXY_IPS: "[]"
       FORWARDED_ALLOW_IPS: "*"
-    volumes: [pki:/var/lib/carborewind/pki]
+    volumes:
+      - pki:/var/lib/carborewind/pki
+      # Copy of .env and tls/ (install-server.sh), included in the encrypted server backup.
+      - ./server-state:/etc/carborewind-server:ro
+      # Agent package for Reconstruction (the page checks it is there).
+      - ./agent-dist:/opt/carborewind/agent-dist:ro
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -57,10 +62,15 @@ services:
       CARBOREWIND_ENVIRONMENT: production
       CARBOREWIND_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       CARBOREWIND_REDIS_URL: redis://redis:6379/0
+    volumes:
+      # Reconstruction: the agent package to install on the new VM, and the HTTPS
+      # authority the new agent must trust.
+      - ./agent-dist:/opt/carborewind/agent-dist:ro
+      - ./server-state:/etc/carborewind-server:ro
     depends_on:
       db: { condition: service_healthy }
       api: { condition: service_healthy }
-    # egress: outbound SMTP for notifications.
+    # egress: outbound SMTP for notifications, SSH to the new VM (Reconstruction).
     networks: [backend, egress]
 
   frontend:

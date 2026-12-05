@@ -37,8 +37,60 @@ dépôt chiffré de l'agent et réécrit les éléments choisis dans une boîte 
 - Points de reprise tous les 50 éléments : un job relancé ne réinjecte pas les messages déjà écrits.
 - Audit : `restore.request`, `restore.dry_run`, `restore.complete` (source, snapshot, mode, compteurs).
 
+## Restauration en masse (plusieurs boîtes en une action)
+
+- Page **Sauvegardes** : **Restaurer toutes les boîtes (N)**.
+- Page **Comptes**, avec une recherche ou des filtres : **Restaurer le résultat (N)**.
+- Page **Comptes**, barre de sélection : **Restaurer la sélection**.
+
+Le formulaire demande :
+
+- le **mode**. Par défaut, **dans les dossiers d'origine** : seuls les éléments manquants sont
+  recréés, sans doublon et sans rien écraser. L'autre choix est un nouveau dossier daté ;
+- une **date limite** facultative. Chaque boîte part de sa dernière sauvegarde prise au plus
+  tard à cette date ; vide, de la plus récente ;
+- une **simulation** facultative.
+
+Avant de lancer la restauration, un **message de confirmation** rappelle le nombre de boîtes et
+le mode choisi.
+
+Le serveur crée **une tâche de restauration par boîte**, partant de sa dernière sauvegarde
+complète ou partielle, jamais d'une sauvegarde expirée. Il n'en crée pas pour :
+
+- les boîtes sans sauvegarde utilisable ;
+- les boîtes ayant déjà une restauration en cours ;
+- les boîtes hors des droits `restore:run` de l'utilisateur.
+
+Le résultat donne les nombres de chaque catégorie.
+
+Les tâches d'un même lot partagent un `params.run` (`restore:<uuid>`). Une boîte en échec ou
+incomplète n'envoie pas d'alerte à elle seule. Quand tout le lot est terminé, le planificateur
+envoie **un seul** message `restore_run` qui récapitule les boîtes réussies, incomplètes et en
+échec, avec les erreurs regroupées.
+
+API : `POST /api/restores/bulk`. Corps : `account_ids`, `emails`, ou `q` + `filters` (comme la
+liste des comptes), `before`, `mode` (`original` par défaut) et `dry_run`. L'action est inscrite
+au journal d'audit sous `restore.bulk`.
+
 ## Limites actuelles
 
 - Pas encore de restauration d'un **compte supprimé** dans un compte recréé (prochaine étape) ; il peut
   déjà servir de source vers un autre compte existant.
 - Pas de mode « écraser » : on ne remplace jamais un élément existant.
+
+
+## Test de restauration automatique
+
+**Paramètres → Test de restauration** ; résultats dans **Supervision**.
+
+* À chaque passage (planification cron, le samedi à 3 h 45 par défaut, ou « Lancer un test
+  maintenant ») : un compte actif ayant une sauvegarde est tiré au hasard, puis N messages
+  (20 par défaut) de sa dernière sauvegarde, également au hasard.
+* Ils sont **réellement** restaurés par l'agent dans une **boîte de test** dédiée (jamais la boîte
+  source), dans un dossier « Test de restauration <date> » : lecture du dépôt, déchiffrement,
+  écriture dans Carbonio, comme une restauration demandée par un utilisateur.
+* Le test réussit si tous les messages tirés ont été restaurés. Sinon, ou si le job échoue,
+  l'alerte `restore_test_failed` part (e-mail et Telegram).
+* Avec « Supprimer le dossier de test », l'agent efface ce dossier après le test pour ne pas
+  remplir la boîte de test.
+* Créer d'abord dans Carbonio une boîte dédiée, par exemple `test-restauration@domaine`.

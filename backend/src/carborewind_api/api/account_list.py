@@ -19,14 +19,18 @@ Only whitelisted fields can be filtered or sorted on; values are bound parameter
 
 from __future__ import annotations
 
+import csv
+import enum
+import io
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel
+from pydantic import Field as PydanticField
 from sqlalchemy import (
     Boolean,
     ColumnElement,
@@ -45,12 +49,17 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import aliased
 
+from .. import audit
 from ..authz import Permission
 from ..db.models import (
     Account,
+    AccountList,
+    AccountListMember,
     AccountStatus,
     BackupType,
     Domain,
+    OrgUnit,
+    Outcome,
     Policy,
     PolicyAccount,
     Snapshot,
@@ -58,7 +67,8 @@ from ..db.models import (
     TargetType,
 )
 from .accounts import latest_snapshots
-from .deps import DbSession, Principal, require
+from .agent import PROFILE_FIELDS
+from .deps import DbSession, Principal, client_ip, require
 from .schemas import MAX_PAGE, Page
 
 router = APIRouter(tags=["accounts"])
@@ -90,9 +100,20 @@ def _covering_policies() -> Any:
                 and_(Policy.target_type == TargetType.ACCOUNT, Policy.target_id == Account.id),
                 and_(
                     Policy.target_type == TargetType.ACCOUNTS,
-                    exists().where(
+                    exists()
+                    .where(
                         PolicyAccount.policy_id == Policy.id, PolicyAccount.account_id == Account.id
-                    ),
+                    )
+                    .correlate(Policy, Account),
+                ),
+                and_(
+                    Policy.target_type == TargetType.LIST,
+                    exists()
+                    .where(
+                        AccountListMember.list_id == Policy.target_id,
+                        AccountListMember.account_id == Account.id,
+                    )
+                    .correlate(Policy, Account),
                 ),
             ),
         )
@@ -120,6 +141,20 @@ def _snapshot_count() -> ColumnElement[Any]:
     )
 
 
+def _protected_24h() -> ColumnElement[Any]:
+    """A complete snapshot taken in the last 24 hours (the dashboard's "protected")."""
+    snap = aliased(Snapshot)
+    return exists().where(
+        snap.account_id == Account.id,
+        snap.status == SnapshotStatus.COMPLETE,
+        snap.taken_at >= func.now() - timedelta(hours=24),
+    )
+
+
+def _profile_field(name: str) -> Field:
+    return Field("text", lambda s: Account.profile[name].astext)
+
+
 FIELDS: dict[str, Field] = {
     "email": Field("text", lambda s: Account.email),
     "display_name": Field("text", lambda s: Account.display_name),
@@ -136,6 +171,9 @@ FIELDS: dict[str, Field] = {
     "last_login_at": Field("date", lambda s: Account.last_login_at),
     "carbonio_created_at": Field("date", lambda s: Account.carbonio_created_at),
     "last_seen_at": Field("date", lambda s: Account.last_seen_at),
+    "password_changed_at": Field("date", lambda s: Account.password_changed_at),
+    "password_expires_at": Field("date", lambda s: Account.password_expires_at),
+    "password_must_change": Field("boolean", lambda s: Account.password_must_change),
     "last_backup_at": Field("date", lambda s: s.taken_at),
     "last_backup_status": Field("choice", lambda s: s.status),
     "last_backup_type": Field("choice", lambda s: s.backup_type),
@@ -151,6 +189,17 @@ FIELDS: dict[str, Field] = {
         ),
     ),
     "has_policy": Field("boolean", lambda s: exists(_covering_policies())),
+    "protected_24h": Field("boolean", lambda s: _protected_24h()),
+    "org_unit": Field(
+        "text",
+        lambda s: (
+            select(OrgUnit.name)
+            .where(OrgUnit.id == Account.org_unit_id)
+            .correlate(Account)
+            .scalar_subquery()
+        ),
+    ),
+    **{name: _profile_field(name) for name in PROFILE_FIELDS},
 }
 
 OPERATORS: dict[FieldType, set[str]] = {
@@ -171,10 +220,70 @@ def _bad(message: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, message)
 
 
+def _list_filter(op: str, value: str) -> ColumnElement[bool]:
+    """``list:in:<id>,<id>`` / ``list:not_in:…``: members of the account lists."""
+    if op not in ("in", "not_in"):
+        raise _bad(f"operator {op!r} not allowed on list")
+    try:
+        ids = [uuid.UUID(v) for v in value.split(",") if v]
+    except ValueError as exc:
+        raise _bad(f"invalid list id: {value!r}") from exc
+    if not ids:
+        raise _bad("no value for list")
+    member = exists().where(
+        AccountListMember.account_id == Account.id, AccountListMember.list_id.in_(ids)
+    )
+    return member if op == "in" else ~member
+
+
+def org_descendants(ids: list[uuid.UUID]) -> Any:
+    """Subquery: these structures and every structure below them (recursive)."""
+    tree = select(OrgUnit.id).where(OrgUnit.id.in_(ids)).cte("org_tree", recursive=True)
+    child = aliased(OrgUnit)
+    tree = tree.union_all(select(child.id).where(child.parent_id == tree.c.id))
+    return select(tree.c.id)
+
+
+def _path(units: dict[uuid.UUID, OrgUnit], unit_id: uuid.UUID | None) -> list[str]:
+    """Names from the top structure down to this one."""
+    path: list[str] = []
+    seen: set[uuid.UUID] = set()
+    while unit_id is not None and unit_id in units and unit_id not in seen:
+        seen.add(unit_id)
+        path.append(units[unit_id].name)
+        unit_id = units[unit_id].parent_id
+    return list(reversed(path))
+
+
+def _org_filter(op: str, value: str) -> ColumnElement[bool]:
+    """``org:under:<id>`` (the structure and all below it), ``org:not_under:…``,
+    ``org:in:<id>,<id>`` (exactly), ``org:set`` / ``org:not_set`` (assigned or not)."""
+    if op == "set":
+        return Account.org_unit_id.is_not(None)
+    if op == "not_set":
+        return Account.org_unit_id.is_(None)
+    if op not in ("under", "not_under", "in"):
+        raise _bad(f"operator {op!r} not allowed on org")
+    try:
+        ids = [uuid.UUID(v) for v in value.split(",") if v]
+    except ValueError as exc:
+        raise _bad(f"invalid structure id: {value!r}") from exc
+    if not ids:
+        raise _bad("no value for org")
+    if op == "in":
+        return Account.org_unit_id.in_(ids)
+    inside = Account.org_unit_id.in_(org_descendants(ids))
+    return inside if op == "under" else or_(~inside, Account.org_unit_id.is_(None))
+
+
 def parse_filter(raw: str, snap: Any, now: datetime) -> ColumnElement[bool]:
     """``field:operator[:value]`` -> SQL condition (raises 422 on anything unknown)."""
     name, _, rest = raw.partition(":")
     op, _, value = rest.partition(":")
+    if name == "list":
+        return _list_filter(op, value)
+    if name == "org":
+        return _org_filter(op, value)
     field = FIELDS.get(name)
     if field is None:
         raise _bad(f"unknown filter field {name!r}")
@@ -242,12 +351,59 @@ class AccountListItem(BaseModel):
     last_login_at: datetime | None
     carbonio_created_at: datetime | None
     last_seen_at: datetime | None
+    password_changed_at: datetime | None = None
+    password_expires_at: datetime | None = None
+    password_must_change: bool = False
     last_backup_at: datetime | None
     last_backup_status: SnapshotStatus | None
     last_backup_type: BackupType | None
     snapshot_count: int
     stored_bytes: int | None
     policies: list[str]
+    # Account lists (menu Listes) the account belongs to.
+    lists: list[str] = PydanticField(default_factory=list)
+    # Structure of the organisation, and its path from the top (DR Centre, then Unité Koléa).
+    org_unit_id: uuid.UUID | None = None
+    org_unit: str | None = None
+    org_path: list[str] = PydanticField(default_factory=list)
+    # Carbonio profile: title, company, department, phone, mobile, city…
+    profile: dict[str, str] = PydanticField(default_factory=dict)
+
+
+def _conditions(principal: Principal, q: str | None, f: list[str]) -> list[ColumnElement[bool]]:
+    """WHERE clauses shared by the list and the groups: scope, search, filters."""
+    now = datetime.now(UTC)
+    where: list[ColumnElement[bool]] = []
+    scope = principal.access.domains(Permission.INVENTORY_READ)
+    if scope is not None:
+        where.append(Account.domain_id.in_(scope))
+    if not any(item.startswith("status:") for item in f):
+        where.append(Account.status != AccountStatus.DELETED)  # unless asked for explicitly
+    if q:
+        pattern = _like_literal(q)
+        where.append(
+            or_(
+                func.lower(Account.email).like(pattern, escape="\\"),
+                func.lower(func.coalesce(Account.display_name, "")).like(pattern, escape="\\"),
+                func.lower(cast(Account.aliases, Text)).like(pattern, escape="\\"),
+                func.lower(cast(Account.profile, Text)).like(pattern, escape="\\"),
+            )
+        )
+    where.extend(parse_filter(item, Snapshot, now) for item in f)
+    return where
+
+
+def matching_ids(principal: Principal, q: str | None, f: list[str]) -> Any:
+    """``SELECT account id, domain id`` of the accounts matching a search of the list (with
+    the joins the filters need)."""
+    latest = latest_snapshots().subquery()
+    return (
+        select(Account.id, Account.domain_id)
+        .join(Domain, Domain.id == Account.domain_id)
+        .outerjoin(latest, latest.c.account_id == Account.id)
+        .outerjoin(Snapshot, and_(Snapshot.account_id == Account.id, Snapshot.seq == latest.c.seq))
+        .where(*_conditions(principal, q, f))
+    )
 
 
 @router.get("/api/accounts", response_model=Page[AccountListItem])
@@ -266,28 +422,11 @@ async def list_all_accounts(
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> Page[AccountListItem]:
-    f = f or []
-    now = datetime.now(UTC)
-    latest = latest_snapshots().subquery()
-    snap = Snapshot
-    where: list[ColumnElement[bool]] = []
-    scope = principal.access.domains(Permission.INVENTORY_READ)
-    if scope is not None:
-        where.append(Account.domain_id.in_(scope))
-    if not any(item.startswith("status:") for item in f):
-        where.append(Account.status != AccountStatus.DELETED)  # unless asked for explicitly
-    if q:
-        pattern = _like_literal(q)
-        where.append(
-            or_(
-                func.lower(Account.email).like(pattern, escape="\\"),
-                func.lower(func.coalesce(Account.display_name, "")).like(pattern, escape="\\"),
-                func.lower(cast(Account.aliases, Text)).like(pattern, escape="\\"),
-            )
-        )
-    where.extend(parse_filter(item, snap, now) for item in f)
+    where = _conditions(principal, q, f or [])
     if sort not in FIELDS:
         raise _bad(f"cannot sort on {sort!r}")
+    snap = Snapshot
+    latest = latest_snapshots().subquery()
     sort_col = FIELDS[sort].expr(snap)
     ordering = sort_col.desc().nulls_last() if order == "desc" else sort_col.asc().nulls_last()
 
@@ -302,6 +441,13 @@ async def list_all_accounts(
             .with_only_columns(func.array_agg(Policy.name))
             .scalar_subquery()
             .label("policies"),
+            select(func.array_agg(AccountList.name))
+            .select_from(AccountListMember)
+            .join(AccountList, AccountList.id == AccountListMember.list_id)
+            .where(AccountListMember.account_id == Account.id)
+            .correlate(Account)
+            .scalar_subquery()
+            .label("lists"),
         )
         .join(Domain, Domain.id == Account.domain_id)
         .outerjoin(latest, latest.c.account_id == Account.id)
@@ -310,8 +456,9 @@ async def list_all_accounts(
     )
     total = await db.scalar(select(func.count()).select_from(base.subquery()))
     rows = await db.execute(base.order_by(ordering, Account.email).limit(limit).offset(offset))
+    units = {u.id: u for u in await db.scalars(select(OrgUnit))}
     items = []
-    for account, domain_name, s, usage, count, policies in rows:
+    for account, domain_name, s, usage, count, policies, lists in rows:
         items.append(
             AccountListItem(
                 id=account.id,
@@ -331,21 +478,104 @@ async def list_all_accounts(
                 last_login_at=account.last_login_at,
                 carbonio_created_at=account.carbonio_created_at,
                 last_seen_at=account.last_seen_at,
+                password_changed_at=account.password_changed_at,
+                password_expires_at=account.password_expires_at,
+                password_must_change=account.password_must_change,
                 last_backup_at=s.taken_at if s else None,
                 last_backup_status=s.status if s else None,
                 last_backup_type=s.backup_type if s else None,
                 snapshot_count=int(count or 0),
                 stored_bytes=s.size_bytes if s else None,
                 policies=sorted(p for p in (policies or []) if p),
+                lists=sorted(x for x in (lists or []) if x),
+                org_unit_id=account.org_unit_id,
+                org_unit=units[account.org_unit_id].name if account.org_unit_id in units else None,
+                org_path=_path(units, account.org_unit_id),
+                profile=dict(account.profile or {}),
             )
         )
     return Page(items=items, total=total or 0, limit=limit, offset=offset)
+
+
+# Fields the list can be grouped by (Odoo "Group by"); dates are grouped by month.
+GROUPABLE = [
+    "org_unit",
+    "domain",
+    "status",
+    "cos",
+    "is_admin",
+    "has_policy",
+    "policy",
+    "last_backup_status",
+    "last_backup_type",
+    "last_backup_at",
+    "last_login_at",
+    "carbonio_created_at",
+    "password_expires_at",
+    "company",
+    "department",
+    "title",
+    "city",
+    "state",
+    "country",
+]
+
+
+class AccountGroup(BaseModel):
+    value: str | None
+    count: int
+    used_bytes: int
+    stored_bytes: int
+
+
+@router.get("/api/accounts/groups", response_model=list[AccountGroup])
+async def account_groups(
+    principal: Reader,
+    db: DbSession,
+    group_by: Annotated[str, Query(max_length=64)],
+    q: Annotated[str | None, Query(max_length=320)] = None,
+    f: Annotated[list[str] | None, Query(max_length=50)] = None,
+) -> list[AccountGroup]:
+    """Accounts counted per value of one field, with the same search and filters as the
+    list. A date is grouped by month ("2026-03"); an empty value is ``null``."""
+    if group_by not in GROUPABLE:
+        raise _bad(f"cannot group by {group_by!r}")
+    field = FIELDS[group_by]
+    col = field.expr(Snapshot)
+    if field.type == "date":
+        key: ColumnElement[Any] = func.to_char(func.date_trunc("month", col), "YYYY-MM")
+    elif field.type == "text":
+        key = func.nullif(cast(col, Text), "")
+    else:
+        key = cast(col, Text)
+    latest = latest_snapshots().subquery()
+    query = (
+        select(
+            key.label("value"),
+            func.count(),
+            func.coalesce(func.sum(Account.used_bytes), 0),
+            func.coalesce(func.sum(Snapshot.size_bytes), 0),
+        )
+        .select_from(Account)
+        .join(Domain, Domain.id == Account.domain_id)
+        .outerjoin(latest, latest.c.account_id == Account.id)
+        .outerjoin(Snapshot, and_(Snapshot.account_id == Account.id, Snapshot.seq == latest.c.seq))
+        .where(*_conditions(principal, q, f or []))
+        .group_by(key)
+        .order_by(key.asc().nulls_last())
+        .limit(500)
+    )
+    return [
+        AccountGroup(value=v, count=n, used_bytes=int(used), stored_bytes=int(stored))
+        for v, n, used, stored in await db.execute(query)
+    ]
 
 
 class Facets(BaseModel):
     domains: list[dict[str, Any]]
     cos: list[str]
     fields: dict[str, FieldType]
+    groupable: list[str] = GROUPABLE
 
 
 @router.get("/api/accounts/facets", response_model=Facets)
@@ -361,4 +591,135 @@ async def account_facets(principal: Reader, db: DbSession) -> Facets:
         domains=[{"id": str(i), "name": n} for i, n in await db.execute(domains)],
         cos=[c for c in await db.scalars(cos) if c],
         fields={name: field.type for name, field in FIELDS.items()},
+    )
+
+
+# ------------------------------------------------------------------ export (« Exporter »)
+
+MAX_EXPORT = 50_000
+
+
+class ExportColumn(BaseModel):
+    key: str = PydanticField(max_length=64)
+    label: str = PydanticField(default="", max_length=120)
+
+
+class AccountExport(BaseModel):
+    q: str | None = PydanticField(default=None, max_length=320)
+    filters: list[str] = PydanticField(default_factory=list, max_length=50)
+    sort: str = "email"
+    order: Literal["asc", "desc"] = "asc"
+    columns: list[ExportColumn] = PydanticField(min_length=1, max_length=80)
+    format: Literal["xlsx", "csv"] = "xlsx"
+
+
+def _cell(item: dict[str, Any], key: str) -> Any:
+    """A spreadsheet value: sizes in MB, dates without seconds, lists joined."""
+    value = item.get(key) if key in item else (item.get("profile") or {}).get(key)
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value)
+    if isinstance(value, bool):
+        return "oui" if value else "non"
+    if isinstance(value, datetime):
+        return value.astimezone(UTC).strftime("%Y-%m-%d %H:%M")
+    if isinstance(value, enum.Enum):
+        return str(value.value)
+    if key.endswith("_bytes") and isinstance(value, int):
+        return round(value / 1_048_576, 1)
+    return value
+
+
+def _text(value: Any) -> str:
+    """No formula injection when the file is opened in a spreadsheet."""
+    text = "" if value is None else str(value).replace("\r", " ").replace("\n", " ")
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t") else text
+
+
+def _header(column: ExportColumn) -> str:
+    label = column.label.strip() or column.key
+    return f"{label} (Mo)" if column.key.endswith("_bytes") else label
+
+
+@router.post("/api/accounts/export")
+async def export_accounts(
+    body: AccountExport, principal: Reader, db: DbSession, request: Request
+) -> Response:
+    """The accounts of the list as filtered on screen, with its visible columns."""
+    known = set(AccountListItem.model_fields) | set(PROFILE_FIELDS)
+    columns = [c for c in body.columns if c.key in known and c.key not in ("id", "profile")]
+    if not columns:
+        raise _bad("no exportable column")
+    rows: list[list[Any]] = []
+    total = 0
+    while len(rows) < MAX_EXPORT:
+        page = await list_all_accounts(
+            principal,
+            db,
+            request,
+            q=body.q,
+            f=body.filters,
+            sort=body.sort,
+            order=body.order,
+            limit=MAX_PAGE,
+            offset=len(rows),
+        )
+        total = page.total
+        for item in page.items:
+            fields = item.model_dump()
+            rows.append([_cell(fields, c.key) for c in columns])
+        if len(page.items) < MAX_PAGE:
+            break
+    rows = rows[:MAX_EXPORT]
+    headers = [_header(c) for c in columns]
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M")
+    if body.format == "csv":
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, delimiter=";")
+        writer.writerow(headers)
+        writer.writerows([[_text(v) for v in r] for r in rows])
+        data = ("﻿" + buffer.getvalue()).encode()
+        media = "text/csv; charset=utf-8"
+    else:
+        from openpyxl import Workbook  # heavy import, only when needed
+
+        workbook = Workbook()
+        sheet = workbook.active
+        assert sheet is not None  # noqa: S101 - a new workbook has one sheet
+        sheet.title = "Comptes"
+        sheet.append(headers)
+        for r in rows:
+            sheet.append([v if isinstance(v, int | float) else _text(v) for v in r])
+        sheet.freeze_panes = "A2"
+        sheet.auto_filter.ref = sheet.dimensions
+        for idx, header in enumerate(headers, start=1):
+            letter = sheet.cell(row=1, column=idx).column_letter
+            sheet.column_dimensions[letter].width = min(48, max(12, len(header) + 4))
+        out = io.BytesIO()
+        workbook.save(out)
+        data = out.getvalue()
+        media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    await audit.record(
+        db,
+        action="accounts.export",
+        outcome=Outcome.SUCCESS,
+        actor_id=str(principal.user.id),
+        actor_name=principal.user.username,
+        source_ip=client_ip(request),
+        details={
+            "rows": len(rows),
+            "total": total,
+            "format": body.format,
+            "q": body.q,
+            "filters": body.filters,
+            "columns": [c.key for c in columns],
+        },
+    )
+    return Response(
+        data,
+        media_type=media,
+        headers={
+            "Content-Disposition": f'attachment; filename="comptes-{stamp}.{body.format}"',
+            "X-Contacts-Count": str(len(rows)),
+            "Cache-Control": "no-store",
+        },
     )
