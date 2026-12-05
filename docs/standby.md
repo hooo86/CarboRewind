@@ -78,7 +78,7 @@ retard d'environ 30 minutes, programmez une sauvegarde incrémentale toutes les 
    Oubliez son certificat :
 
    ```bash
-   sudo rm -f /etc/carborewind/agent.crt /etc/carborewind/agent.key
+   sudo rm -f /var/lib/carborewind/tls/agent.crt /var/lib/carborewind/tls/agent.key
    ```
 
    Videz la file Postfix copiée (sinon ces messages partiraient une seconde fois) :
