@@ -60,7 +60,14 @@ retard d'environ 30 minutes, programmez une sauvegarde incrémentale toutes les 
    réseau du clone, **décochez « Connecter à la mise sous tension »**. Le clone ne doit pas
    apparaître sur le réseau avec l'IP et le certificat d'agent du serveur principal.
 
-3. **Démarrez le clone sans réseau**, puis, dans la console ESXi :
+3. **Démarrez le clone sans réseau**, puis, dans la console ESXi, arrêtez d'abord
+   Carbonio. Sans réseau, mailboxd ne joint pas LDAP et écrit une trace d'erreur en boucle
+   dans `/opt/zextras/log/mailbox.log` : plusieurs centaines de Go en une journée, jusqu'à
+   remplir le disque.
+
+   ```bash
+   sudo su - zextras -c "zmcontrol stop"
+   ```
 
    Arrêtez l'agent copié, qui porte l'identité de l'agent principal :
 
@@ -95,11 +102,25 @@ retard d'environ 30 minutes, programmez une sauvegarde incrémentale toutes les 
    sudo netplan apply
    ```
 
-4. **Reconnectez la carte réseau**, puis vérifiez que Carbonio démarre avec la nouvelle IP :
+4. **Reconnectez la carte réseau.** Vérifiez que le nom du serveur pointe sur **la VM de
+   secours elle-même** : sinon son Carbonio parlerait au LDAP du serveur principal, et le
+   rejeu créerait des comptes chez lui.
+
+   ```bash
+   getent hosts mail.lnhc.dz
+   ```
+
+   L'adresse affichée doit être celle du secours. Puis démarrez Carbonio :
+
+   ```bash
+   sudo su - zextras -c "zmcontrol start"
+   ```
 
    ```bash
    sudo su - zextras -c "zmcontrol status"
    ```
+
+   Surveillez la taille des journaux le premier jour : `du -sh /opt/zextras/log`.
 
    Si `service-discover` ne démarre pas à cause de l'ancienne IP, relancez son assistant
    de configuration (`service-discover setup-wizard`). Ce point n'a pas été vérifié sur

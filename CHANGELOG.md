@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- Documentation du serveur de secours : arrêter Carbonio avant de démarrer le clone sans réseau (mailboxd, sans LDAP, a écrit 800 Go de traces dans `mailbox.log` et rempli le disque) et vérifier que `mail.lnhc.dz` pointe sur la VM de secours avant de redémarrer Carbonio.
+
 - Agent : `carborewind-agent enroll` lancé sans jeton affiche maintenant une invite (« enrolment token … ») et, si la ligne est vide, explique quoi coller au lieu de renvoyer une erreur HTTP 422 du serveur.
 
 - Tableau de bord : le bandeau « Mise à jour Carbonio CE disponible » s'affichait comme un gros bouton bleu illisible ; il reprend la maquette (encadré ambre, nombre de paquets, date de vérification, ligne « paquet ancienne → nouvelle version », lien « Procédure de mise à jour » à droite) et s'ouvre toujours d'un clic pour le détail.

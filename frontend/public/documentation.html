@@ -1525,7 +1525,12 @@ export OVF avec <code>ovftool</code> sur un ESXi sans vCenter. Dans les réglage
 réseau du clone, <strong>décochez « Connecter à la mise sous tension »</strong>. Le clone ne doit pas
 apparaître sur le réseau avec l&#39;IP et le certificat d&#39;agent du serveur principal.</p>
 </li>
-<li><p><strong>Démarrez le clone sans réseau</strong>, puis, dans la console ESXi :</p>
+<li><p><strong>Démarrez le clone sans réseau</strong>, puis, dans la console ESXi, arrêtez d&#39;abord
+Carbonio. Sans réseau, mailboxd ne joint pas LDAP et écrit une trace d&#39;erreur en boucle
+dans <code>/opt/zextras/log/mailbox.log</code> : plusieurs centaines de Go en une journée, jusqu&#39;à
+remplir le disque.</p>
+<pre><code class="language-bash">sudo su - zextras -c &quot;zmcontrol stop&quot;
+</code></pre>
 <p>Arrêtez l&#39;agent copié, qui porte l&#39;identité de l&#39;agent principal :</p>
 <pre><code class="language-bash">sudo systemctl disable --now carborewind-agent
 </code></pre>
@@ -1544,9 +1549,17 @@ le même : Carbonio y tient.</p>
 <pre><code class="language-bash">sudo netplan apply
 </code></pre>
 </li>
-<li><p><strong>Reconnectez la carte réseau</strong>, puis vérifiez que Carbonio démarre avec la nouvelle IP :</p>
+<li><p><strong>Reconnectez la carte réseau.</strong> Vérifiez que le nom du serveur pointe sur <strong>la VM de
+secours elle-même</strong> : sinon son Carbonio parlerait au LDAP du serveur principal, et le
+rejeu créerait des comptes chez lui.</p>
+<pre><code class="language-bash">getent hosts mail.lnhc.dz
+</code></pre>
+<p>L&#39;adresse affichée doit être celle du secours. Puis démarrez Carbonio :</p>
+<pre><code class="language-bash">sudo su - zextras -c &quot;zmcontrol start&quot;
+</code></pre>
 <pre><code class="language-bash">sudo su - zextras -c &quot;zmcontrol status&quot;
 </code></pre>
+<p>Surveillez la taille des journaux le premier jour : <code>du -sh /opt/zextras/log</code>.</p>
 <p>Si <code>service-discover</code> ne démarre pas à cause de l&#39;ancienne IP, relancez son assistant
 de configuration (<code>service-discover setup-wizard</code>). Ce point n&#39;a pas été vérifié sur
 Carbonio CE : notez ce que vous avez dû faire.</p>
