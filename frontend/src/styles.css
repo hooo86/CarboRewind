@@ -3424,3 +3424,29 @@ button.nav-toggle:hover:not(:disabled) {
 .alert.carbonio-update .icon {
   vertical-align: -4px;
 }
+
+/* Carbonio CE update widget: the whole header opens the details. */
+.card.carbonio-update {
+  border-left: 4px solid var(--warn, #d97706);
+}
+.widget-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.widget-toggle:hover .link {
+  text-decoration: underline;
+}
+.card.carbonio-update pre {
+  white-space: pre-wrap;
+  max-height: 320px;
+  overflow: auto;
+}

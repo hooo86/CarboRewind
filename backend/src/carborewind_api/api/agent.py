@@ -589,10 +589,18 @@ class ServicesIn(BaseModel):
     carbonio_update: dict[str, Any] | None = None
     errors: list[str] = Field(default_factory=list, max_length=20)
 
-    @field_validator("autostart", "mail_test", "certificate", "carbonio_update")
+    @field_validator("autostart", "mail_test", "certificate")
     @classmethod
     def _small(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
         if value is not None and len(json.dumps(value, default=str)) > 20_000:
+            raise ValueError("report too large")
+        return value
+
+    @field_validator("carbonio_update")
+    @classmethod
+    def _update(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        # Larger: carries the changelogs of the packages to update (what is new).
+        if value is not None and len(json.dumps(value, default=str)) > 60_000:
             raise ValueError("report too large")
         return value
 

@@ -224,7 +224,7 @@ sudo docker compose -f docker-compose.prod.yml run --rm api carborewind-api audi
 | Journaux serveur | `docker compose -f docker-compose.prod.yml logs -f api proxy` |
 | Journaux agent | `journalctl -u carborewind-agent` |
 | Mise à jour du serveur | extraire la nouvelle archive puis relancer `install-server.sh` |
-| Mise à jour de l'agent | `sudo apt install ./carborewind-agent_<nouvelle>_amd64.deb` (la configuration `agent.env` est conservée) |
+| Mise à jour de l'agent | `sudo apt install ./carborewind-agent_<nouvelle>_amd64.deb` (la configuration `agent.env` est conservée). À faire sur **chaque** serveur Carbonio : principal **et** serveur de secours, après la mise à jour du serveur CarboRewind |
 | Sauvegarde du serveur CarboRewind | Paramètres → Sauvegarde du serveur (chiffrée, sur le NAS, voir `docs/server-backup.md`) |
 | Révoquer un agent | API `POST /api/agents/{id}/revoke` (super-admin) |
 

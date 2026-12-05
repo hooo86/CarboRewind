@@ -143,6 +143,19 @@ export interface CarbonioUpdate {
   error: string | null;
 }
 
+/** One Carbonio server (main or standby) as its agent sees it. */
+export interface CarbonioServer {
+  agent: string;
+  role: string;
+  core_version: string | null;
+  available: number;
+  packages: { name: string; installed: string; candidate: string }[];
+  changes: { name: string; candidate: string; text: string }[];
+  lists_at: string | null;
+  checked_at: string | null;
+  error: string | null;
+}
+
 export interface Dashboard {
   passwords_expiring?: number;
   password_alert_days?: number;
@@ -168,6 +181,8 @@ export interface Dashboard {
   services_down?: string[];
   blacklisted?: string[];
   carbonio_update?: CarbonioUpdate | null;
+  carbonio_servers?: CarbonioServer[];
+  carbonio_versions_differ?: boolean;
   stuck_mail?: StuckMail | null;
   mail_queue_total?: number | null;
 }

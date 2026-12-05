@@ -97,6 +97,10 @@ class Dashboard(BaseModel):
     blacklisted: list[str] = Field(default_factory=list)
     # Carbonio CE update available, as seen by the agents (global readers only).
     carbonio_update: dict[str, Any] | None = None
+    # Each Carbonio server (main, standby): version installed, update available, what is new.
+    carbonio_servers: list[dict[str, Any]] = Field(default_factory=list)
+    # The main and the standby server run different versions of Carbonio.
+    carbonio_versions_differ: bool = False
     # Messages blocked in the mail queue for more than 24 hours (global readers only).
     stuck_mail: dict[str, Any] | None = None
 
@@ -259,6 +263,7 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
     queue_total: int | None = None
     listed: list[str] = []
     carbonio_update: dict[str, Any] | None = None
+    carbonio_servers: list[dict[str, Any]] = []
     stuck_mail: dict[str, Any] | None = None
     if scope is None:
         listed = [
@@ -273,6 +278,20 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
             update = view.get("carbonio_update")
             if isinstance(update, dict) and (update.get("available") or 0) > 0:
                 carbonio_update = {**update, "agent": view["agent"]}
+            if isinstance(update, dict):
+                carbonio_servers.append(
+                    {
+                        "agent": a.name,
+                        "role": a.role,
+                        "core_version": update.get("core_version"),
+                        "available": int(update.get("available") or 0),
+                        "packages": update.get("packages") or [],
+                        "changes": update.get("changes") or [],
+                        "lists_at": update.get("lists_at"),
+                        "checked_at": update.get("checked_at"),
+                        "error": update.get("error"),
+                    }
+                )
             stuck = monitoring.stuck_mail(a, now)
             if stuck is not None:
                 if stuck_mail is None:
@@ -338,6 +357,13 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
         services_down=services_down,
         blacklisted=listed,
         carbonio_update=carbonio_update,
+        carbonio_servers=sorted(
+            carbonio_servers, key=lambda s: (s["role"] != "primary", s["agent"])
+        ),
+        carbonio_versions_differ=len(
+            {s["core_version"] for s in carbonio_servers if s["core_version"]}
+        )
+        > 1,
         stuck_mail=stuck_mail,
         mail_queue_total=queue_total,
         archived_messages=archive.messages,

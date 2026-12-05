@@ -6,7 +6,14 @@ version APT would install (``apt-cache policy``: candidate, pinning respected). 
 (``apt-daily.timer``, twice a day), and their date is reported so that the interface can say
 how fresh the answer is.
 
-Both commands are run with a fixed argument list (no shell); the package names come from
+What is new: for the main packages to update, the entries of their changelog newer than the
+installed version (``apt-get changelog``, read-only; nothing when the repository publishes
+no changelog). Fetched once per new version, not every hour.
+
+The version of Carbonio installed (``core_version``: carbonio-appserver) is reported too, so
+that the interface can warn when the main server and the standby server differ.
+
+The commands are run with a fixed argument list (no shell); the package names come from
 ``dpkg-query`` and are checked against the Debian package name syntax.
 """
 
@@ -26,6 +33,12 @@ LISTS = Path("/var/lib/apt/lists")
 MAX_PACKAGES = 400
 MAX_LISTED = 50
 NAME = re.compile(r"^[a-z0-9][a-z0-9+.-]{1,100}$")
+CORE = ("carbonio-appserver", "carbonio-core", "carbonio")
+# Changelogs fetched first for these (what users notice), then the others.
+MAIN = ("carbonio-appserver", "carbonio-webui", "carbonio-mta", "carbonio-proxy", "carbonio-core")
+MAX_CHANGELOGS = 5
+MAX_CHANGES = 3000  # characters per package
+ENTRY = re.compile(r"^(\S+) \(([^)\s]+)\) .*;")
 
 Runner = Callable[[list[str]], str]
 
@@ -81,6 +94,26 @@ def lists_date(lists: Path = LISTS) -> str | None:
     return datetime.fromtimestamp(max(times), UTC).isoformat() if times else None
 
 
+def changes(name: str, installed_version: str, run: Runner = _run) -> str:
+    """Changelog entries newer than the installed version ("" when none is published)."""
+    text = run(["apt-get", "changelog", "-qq", name])
+    out: list[str] = []
+    seen = False
+    for line in text.splitlines():
+        entry = ENTRY.match(line)
+        if entry:
+            if entry.group(2) == installed_version:
+                break
+            seen = True
+        if seen:
+            out.append(line.rstrip())
+    return "\n".join(out).strip()[:MAX_CHANGES]
+
+
+def core_version(have: dict[str, str]) -> str | None:
+    return next((have[n] for n in CORE if n in have), None)
+
+
 def check(run: Runner = _run, lists: Path = LISTS) -> dict[str, Any]:
     now = datetime.now(UTC).isoformat()
     try:
@@ -105,6 +138,7 @@ def check(run: Runner = _run, lists: Path = LISTS) -> dict[str, Any]:
     ]
     return {
         "checked_at": now,
+        "core_version": core_version(have),
         "installed": len(have),
         "available": len(upgradable),
         "packages": upgradable[:MAX_LISTED],
@@ -121,10 +155,31 @@ class UpdateCheck:
         self._lists = lists
         self._last = 0.0
         self._result: dict[str, Any] | None = None
+        self._changes: dict[tuple[str, str], str] = {}  # (name, candidate) -> text
+
+    def _changes_of(self, packages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        rank = {n: i for i, n in enumerate(MAIN)}
+        chosen = sorted(packages, key=lambda p: rank.get(p["name"], len(MAIN)))
+        out = []
+        for p in chosen[:MAX_CHANGELOGS]:
+            key = (p["name"], p["candidate"])
+            if key not in self._changes:
+                try:
+                    self._changes[key] = changes(p["name"], p["installed"], self._run)
+                except (OSError, RuntimeError, subprocess.TimeoutExpired):
+                    self._changes[key] = ""
+            if self._changes[key]:
+                out.append(
+                    {"name": p["name"], "candidate": p["candidate"], "text": self._changes[key]}
+                )
+        return out
 
     def report(self, now: float | None = None) -> dict[str, Any] | None:
         now = time.time() if now is None else now
         if self._result is None or now - self._last >= CHECK_EVERY:
-            self._result = check(self._run, self._lists)
+            result = check(self._run, self._lists)
+            if result.get("available"):
+                result["changes"] = self._changes_of(result.get("packages") or [])
+            self._result = result
             self._last = now
         return self._result

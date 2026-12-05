@@ -255,7 +255,7 @@ vérifier le dépôt :</p>
 </tr>
 <tr>
 <td>Mise à jour de l&#39;agent</td>
-<td><code>sudo apt install ./carborewind-agent_&lt;nouvelle&gt;_amd64.deb</code> (la configuration <code>agent.env</code> est conservée)</td>
+<td><code>sudo apt install ./carborewind-agent_&lt;nouvelle&gt;_amd64.deb</code> (la configuration <code>agent.env</code> est conservée). À faire sur <strong>chaque</strong> serveur Carbonio : principal <strong>et</strong> serveur de secours, après la mise à jour du serveur CarboRewind</td>
 </tr>
 <tr>
 <td>Sauvegarde du serveur CarboRewind</td>
@@ -2723,18 +2723,58 @@ la mise à jour 26.3.2 → 26.9.2 du 20 novembre 2026, et la remise en place aut
 <p>Toutes les commandes s&#39;exécutent en root (<code>sudo -i</code>), sauf mention contraire. Ne jamais coller
 de mot de passe dans un ticket, un e-mail ou une discussion.</p>
 <h3 id="carbonio-update--savoir-qu-39-une-mise-a-jour-est-disponible">Savoir qu&#39;une mise à jour est disponible</h3>
-<p>Le <strong>tableau de bord</strong> de CarboRewind affiche un bandeau « Mise à jour Carbonio CE disponible »
-quand des paquets Carbonio peuvent être mis à jour. Le bandeau indique :</p>
+<p>Le <strong>tableau de bord</strong> de CarboRewind affiche le widget « Mise à jour Carbonio CE disponible »
+quand des paquets Carbonio peuvent être mis à jour. Il apparaît aussi quand le serveur
+principal et le serveur de secours n&#39;ont pas la même version de Carbonio.</p>
 <ul>
-<li>le nombre de paquets et les premiers d&#39;entre eux, avec la version installée et la nouvelle ;</li>
-<li>la date de la liste des paquets ;</li>
-<li>un lien vers cette procédure.</li>
+<li><strong>Fermé</strong>, il résume la situation par serveur, par exemple « 4 paquets sur mx1
+(principal) ».</li>
+<li><strong>Cliquez dessus</strong> pour ouvrir le détail. Pour chaque serveur (principal et secours), il
+affiche :<ul>
+<li>la version de Carbonio installée ;</li>
+<li>les paquets à mettre à jour, avec la version installée et la nouvelle ;</li>
+<li>les <strong>nouveautés</strong> : les entrées du journal des modifications plus récentes que la version
+installée (<code>apt-get changelog</code>). Si le dépôt de Zextras n&#39;en publie pas pour un paquet,
+consultez les notes de version de Zextras ;</li>
+<li>la date de la liste des paquets et un lien vers cette procédure.</li>
 </ul>
-<p>Une fois par heure, l&#39;agent installé sur mail.lnhc.dz compare, pour chaque paquet <code>carbonio*</code>
+</li>
+</ul>
+<p>Une fois par heure, l&#39;agent de chaque serveur Carbonio compare, pour chaque paquet <code>carbonio*</code>
 installé, la version en place avec celle qu&#39;APT installerait (<code>apt-cache policy</code>). Il ne fait que
 lire : il ne lance jamais <code>apt update</code> ni aucune installation. Les listes de paquets sont celles
 qu&#39;Ubuntu rafraîchit lui-même deux fois par jour (<code>apt-daily.timer</code>). Pour forcer une vérification
 tout de suite, lancer <code>sudo apt update</code> sur le serveur ; le bandeau se met à jour dans l&#39;heure.</p>
+<h3 id="carbonio-update--serveur-de-secours-le-mettre-a-jour-aussi">Serveur de secours : le mettre à jour aussi</h3>
+<p><strong>Oui : chaque mise à jour de Carbonio se fait sur les deux serveurs</strong>, le principal
+(mail.lnhc.dz) et le serveur de secours (voir « Serveur de secours »). Ils doivent garder la
+<strong>même version</strong> de Carbonio, pour deux raisons :</p>
+<ul>
+<li>en cas de bascule, les utilisateurs retrouvent la même version (webmail, clients mobiles) ;</li>
+<li>le rejeu des boîtes vers le secours suppose que les deux Carbonio ont le même comportement.</li>
+</ul>
+<p>Le widget du tableau de bord signale l&#39;écart (« pas la même version de Carbonio ») tant que
+les deux serveurs ne sont pas alignés.</p>
+<p><strong>Ordre conseillé : le secours d&#39;abord, comme répétition.</strong></p>
+<ol>
+<li><strong>Suspendre la réplication</strong> : page Paramètres → Serveur de secours, désactiver le rejeu.</li>
+<li><strong>Mettre à jour le serveur de secours</strong> avec toute cette procédure : instantané de la VM,
+six étapes, contrôles et script <code>lnhc-branding.sh</code>. Les incidents se découvrent ainsi sans
+coupure pour les utilisateurs. Notez-les et leurs corrections.</li>
+<li><strong>Contrôler le secours</strong> : <code>zmcontrol status</code>, et vérifier que l&#39;agent de secours répond
+(page Agents, dernier contact récent).</li>
+<li><strong>Mettre à jour le serveur principal</strong> dans le créneau prévu, en appliquant les corrections
+notées à l&#39;étape 2.</li>
+<li><strong>Réactiver la réplication</strong> : Paramètres → Serveur de secours. Le rejeu reprend là où il
+s&#39;était arrêté, sans doublon.</li>
+<li><strong>Vérifier</strong> que le widget du tableau de bord a disparu, ce qui veut dire que les deux
+serveurs sont à jour et à la même version.</li>
+</ol>
+<p>Pour mettre à jour le secours seul, sans toucher au principal, suspendez aussi la réplication
+pendant l&#39;intervention, puis réactivez-la.</p>
+<p><strong>Paquet de l&#39;agent CarboRewind</strong> : à chaque nouvelle version de l&#39;agent, installez-la sur les
+<strong>deux</strong> serveurs Carbonio, d&#39;abord le principal puis le secours, avec la même commande <code>dpkg -i</code>.
+Le serveur CarboRewind (vm-carborewind) se met toujours à jour <strong>avant</strong> les agents.</p>
 <h3 id="carbonio-update--personnalisation-lnhc-installation-une-fois-pour-toutes">Personnalisation LNHC : installation une fois pour toutes</h3>
 <p>Une mise à jour de Carbonio remplace <code>/opt/zextras/web</code> et efface la personnalisation LNHC :</p>
 <ul>
@@ -3010,6 +3050,8 @@ appris.</p>
 webmail.</li>
 <li><input disabled="" type="checkbox"> <strong>CarboRewind</strong> : la sauvegarde planifiée suivante réussit ; Trafic mail et IP bloquées
 continuent de recevoir des données.</li>
+<li><input disabled="" type="checkbox"> <strong>Serveur de secours</strong> : à jour, à la même version que le principal, et réplication
+réactivée. Le widget « Mise à jour Carbonio CE » ne s&#39;affiche plus.</li>
 <li><input disabled="" type="checkbox"> <strong>Journal d&#39;intervention</strong> : date, version de départ et d&#39;arrivée, durée de coupure,
 incidents et corrections appliquées.</li>
 <li><input disabled="" type="checkbox"> <strong>Signalement à Zextras</strong> si un défaut est confirmé (comme le <code>master.cf</code> écrasé), sur le

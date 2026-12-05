@@ -2278,6 +2278,29 @@ export const resources = {
         "5": "vendredi",
         "6": "samedi",
       },
+      carbonioUpdate: {
+        title: "Mise à jour Carbonio CE disponible",
+        summary_one: "{{count}} paquet sur {{agent}} ({{role}})",
+        summary_other: "{{count}} paquets sur {{agent}} ({{role}})",
+        show: "Voir le détail",
+        hide: "Masquer le détail",
+        role: { primary: "principal", standby: "secours" },
+        version: "Carbonio installé : {{version}}",
+        upToDate: "À jour.",
+        packagesOf: "Paquets à mettre à jour sur {{agent}}",
+        package: "Paquet",
+        installed: "Installé",
+        candidate: "Nouvelle version",
+        more_one: "… et {{count}} autre paquet.",
+        more_other: "… et {{count}} autres paquets.",
+        news: "Nouveautés",
+        noNews:
+          "Le dépôt ne publie pas de journal des modifications pour ces paquets : consultez les notes de version de Zextras.",
+        versionsDiffer:
+          "Le serveur principal et le serveur de secours n'ont pas la même version de Carbonio : {{list}}. Mettez-les à jour tous les deux (procédure).",
+        standbyNote:
+          "Mettez à jour le serveur de secours en même temps que le principal (d'abord le secours, qui sert de répétition) : les deux doivent garder la même version de Carbonio.",
+      },
       alerts: {
         unprotected_one:
           "{{count}} compte n'a pas de sauvegarde réussie depuis 24 h.",
@@ -4649,6 +4672,29 @@ export const resources = {
         "4": "Thursday",
         "5": "Friday",
         "6": "Saturday",
+      },
+      carbonioUpdate: {
+        title: "Carbonio CE update available",
+        summary_one: "{{count}} package on {{agent}} ({{role}})",
+        summary_other: "{{count}} packages on {{agent}} ({{role}})",
+        show: "Show details",
+        hide: "Hide details",
+        role: { primary: "main", standby: "standby" },
+        version: "Carbonio installed: {{version}}",
+        upToDate: "Up to date.",
+        packagesOf: "Packages to update on {{agent}}",
+        package: "Package",
+        installed: "Installed",
+        candidate: "New version",
+        more_one: "… and {{count}} more package.",
+        more_other: "… and {{count}} more packages.",
+        news: "What's new",
+        noNews:
+          "The repository publishes no changelog for these packages: see Zextras' release notes.",
+        versionsDiffer:
+          "The main and the standby server run different versions of Carbonio: {{list}}. Update both (procedure).",
+        standbyNote:
+          "Update the standby server along with the main one (the standby first, as a rehearsal): both must keep the same version of Carbonio.",
       },
       alerts: {
         unprotected_one:

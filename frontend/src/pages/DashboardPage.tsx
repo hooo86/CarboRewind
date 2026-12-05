@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
 import type {
-  CarbonioUpdate,
+  CarbonioServer,
   BackupType,
   Dashboard,
   Domain,
@@ -860,27 +860,154 @@ function newId(type: WidgetType, taken: Widget[]): string {
 }
 
 /** « Mise à jour Carbonio CE disponible », with the packages and the procedure. */
-export function CarbonioUpdateBanner({ update }: { update: CarbonioUpdate }) {
+/** Carbonio CE update: a card that opens on click (servers, packages, what is new). */
+export function CarbonioUpdateWidget({
+  servers,
+  versionsDiffer,
+}: {
+  servers: CarbonioServer[];
+  versionsDiffer: boolean;
+}) {
   const { t } = useTranslation();
-  const shown = update.packages
-    .slice(0, 3)
-    .map((p) => `${p.name} ${p.installed} → ${p.candidate}`);
-  const more = update.available - shown.length;
+  const [open, setOpen] = useState(false);
+  const total = servers.reduce((n, s) => n + s.available, 0);
+  if (total === 0 && !versionsDiffer) return null;
+  const roleLabel = (s: CarbonioServer) =>
+    t(`carbonioUpdate.role.${s.role}`, { defaultValue: s.role });
   return (
-    <p role="status" className="alert warn carbonio-update">
-      <Icon name="download" size={18} />{" "}
-      {t("alerts.carbonioUpdate", {
-        count: update.available,
-        list: shown.join(", ") + (more > 0 ? ` … (+${more})` : ""),
-      })}{" "}
-      {update.lists_at &&
-        t("alerts.carbonioUpdateLists", {
-          when: formatDate(update.lists_at),
-        })}{" "}
-      <Link to="/documentation#carbonio-update">
-        {t("alerts.carbonioUpdateHow")}
-      </Link>
-    </p>
+    <section
+      className="card stack carbonio-update"
+      aria-labelledby="carbonio-update-title"
+    >
+      <button
+        type="button"
+        className="widget-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Icon name="download" size={20} />
+        <span className="grow">
+          <strong id="carbonio-update-title">
+            {t("carbonioUpdate.title")}
+          </strong>
+          <span className="muted small">
+            {" "}
+            —{" "}
+            {servers
+              .filter((s) => s.available > 0)
+              .map((s) =>
+                t("carbonioUpdate.summary", {
+                  count: s.available,
+                  agent: s.agent,
+                  role: roleLabel(s),
+                }),
+              )
+              .join(" · ")}
+          </span>
+        </span>
+        <span className="small link">
+          {open ? t("carbonioUpdate.hide") : t("carbonioUpdate.show")}
+        </span>
+      </button>
+      {versionsDiffer && (
+        <p role="alert" className="alert warn small">
+          {t("carbonioUpdate.versionsDiffer", {
+            list: servers
+              .filter((s) => s.core_version)
+              .map((s) => `${s.agent} (${roleLabel(s)}) : ${s.core_version}`)
+              .join(", "),
+          })}
+        </p>
+      )}
+      {open && (
+        <div className="stack">
+          {servers.map((s) => (
+            <div key={s.agent} className="stack">
+              <h3>
+                {s.agent}{" "}
+                <span
+                  className={`badge ${s.role === "standby" ? "info" : "ok"}`}
+                >
+                  {roleLabel(s)}
+                </span>{" "}
+                <span className="muted small">
+                  {t("carbonioUpdate.version", {
+                    version: s.core_version ?? "?",
+                  })}
+                </span>
+              </h3>
+              {s.available === 0 ? (
+                <p className="muted small">{t("carbonioUpdate.upToDate")}</p>
+              ) : (
+                <div className="table-wrap">
+                  <table
+                    aria-label={t("carbonioUpdate.packagesOf", {
+                      agent: s.agent,
+                    })}
+                  >
+                    <thead>
+                      <tr>
+                        <th>{t("carbonioUpdate.package")}</th>
+                        <th>{t("carbonioUpdate.installed")}</th>
+                        <th>{t("carbonioUpdate.candidate")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {s.packages.map((p) => (
+                        <tr key={p.name}>
+                          <td>
+                            <code>{p.name}</code>
+                          </td>
+                          <td>{p.installed}</td>
+                          <td>{p.candidate}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {s.available > s.packages.length && (
+                <p className="muted small">
+                  {t("carbonioUpdate.more", {
+                    count: s.available - s.packages.length,
+                  })}
+                </p>
+              )}
+              {s.available > 0 && (
+                <>
+                  <h4>{t("carbonioUpdate.news")}</h4>
+                  {s.changes.length === 0 ? (
+                    <p className="muted small">{t("carbonioUpdate.noNews")}</p>
+                  ) : (
+                    s.changes.map((c) => (
+                      <details key={c.name}>
+                        <summary>
+                          <code>{c.name}</code> {c.candidate}
+                        </summary>
+                        <pre className="small">{c.text}</pre>
+                      </details>
+                    ))
+                  )}
+                </>
+              )}
+              {s.lists_at && (
+                <p className="muted small">
+                  {t("alerts.carbonioUpdateLists", {
+                    when: formatDate(s.lists_at),
+                  })}
+                </p>
+              )}
+            </div>
+          ))}
+          <p className="small">
+            {t("carbonioUpdate.standbyNote")}{" "}
+            <Link to="/documentation#carbonio-update">
+              {t("alerts.carbonioUpdateHow")}
+            </Link>
+          </p>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -994,8 +1121,11 @@ export function DashboardPage() {
             <Link to="/monitoring">{t("alerts.seeMonitoring")}</Link>
           </p>
         )}
-      {stats.state === "ready" && stats.data.carbonio_update && (
-        <CarbonioUpdateBanner update={stats.data.carbonio_update} />
+      {stats.state === "ready" && (
+        <CarbonioUpdateWidget
+          servers={stats.data.carbonio_servers ?? []}
+          versionsDiffer={stats.data.carbonio_versions_differ ?? false}
+        />
       )}
       {stats.state === "ready" && stats.data.stuck_mail && (
         <p role="alert" className="alert warn">

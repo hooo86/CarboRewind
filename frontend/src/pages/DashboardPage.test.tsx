@@ -196,38 +196,77 @@ describe("dashboard", () => {
     ).toHaveAttribute("href", "/monitoring");
   });
 
-  it("says when a Carbonio CE update is available", async () => {
+  it("shows the Carbonio CE update as a widget that opens on click", async () => {
     open(user("super_admin"), {
       "GET /api/dashboard": {
         ...dashboard,
-        carbonio_update: {
-          checked_at: "2026-11-19T10:00:00Z",
-          installed: 40,
-          available: 4,
-          packages: [
-            {
-              name: "carbonio-appserver",
-              installed: "4.0.18",
-              candidate: "4.0.20",
-            },
-            { name: "carbonio-core", installed: "4.0.18", candidate: "4.0.19" },
-            { name: "carbonio-mta", installed: "4.0.18", candidate: "4.0.19" },
-            {
-              name: "carbonio-proxy",
-              installed: "4.0.18",
-              candidate: "4.0.19",
-            },
-          ],
-          lists_at: "2026-11-19T06:00:00Z",
-          error: null,
-        },
+        carbonio_versions_differ: true,
+        carbonio_servers: [
+          {
+            agent: "mx1",
+            role: "primary",
+            core_version: "4.0.18",
+            available: 2,
+            packages: [
+              {
+                name: "carbonio-appserver",
+                installed: "4.0.18",
+                candidate: "4.0.20",
+              },
+              {
+                name: "carbonio-core",
+                installed: "4.0.18",
+                candidate: "4.0.19",
+              },
+            ],
+            changes: [
+              {
+                name: "carbonio-appserver",
+                candidate: "4.0.20",
+                text: "* New: share calendars with external users",
+              },
+            ],
+            lists_at: "2026-11-19T06:00:00Z",
+            checked_at: "2026-11-19T10:00:00Z",
+            error: null,
+          },
+          {
+            agent: "mx-standby",
+            role: "standby",
+            core_version: "4.0.17",
+            available: 0,
+            packages: [],
+            changes: [],
+            lists_at: null,
+            checked_at: "2026-11-19T10:00:00Z",
+            error: null,
+          },
+        ],
       },
     });
-    const banner = await screen.findByText(
-      /Carbonio CE update available: 4 packages to update \(carbonio-appserver 4.0.18 → 4.0.20, carbonio-core 4.0.18 → 4.0.19, carbonio-mta 4.0.18 → 4.0.19 … \(\+1\)\)/,
+    const widget = await screen.findByRole("region", {
+      name: "Carbonio CE update available",
+    });
+    expect(
+      within(widget).getByText(/2 packages on mx1 \(main\)/),
+    ).toBeInTheDocument();
+    expect(
+      within(widget).getByText(/run different versions of Carbonio/),
+    ).toBeInTheDocument();
+    expect(within(widget).queryByText("carbonio-core")).toBeNull();
+    fireEvent.click(
+      within(widget).getByRole("button", { name: /Show details/ }),
     );
     expect(
-      within(banner).getByRole("link", { name: "Update procedure" }),
+      within(widget).getByRole("table", { name: "Packages to update on mx1" }),
+    ).toBeInTheDocument();
+    expect(within(widget).getByText("carbonio-core")).toBeInTheDocument();
+    expect(
+      within(widget).getByText(/share calendars with external users/),
+    ).toBeInTheDocument();
+    expect(within(widget).getByText("Up to date.")).toBeInTheDocument();
+    expect(
+      within(widget).getByRole("link", { name: "Update procedure" }),
     ).toHaveAttribute("href", "/documentation#carbonio-update");
   });
 });

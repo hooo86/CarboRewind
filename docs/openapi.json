@@ -3282,6 +3282,14 @@
             "title": "Blacklisted",
             "type": "array"
           },
+          "carbonio_servers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Carbonio Servers",
+            "type": "array"
+          },
           "carbonio_update": {
             "anyOf": [
               {
@@ -3293,6 +3301,11 @@
               }
             ],
             "title": "Carbonio Update"
+          },
+          "carbonio_versions_differ": {
+            "default": false,
+            "title": "Carbonio Versions Differ",
+            "type": "boolean"
           },
           "jobs_failed_24h": {
             "title": "Jobs Failed 24H",

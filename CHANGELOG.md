@@ -12,6 +12,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   supprimer.
 
 ### Added
+- **Mise à jour Carbonio CE : widget cliquable** sur le tableau de bord, à la place du bandeau.
+  - Un clic ouvre le détail par serveur, principal et secours : version installée, paquets à
+    mettre à jour et nouveautés. Les nouveautés viennent du journal des modifications
+    (`apt-get changelog`) et ne sont relevées qu'une fois par nouvelle version.
+  - Le widget signale aussi quand le principal et le secours n'ont pas la même version de
+    Carbonio.
+  - La procédure de mise à jour couvre désormais le serveur de secours : le secours d'abord,
+    comme répétition, avec la réplication suspendue.
 - **Déblocage d'une IP : redémarrage du service mailbox au choix**, pour une prise en charge
   immédiate. Après « Débloquer », une deuxième question le propose. Dans « Adresses de
   confiance », une case à cocher fait de même. L'agent ajoute l'adresse puis lance

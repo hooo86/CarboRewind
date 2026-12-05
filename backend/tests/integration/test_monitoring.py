@@ -18,6 +18,7 @@ from carborewind_api.config import Settings
 from carborewind_api.db.models import (
     Account,
     AccountAction,
+    Agent,
     AppSetting,
     BackupType,
     Job,
@@ -902,3 +903,46 @@ def test_mail_stuck_in_the_queue_on_the_dashboard(api: TestClient, engine: Engin
     body["queue_items"][0]["items"] = items[2:]
     agent.post("/services", body)
     assert (stuck() or {}).get("count", 0) == before
+
+
+def test_carbonio_servers_and_versions_on_the_dashboard(api: TestClient, engine: Engine) -> None:
+    h = login(api, engine)
+    main, spare = enroll(api, h), enroll(api, h)
+    with Session(engine) as s, s.begin():
+        s.execute(update(Agent).where(Agent.id == uuid.UUID(spare.id)).values(role="standby"))
+    news = [{"name": "carbonio-appserver", "candidate": "4.0.20", "text": "* New: calendars"}]
+    base = {"checked_at": "2026-12-05T10:00:00+00:00", "installed": 40, "error": None}
+    main.post(
+        "/services",
+        {
+            "services": [],
+            "carbonio_update": {
+                **base,
+                "core_version": "4.0.20",
+                "available": 0,
+                "packages": [],
+            },
+        },
+    )
+    spare.post(
+        "/services",
+        {
+            "services": [],
+            "carbonio_update": {
+                **base,
+                "core_version": "4.0.18",
+                "available": 1,
+                "packages": [
+                    {"name": "carbonio-appserver", "installed": "4.0.18", "candidate": "4.0.20"}
+                ],
+                "changes": news,
+            },
+        },
+    )
+    dash = api.get("/api/dashboard", headers=h).json()
+    servers = {s["agent"]: s for s in dash["carbonio_servers"]}
+    names = {a["id"]: a["name"] for a in api.get("/api/agents", headers=h).json()}
+    mine, standby = servers[names[main.id]], servers[names[spare.id]]
+    assert mine["role"] == "primary" and mine["available"] == 0
+    assert standby["role"] == "standby" and standby["changes"] == news
+    assert dash["carbonio_versions_differ"] is True

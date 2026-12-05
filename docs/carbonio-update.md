@@ -19,18 +19,60 @@ de mot de passe dans un ticket, un e-mail ou une discussion.
 
 ## Savoir qu'une mise à jour est disponible
 
-Le **tableau de bord** de CarboRewind affiche un bandeau « Mise à jour Carbonio CE disponible »
-quand des paquets Carbonio peuvent être mis à jour. Le bandeau indique :
+Le **tableau de bord** de CarboRewind affiche le widget « Mise à jour Carbonio CE disponible »
+quand des paquets Carbonio peuvent être mis à jour. Il apparaît aussi quand le serveur
+principal et le serveur de secours n'ont pas la même version de Carbonio.
 
-- le nombre de paquets et les premiers d'entre eux, avec la version installée et la nouvelle ;
-- la date de la liste des paquets ;
-- un lien vers cette procédure.
+- **Fermé**, il résume la situation par serveur, par exemple « 4 paquets sur mx1
+  (principal) ».
+- **Cliquez dessus** pour ouvrir le détail. Pour chaque serveur (principal et secours), il
+  affiche :
+  - la version de Carbonio installée ;
+  - les paquets à mettre à jour, avec la version installée et la nouvelle ;
+  - les **nouveautés** : les entrées du journal des modifications plus récentes que la version
+    installée (`apt-get changelog`). Si le dépôt de Zextras n'en publie pas pour un paquet,
+    consultez les notes de version de Zextras ;
+  - la date de la liste des paquets et un lien vers cette procédure.
 
-Une fois par heure, l'agent installé sur mail.lnhc.dz compare, pour chaque paquet `carbonio*`
+Une fois par heure, l'agent de chaque serveur Carbonio compare, pour chaque paquet `carbonio*`
 installé, la version en place avec celle qu'APT installerait (`apt-cache policy`). Il ne fait que
 lire : il ne lance jamais `apt update` ni aucune installation. Les listes de paquets sont celles
 qu'Ubuntu rafraîchit lui-même deux fois par jour (`apt-daily.timer`). Pour forcer une vérification
 tout de suite, lancer `sudo apt update` sur le serveur ; le bandeau se met à jour dans l'heure.
+
+## Serveur de secours : le mettre à jour aussi
+
+**Oui : chaque mise à jour de Carbonio se fait sur les deux serveurs**, le principal
+(mail.lnhc.dz) et le serveur de secours (voir « Serveur de secours »). Ils doivent garder la
+**même version** de Carbonio, pour deux raisons :
+
+- en cas de bascule, les utilisateurs retrouvent la même version (webmail, clients mobiles) ;
+- le rejeu des boîtes vers le secours suppose que les deux Carbonio ont le même comportement.
+
+Le widget du tableau de bord signale l'écart (« pas la même version de Carbonio ») tant que
+les deux serveurs ne sont pas alignés.
+
+**Ordre conseillé : le secours d'abord, comme répétition.**
+
+1. **Suspendre la réplication** : page Paramètres → Serveur de secours, désactiver le rejeu.
+2. **Mettre à jour le serveur de secours** avec toute cette procédure : instantané de la VM,
+   six étapes, contrôles et script `lnhc-branding.sh`. Les incidents se découvrent ainsi sans
+   coupure pour les utilisateurs. Notez-les et leurs corrections.
+3. **Contrôler le secours** : `zmcontrol status`, et vérifier que l'agent de secours répond
+   (page Agents, dernier contact récent).
+4. **Mettre à jour le serveur principal** dans le créneau prévu, en appliquant les corrections
+   notées à l'étape 2.
+5. **Réactiver la réplication** : Paramètres → Serveur de secours. Le rejeu reprend là où il
+   s'était arrêté, sans doublon.
+6. **Vérifier** que le widget du tableau de bord a disparu, ce qui veut dire que les deux
+   serveurs sont à jour et à la même version.
+
+Pour mettre à jour le secours seul, sans toucher au principal, suspendez aussi la réplication
+pendant l'intervention, puis réactivez-la.
+
+**Paquet de l'agent CarboRewind** : à chaque nouvelle version de l'agent, installez-la sur les
+**deux** serveurs Carbonio, d'abord le principal puis le secours, avec la même commande `dpkg -i`.
+Le serveur CarboRewind (vm-carborewind) se met toujours à jour **avant** les agents.
 
 ## Personnalisation LNHC : installation une fois pour toutes
 
@@ -317,6 +359,8 @@ appris.
   webmail.
 - [ ] **CarboRewind** : la sauvegarde planifiée suivante réussit ; Trafic mail et IP bloquées
   continuent de recevoir des données.
+- [ ] **Serveur de secours** : à jour, à la même version que le principal, et réplication
+  réactivée. Le widget « Mise à jour Carbonio CE » ne s'affiche plus.
 - [ ] **Journal d'intervention** : date, version de départ et d'arrivée, durée de coupure,
   incidents et corrections appliquées.
 - [ ] **Signalement à Zextras** si un défaut est confirmé (comme le `master.cf` écrasé), sur le
