@@ -277,12 +277,17 @@ function AgentRow({
         {formatRelative(agent.last_heartbeat_at)}
       </td>
       <td>
-        {agent.status === "pending" && (
+        {(agent.status === "pending" ||
+          (agent.status === "active" && agent.role === "standby")) && (
           <button
             type="button"
             className="small secondary danger"
             disabled={busy}
             onClick={() =>
+              (agent.status === "pending" ||
+                window.confirm(
+                  t("standby.removeConfirm", { agent: agent.name }),
+                )) &&
               run(async () => {
                 await api.revokeAgent(agent.id);
                 return t("standby.agentRemoved", { agent: agent.name });

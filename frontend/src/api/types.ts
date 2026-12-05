@@ -514,6 +514,8 @@ export interface OutboxEntry {
 
 export interface StorageReport {
   agent: string;
+  /** Dashboard only: "primary" or "standby". */
+  role?: string;
   path: string;
   kind: "local" | "network";
   fstype: string | null;

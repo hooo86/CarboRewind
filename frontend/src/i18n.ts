@@ -1239,6 +1239,8 @@ export const resources = {
         pendingAgent: "jamais enrôlé",
         removeAgent: "Supprimer",
         agentRemoved: "Agent {{agent}} supprimé (révoqué).",
+        removeConfirm:
+          "Supprimer l'agent {{agent}} ? Son certificat est révoqué : la VM qui l'utilise ne pourra plus se connecter (il faudra la réenrôler).",
         agentsHelp:
           "L'agent de secours doit lire le même dépôt (même partage, même fichier repository.key) que le serveur principal.",
         promoteTitle: "Basculer sur le serveur de secours",
@@ -2003,6 +2005,7 @@ export const resources = {
         quotaAllocated: "Quotas attribués",
         usedOf: "{{used}} / {{total}} ({{pct}} %)",
         serverDisk: "Disque du serveur Carbonio ({{agent}})",
+        standbyDisk: "Disque du serveur de secours ({{agent}})",
         mailShareServer: "Les e-mails occupent {{pct}} % du disque du serveur.",
         backupNas: "NAS de sauvegarde — {{where}}",
         backupLocal: "Sauvegardes sur le disque local",
@@ -3662,6 +3665,8 @@ export const resources = {
         pendingAgent: "never enrolled",
         removeAgent: "Remove",
         agentRemoved: "Agent {{agent}} removed (revoked).",
+        removeConfirm:
+          "Remove agent {{agent}}? Its certificate is revoked: the VM using it can no longer connect (it must be enrolled again).",
         agentsHelp:
           "The standby agent must read the same repository (same share, same repository.key file) as the primary server.",
         promoteTitle: "Switch to the standby server",
@@ -4400,6 +4405,7 @@ export const resources = {
         quotaAllocated: "Quotas allocated",
         usedOf: "{{used}} / {{total}} ({{pct}} %)",
         serverDisk: "Carbonio server disk ({{agent}})",
+        standbyDisk: "Standby server disk ({{agent}})",
         mailShareServer: "Mail uses {{pct}} % of the server disk.",
         backupNas: "Backup NAS — {{where}}",
         backupLocal: "Backups on the local disk",

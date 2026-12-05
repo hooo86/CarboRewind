@@ -103,7 +103,12 @@ it("shows the delay, the problems and changes the settings", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Make primary" }));
   expect(await screen.findByText("secours: role primary.")).toBeInTheDocument();
   expect(screen.getByText("never enrolled")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+  fireEvent.click(
+    within(screen.getByText("old1").closest("tr") as HTMLElement).getByRole(
+      "button",
+      { name: "Remove" },
+    ),
+  );
   expect(
     await screen.findByText("Agent old1 removed (revoked)."),
   ).toBeInTheDocument();

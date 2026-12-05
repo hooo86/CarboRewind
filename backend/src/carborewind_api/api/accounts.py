@@ -310,12 +310,19 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
             select(func.count()).select_from(Agent).where(Agent.status == AgentStatus.ACTIVE)
         )
         last_heartbeat = await db.scalar(select(func.max(Agent.last_heartbeat_at)))
+        # Agents silent for an hour (abandoned enrolments, a stopped clone) would show
+        # stale disks; the primary first, then the standby servers.
+        stale = datetime.now(UTC) - timedelta(hours=1)
         storage = [
-            {"agent": name, **report}
-            for name, report in await db.execute(
-                select(Agent.name, Agent.storage).where(
-                    Agent.status == AgentStatus.ACTIVE, Agent.storage.is_not(None)
+            {"agent": name, "role": role, **report}
+            for name, role, report in await db.execute(
+                select(Agent.name, Agent.role, Agent.storage)
+                .where(
+                    Agent.status == AgentStatus.ACTIVE,
+                    Agent.storage.is_not(None),
+                    Agent.last_heartbeat_at >= stale,
                 )
+                .order_by(Agent.role != "primary", Agent.name)
             )
         ]
     mail_used, mail_quota = (

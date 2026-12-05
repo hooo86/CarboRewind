@@ -184,26 +184,39 @@ function StorageOverview({ d }: { d: Dashboard }) {
           </Link>
         </p>
       )}
-      {reports.map((st) => {
+      {reports.map((st, i) => {
         const server = st.mail_store;
+        const standby = st.role === "standby";
+        // Every agent reads the same backup share: show it once.
+        const where = st.kind === "network" ? (st.source ?? st.path) : null;
+        const nasShown =
+          where !== null &&
+          reports
+            .slice(0, i)
+            .some(
+              (o) => o.kind === "network" && (o.source ?? o.path) === where,
+            );
         const serverPct = pctOf(server?.total_bytes);
         const nasPct = pctOf(st.total_bytes);
         return (
           <div key={st.agent + st.path} className="split">
             {server?.total_bytes ? (
               <Gauge
-                label={t("dashboard.serverDisk", { agent: st.agent })}
+                label={t(
+                  standby ? "dashboard.standbyDisk" : "dashboard.serverDisk",
+                  { agent: st.agent },
+                )}
                 used={server.total_bytes - (server.free_bytes ?? 0)}
                 total={server.total_bytes}
                 error={!!server.error}
                 detail={
-                  serverPct !== null
+                  serverPct !== null && !standby
                     ? t("dashboard.mailShareServer", { pct: serverPct })
                     : undefined
                 }
               />
             ) : null}
-            {st.total_bytes ? (
+            {nasShown ? null : st.total_bytes ? (
               <Gauge
                 label={
                   st.kind === "network"

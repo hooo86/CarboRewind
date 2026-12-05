@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- Tableau de bord, carte Stockage : le NAS de sauvegarde, partagé par tous les agents, n'apparaît qu'une fois ; le disque d'une VM de secours est intitulé « Disque du serveur de secours » sans la part des e-mails (calculée pour le principal) ; les agents muets depuis plus d'une heure (enrôlements abandonnés) ne sont plus affichés, et le principal vient en premier.
+
 - Agent non enrôlé : le service s'arrête avec un message clair (« not enrolled … ») au lieu d'une trace Python relancée toutes les 30 s.
 
 - Documentation du serveur de secours : arrêter Carbonio avant de démarrer le clone sans réseau (mailboxd, sans LDAP, a écrit 800 Go de traces dans `mailbox.log` et rempli le disque) et vérifier que `mail.lnhc.dz` pointe sur la VM de secours avant de redémarrer Carbonio.
@@ -20,6 +22,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   supprimer.
 
 ### Added
+
+- Page Serveur de secours : bouton « Supprimer » (avec confirmation) pour un agent de secours enrôlé, par exemple les essais d'enrôlement abandonnés.
 
 - Interface : nouvelle charte de la maquette Stitch « Redesign Studio » (ardoise, bleu #1D4ED8 / #60A5FA en sombre, conteneurs ambre / vert / rouge, rayons 6-8-12-16), polices DM Sans (titres), Geist Sans (texte) et Geist Mono (versions, dates), embarquées localement (aucun appel à Google Fonts).
 - **Mise à jour Carbonio CE : widget cliquable** sur le tableau de bord, à la place du bandeau.
