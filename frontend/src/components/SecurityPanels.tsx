@@ -61,9 +61,13 @@ function IpButton({
       onClick={() => {
         if (!window.confirm(t(`loginSecurity.${action}Confirm`, { ip })))
           return;
+        // Unblocking: offer to restart the mailbox service so that it applies at once.
+        const restart =
+          action === "trust" &&
+          window.confirm(t("loginSecurity.restartConfirm", { ip }));
         setBusy(true);
         api
-          .ipAction(action, ip)
+          .ipAction(action, ip, restart)
           .then(() => onDone(null))
           .catch((err: unknown) => onDone(errorMessage(err)))
           .finally(() => setBusy(false));
@@ -319,6 +323,7 @@ export function TrustedIpsPanel({ refresh = 0 }: { refresh?: number }) {
     30000,
   );
   const [ip, setIp] = useState("");
+  const [restart, setRestart] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -326,8 +331,9 @@ export function TrustedIpsPanel({ refresh = 0 }: { refresh?: number }) {
     setBusy(true);
     setError(null);
     try {
-      await api.ipAction("trust", ip.trim());
+      await api.ipAction("trust", ip.trim(), restart);
       setIp("");
+      setRestart(false);
       reload();
     } catch (err) {
       setError(t("error", { message: errorMessage(err) }));
@@ -407,6 +413,14 @@ export function TrustedIpsPanel({ refresh = 0 }: { refresh?: number }) {
                     {t("loginSecurity.addButton")}
                   </button>
                 </form>
+                <label className="inline small">
+                  <input
+                    type="checkbox"
+                    checked={restart}
+                    onChange={(e) => setRestart(e.target.checked)}
+                  />
+                  {t("loginSecurity.restartMailbox")}
+                </label>
               </>
             )}
             {error && (
@@ -422,7 +436,11 @@ export function TrustedIpsPanel({ refresh = 0 }: { refresh?: number }) {
                     <li key={a.id}>
                       {formatDate(a.created_at)} ·{" "}
                       {t(`loginSecurity.actions.${a.action}`)}{" "}
-                      <code>{a.ip}</code> · <StatusBadge status={a.status} />
+                      <code>{a.ip}</code>
+                      {a.restart_mailbox && (
+                        <> · {t("loginSecurity.withRestart")}</>
+                      )}{" "}
+                      · <StatusBadge status={a.status} />
                       {a.error && <span className="bad-text"> {a.error}</span>}
                     </li>
                   ))}

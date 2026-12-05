@@ -34,6 +34,7 @@ from .carbonio import CarbonioClient, SoapFaultError
 from .certcheck import CertWatch
 from .mailtest import MailTest
 from .mtahealth import MtaHealth
+from .ops import Ops, OpsError
 from .updatecheck import UpdateCheck
 
 log = logging.getLogger(__name__)
@@ -140,10 +141,34 @@ def collect(
     }
 
 
-def apply_queue_action(carbonio: CarbonioClient, action: dict[str, Any]) -> str | None:
-    """Run one queue action asked in the interface; the error text, or None."""
+def apply_queue_action(
+    carbonio: CarbonioClient, action: dict[str, Any], ops: Ops | None = None
+) -> str | None:
+    """Run one queue action asked in the interface; the error text, or None.
+
+    Deleting goes through Postfix itself (``postsuper -d``, run by root, see
+    :mod:`.ops_apply`): Carbonio's ``MailQueueActionRequest`` may answer without deleting
+    anything. Carbonio is used only when the root helper does not answer (older package)."""
     op = str(action.get("op", ""))
     server = str(action.get("server") or "") or (_hosts()[1:2] or ["localhost"])[0]
+    if op == "delete" and ops is not None:
+        ids = [str(i) for i in action.get("ids") or []]
+        try:
+            status = ops.queue_delete(str(action.get("queue", "")), ids)
+        except OpsError as exc:
+            log.warning("mail queue delete: %s; trying through Carbonio", exc)
+        else:
+            log.warning(
+                "mail queue delete (postsuper): %s of %s message(s) deleted from %s",
+                status.get("deleted"),
+                len(ids),
+                action.get("queue"),
+            )
+            if status.get("error"):
+                return str(status["error"])[:500]
+            if not status.get("deleted"):
+                return "no message deleted (already delivered or deleted?)"
+            return None
     try:
         if op == "flush":
             carbonio.mail_queue_flush(server)
@@ -169,7 +194,9 @@ class ServiceMonitor:
         autostart: AutoStart | None = None,
         cert: CertWatch | None = None,
         updates: UpdateCheck | None = None,
+        ops: Ops | None = None,
     ) -> None:
+        self.ops = ops
         self._api = api
         self._carbonio = carbonio
         self._ports = ports
@@ -246,7 +273,7 @@ class ServiceMonitor:
             self.cert.renew(time.time(), "manual", str(renew["id"]))
         actions = answer.get("queue_actions") or []
         for action in actions:
-            error = apply_queue_action(self._carbonio, action)
+            error = apply_queue_action(self._carbonio, action, self.ops)
             self._api.queue_action_done(str(action["id"]), error)
         if actions:  # show the result at once rather than in a minute
             report = self._extend(collect(self._carbonio, self._ports, mta=self._mta))

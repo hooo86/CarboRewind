@@ -4271,6 +4271,11 @@
             "title": "Ip",
             "type": "string"
           },
+          "restart_mailbox": {
+            "default": false,
+            "title": "Restart Mailbox",
+            "type": "boolean"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -4296,6 +4301,11 @@
             "minLength": 2,
             "title": "Ip",
             "type": "string"
+          },
+          "restart_mailbox": {
+            "default": false,
+            "title": "Restart Mailbox",
+            "type": "boolean"
           }
         },
         "required": [

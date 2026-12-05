@@ -402,7 +402,10 @@ async def pending_ip_actions(db: AsyncSession) -> list[dict[str, Any]]:
         .order_by(IpAction.created_at)
         .limit(100)
     )
-    return [{"id": str(a.id), "action": a.action, "ip": a.ip} for a in rows]
+    return [
+        {"id": str(a.id), "action": a.action, "ip": a.ip, "restart_mailbox": a.restart_mailbox}
+        for a in rows
+    ]
 
 
 # Blocks older than this when first reported (e.g. the first read of an old log) are not

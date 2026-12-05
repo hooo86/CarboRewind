@@ -19,6 +19,7 @@ from .api_client import AgentApi, ApiError
 from .authlog import AuthAggregator
 from .carbonio import CarbonioClient, SoapFaultError
 from .maillog import Aggregator, LogReader, first_existing, load_state, save_state
+from .ops import Ops, OpsError
 
 log = logging.getLogger(__name__)
 STATUSES = {"lock": "locked", "unlock": "active"}
@@ -36,7 +37,9 @@ class MailMonitor:
         refresh_every: int = 10,
         protected: set[str] | None = None,
         mailbox_log: Path | None = None,
+        ops: Ops | None = None,
     ) -> None:
+        self.ops = ops
         self._api = api
         self._carbonio = carbonio
         self._paths = log_paths
@@ -196,6 +199,17 @@ class MailMonitor:
                 log.warning("address %s %sed in the invalid login filter", ip, kind)
             except SoapFaultError as exc:
                 error = f"{exc.code}: {exc}"[:500]
+            # Carbonio reads the trusted addresses when the mailbox service starts: restart
+            # it when asked, so that the change applies at once (1-2 minutes of downtime).
+            if error is None and action.get("restart_mailbox"):
+                if self.ops is None:
+                    error = f"{kind}ed, but the mailbox service restart is not available"
+                else:
+                    try:
+                        self.ops.restart_mailbox()
+                        log.warning("mailbox service restart asked after %s of %s", kind, ip)
+                    except (OSError, OpsError) as exc:
+                        error = f"{kind}ed, but the restart could not be asked: {exc}"[:500]
         self._filter_dirty = True  # report the new list on the next pass
         self._api.ip_action_done(str(action["id"]), error)
 

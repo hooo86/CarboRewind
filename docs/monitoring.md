@@ -42,6 +42,16 @@ La page **Supervision** affiche les services (arrêtés en premier) et la file d
 de bord affiche un bandeau rouge tant qu'un service est arrêté. Métriques Prometheus :
 `carborewind_carbonio_service_up{agent,service}` et `carborewind_mail_queue_messages{agent}`.
 
+**Supprimer des messages de la file.** La suppression passe directement par Postfix :
+`postsuper -d - <file>`, exécuté en root par `carborewind-ops.service`. Elle ne passe plus par
+l'API de Carbonio (`MailQueueActionRequest`), qui pouvait répondre sans rien supprimer.
+
+- Les identifiants sont vérifiés (lettres et chiffres) et transmis sur l'entrée standard,
+  jamais sur une ligne de commande.
+- Le résultat affiché donne le nombre réellement supprimé. « Aucun message supprimé » signifie
+  qu'ils avaient déjà été livrés ou supprimés.
+- Avec un agent plus ancien, sans `carborewind-ops.path`, l'agent repasse par Carbonio.
+
 **Messages bloqués plus de 24 heures.** Le tableau de bord affiche un bandeau orange
 quand des messages attendent depuis plus de 24 heures dans la file différée (deferred) ou
 retenue (hold). Le bandeau donne leur nombre et la date du plus ancien, avec un lien vers

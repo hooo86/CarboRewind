@@ -231,3 +231,34 @@ def test_real_carbonio_lines() -> None:
     assert (counts.failed_mailbox, counts.suspended) == (1, 1)
     assert counts.accounts == ["ana@lnhc.dz"]
     assert counts.last_suspended == "2026-11-19T10:58:50+00:00"
+
+
+def test_trust_then_restart_the_mailbox_service(monitor: tuple[Any, ...]) -> None:
+    mon, server, _mta, _mailbox = monitor
+    asked: list[str] = []
+
+    class FakeOps:
+        def restart_mailbox(self) -> None:
+            asked.append("restart")
+
+    mon.ops = FakeOps()
+    mon.tick(NOW)
+    server.ip_actions = [
+        {"id": "r1", "action": "trust", "ip": "203.0.113.7", "restart_mailbox": True},
+        {"id": "r2", "action": "trust", "ip": "203.0.113.8"},
+        {"id": "r3", "action": "untrust", "ip": "198.51.100.1", "restart_mailbox": True},
+    ]
+    mon.tick(NOW)
+    done = {p: b for p, b in server.calls if p.startswith("/ip-actions/")}
+    assert done["/ip-actions/r1/done"] == {"error": None}
+    assert done["/ip-actions/r2/done"] == {"error": None}
+    assert "INVALID_REQUEST" in done["/ip-actions/r3/done"]["error"]  # failed: no restart
+    assert asked == ["restart"]
+
+    mon.ops = None
+    server.ip_actions = [
+        {"id": "r4", "action": "trust", "ip": "203.0.113.9", "restart_mailbox": True}
+    ]
+    mon.tick(NOW)
+    done = {p: b for p, b in server.calls if p.startswith("/ip-actions/")}
+    assert "restart is not available" in done["/ip-actions/r4/done"]["error"]

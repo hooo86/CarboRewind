@@ -282,7 +282,12 @@ def test_trust_and_untrust_ips(api: TestClient, engine: Engine) -> None:
     # The agent gets it with the next report (the filter settings are kept meanwhile).
     answer = agent.post("/mail-stats", {"hours": []}).json()
     assert answer["ip_actions"] == [
-        {"id": first.json()["id"], "action": "trust", "ip": "203.0.113.9"}
+        {
+            "id": first.json()["id"],
+            "action": "trust",
+            "ip": "203.0.113.9",
+            "restart_mailbox": False,
+        }
     ]
     assert api.get("/api/mail/login-filter").json()["config"]["max_failed"] == 10
     done = agent.post(f"/ip-actions/{first.json()['id']}/done", {"error": None})
@@ -305,6 +310,18 @@ def test_trust_and_untrust_ips(api: TestClient, engine: Engine) -> None:
     api.post("/api/mail/login-filter/trust", json={"ip": "10.1.0.0/16"}, headers=h)
     pending = agent.post("/mail-stats", {"hours": []}).json()["ip_actions"]
     assert [(p["action"], p["ip"]) for p in pending] == [("trust", "10.1.0.0/16")]
+    # Trust and restart the mailbox service at once (asked again with the option: kept).
+    api.post("/api/mail/login-filter/trust", json={"ip": "10.1.0.0/16"}, headers=h)
+    r = api.post(
+        "/api/mail/login-filter/trust",
+        json={"ip": "10.1.0.0/16", "restart_mailbox": True},
+        headers=h,
+    )
+    assert r.status_code == 202 and r.json()["restart_mailbox"] is True
+    pending = agent.post("/mail-stats", {"hours": []}).json()["ip_actions"]
+    assert [(p["ip"], p["restart_mailbox"]) for p in pending] == [("10.1.0.0/16", True)]
+    shown = api.get("/api/mail/login-filter").json()["actions"]
+    assert shown[0]["restart_mailbox"] is True
 
 
 def test_alert_on_new_blocks(api: TestClient, engine: Engine) -> None:

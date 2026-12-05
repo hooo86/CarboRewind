@@ -341,6 +341,11 @@ export const resources = {
           "Ajouter {{ip}} aux adresses de confiance de Carbonio ? Elle ne sera plus jamais bloquée. Un blocage en cours se lève à la fin du délai de blocage (ou après redémarrage du service mailbox).",
         untrustConfirm:
           "Retirer {{ip}} des adresses de confiance ? Elle pourra de nouveau être bloquée après trop d'échecs.",
+        restartConfirm:
+          "Redémarrer aussi le service mailbox pour que le déblocage de {{ip}} soit pris en compte immédiatement ?\n\nOK : redémarrage juste après le déblocage (webmail, IMAP et POP coupés 1 à 2 minutes ; l'envoi et la réception SMTP continuent).\nAnnuler : déblocage sans redémarrage (pris en compte à la fin du délai de blocage).",
+        restartMailbox:
+          "Redémarrer le service mailbox après l'ajout (prise en charge immédiate ; webmail et IMAP coupés 1 à 2 minutes)",
+        withRestart: "avec redémarrage mailbox",
         trustQueued:
           "{{ip}} sera ajoutée aux adresses de confiance par l'agent dans la minute.",
         untrustQueued:
@@ -2745,6 +2750,11 @@ export const resources = {
           "Add {{ip}} to Carbonio's trusted addresses? It will never be blocked again. A current block ends with the blocking delay (or after a restart of the mailbox service).",
         untrustConfirm:
           "Remove {{ip}} from the trusted addresses? It can be blocked again after too many failures.",
+        restartConfirm:
+          "Also restart the mailbox service so that unblocking {{ip}} applies at once?\n\nOK: restart right after unblocking (webmail, IMAP and POP down for 1 to 2 minutes; SMTP sending and receiving go on).\nCancel: unblock without restart (applies when the block delay ends).",
+        restartMailbox:
+          "Restart the mailbox service after adding (applies at once; webmail and IMAP down for 1 to 2 minutes)",
+        withRestart: "with mailbox restart",
         trustQueued:
           "The agent will add {{ip}} to the trusted addresses within a minute.",
         untrustQueued:

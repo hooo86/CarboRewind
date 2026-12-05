@@ -145,7 +145,10 @@ def run_command(args: argparse.Namespace) -> int:  # pragma: no cover - long-run
     server_ca = Path(args.server_ca) if args.server_ca else settings.api_ca_file
     from .mailwatch import MailMonitor
     from .mtahealth import MtaHealth
+    from .ops import Ops
     from .servicewatch import ServiceMonitor
+
+    ops = Ops()  # root operations (carborewind-ops.path): queue delete, mailbox restart
 
     stop_mail = threading.Event()
     # Both watchers always run; Settings → Agent turns them off and on (agent.env gives
@@ -157,6 +160,7 @@ def run_command(args: argparse.Namespace) -> int:  # pragma: no cover - long-run
         settings.mail_state_file,
         protected={settings.carbonio_admin_name},
         mailbox_log=Path("/opt/zextras/log/mailbox.log"),
+        ops=ops,
     )
     monitor.enabled = settings.mail_monitor
     threading.Thread(target=monitor.run, args=(stop_mail,), daemon=True).start()
@@ -166,6 +170,7 @@ def run_command(args: argparse.Namespace) -> int:  # pragma: no cover - long-run
         settings.service_ports,
         mta=MtaHealth(settings.mail_logs, settings.postfix_guard_status),
         sender=settings.carbonio_admin_name,
+        ops=ops,
     )
     services.enabled = settings.service_monitor
     threading.Thread(target=services.run, args=(stop_mail,), daemon=True).start()
@@ -335,6 +340,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     control = sub.add_parser("control", help="Carbonio start asked by the agent (root)")
     control_sub = control.add_subparsers(dest="control_command", required=True)
     control_sub.add_parser("apply", help="start Carbonio if asked (root, systemd path unit)")
+    control_sub.add_parser(
+        "ops", help="queue delete / mailbox restart asked by the agent (root, path unit)"
+    )
     cert = sub.add_parser("cert", help="certificate renewal asked by the agent (root)")
     cert_sub = cert.add_subparsers(dest="cert_command", required=True)
     cert_sub.add_parser("apply", help="renew and deploy the certificate (root, path unit)")
@@ -357,6 +365,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         from .cert_apply import apply_command as cert_apply
 
         return cert_apply()
+    if args.command == "control" and args.control_command == "ops":
+        from .ops_apply import apply_command as ops_apply
+
+        return ops_apply()
     if args.command == "control":
         from .control_apply import apply_command as control_apply
 

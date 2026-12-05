@@ -1000,6 +1000,8 @@ class IpAction(Base):
     id: Mapped[uuid.UUID] = _uuid_pk()
     ip: Mapped[str] = mapped_column(String(64))
     action: Mapped[str] = mapped_column(String(16))  # trust | untrust
+    # Restart the mailbox service afterwards: Carbonio reads the list when it starts.
+    restart_mailbox: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     status: Mapped[str] = mapped_column(String(16), server_default=text("'pending'"))
     error: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[uuid.UUID | None] = mapped_column(

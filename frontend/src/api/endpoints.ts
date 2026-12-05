@@ -651,8 +651,11 @@ export const api = {
   firewallToken: () =>
     request<{ token: string }>("POST", "/api/firewall/token"),
   firewallRevoke: () => request<undefined>("DELETE", "/api/firewall/token"),
-  ipAction: (action: "trust" | "untrust", ip: string) =>
-    request<IpAction>("POST", `/api/mail/login-filter/${action}`, { ip }),
+  ipAction: (action: "trust" | "untrust", ip: string, restartMailbox = false) =>
+    request<IpAction>("POST", `/api/mail/login-filter/${action}`, {
+      ip,
+      restart_mailbox: restartMailbox,
+    }),
   blocklist: () => request<Blocklist>("GET", "/api/mail/blocklist"),
   blockSender: (value: string, reason?: string, force = false) =>
     request<Blocklist>("POST", "/api/mail/blocklist", {

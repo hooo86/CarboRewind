@@ -558,7 +558,8 @@ describe("security and spam origin", () => {
         /will add 203.0.113.9 to the trusted addresses/,
       ),
     ).toBeInTheDocument();
-    expect(posted).toEqual([{ ip: "203.0.113.9" }]);
+    // Two questions: unblock, then restart the mailbox service (answered yes here).
+    expect(posted).toEqual([{ ip: "203.0.113.9", restart_mailbox: true }]);
     expect(await within(panel).findByText("unblocking…")).toBeInTheDocument();
 
     const list = screen.getByRole("region", {
@@ -575,8 +576,16 @@ describe("security and spam origin", () => {
         target: { value: "10.1.0.0/16" },
       },
     );
+    fireEvent.click(
+      within(list).getByLabelText(/Restart the mailbox service after adding/),
+    );
     fireEvent.click(within(list).getByRole("button", { name: "Add" }));
-    await waitFor(() => expect(posted).toContainEqual({ ip: "10.1.0.0/16" }));
+    await waitFor(() =>
+      expect(posted).toContainEqual({
+        ip: "10.1.0.0/16",
+        restart_mailbox: true,
+      }),
+    );
     fireEvent.click(
       within(list).getByRole("button", {
         name: "Remove 192.168.8.0/24 from the trusted addresses",

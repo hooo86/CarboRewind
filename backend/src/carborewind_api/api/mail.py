@@ -481,6 +481,7 @@ class IpActionOut(BaseModel):
     id: uuid.UUID
     ip: str
     action: str
+    restart_mailbox: bool = False
     status: str
     error: str | None
     created_at: datetime
@@ -505,6 +506,7 @@ async def login_filter(principal: Admin, db: DbSession) -> LoginFilterOut:
                 id=a.id,
                 ip=a.ip,
                 action=a.action,
+                restart_mailbox=a.restart_mailbox,
                 status=a.status,
                 error=a.error,
                 created_at=a.created_at,
@@ -519,6 +521,9 @@ class IpIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ip: str = Field(min_length=2, max_length=64)
+    # Restart the mailbox service once applied, so that the change applies at once
+    # (Carbonio reads its trusted addresses when the service starts; 1-2 minutes outage).
+    restart_mailbox: bool = False
 
     @field_validator("ip")
     @classmethod
@@ -550,7 +555,14 @@ async def queue_ip_action(
             IpAction.ip == body.ip, IpAction.action == action, IpAction.status == "pending"
         )
     )
-    item = existing or IpAction(ip=body.ip, action=action, created_by=principal.user.id)
+    item = existing or IpAction(
+        ip=body.ip,
+        action=action,
+        restart_mailbox=body.restart_mailbox,
+        created_by=principal.user.id,
+    )
+    if existing is not None and body.restart_mailbox:
+        existing.restart_mailbox = True
     if existing is None:
         # A pending opposite request is replaced by this one.
         for other in await db.scalars(
@@ -569,11 +581,13 @@ async def queue_ip_action(
             target_type="ip",
             target_id=body.ip,
             source_ip=client_ip(request),
+            details={"restart_mailbox": body.restart_mailbox},
         )
     return IpActionOut(
         id=item.id,
         ip=item.ip,
         action=item.action,
+        restart_mailbox=item.restart_mailbox,
         status=item.status,
         error=item.error,
         created_at=item.created_at,

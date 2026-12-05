@@ -927,4 +927,10 @@ CREATE INDEX ix_accounts_org_unit_id ON accounts (org_unit_id);
 
 UPDATE alembic_version SET version_num='0029' WHERE alembic_version.version_num = '0028';
 
+-- Running upgrade 0029 -> 0030
+
+ALTER TABLE ip_actions ADD COLUMN restart_mailbox BOOLEAN DEFAULT false NOT NULL;
+
+UPDATE alembic_version SET version_num='0030' WHERE alembic_version.version_num = '0029';
+
 COMMIT;

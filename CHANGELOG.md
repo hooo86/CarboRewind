@@ -5,7 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+### Fixed
+- **Suppression des messages de la file d'attente.** Elle passe désormais par Postfix
+  (`postsuper -d`, exécuté en root par le nouveau service `carborewind-ops`). Le nombre de
+  messages réellement supprimés est affiché. Avant, Carbonio pouvait répondre sans rien
+  supprimer.
+
 ### Added
+- **Déblocage d'une IP : redémarrage du service mailbox au choix**, pour une prise en charge
+  immédiate. Après « Débloquer », une deuxième question le propose. Dans « Adresses de
+  confiance », une case à cocher fait de même. L'agent ajoute l'adresse puis lance
+  `zmmailboxdctl restart`. Le webmail et IMAP sont coupés 1 à 2 minutes.
 - **Tableau de bord : messages bloqués plus de 24 h.** Un bandeau orange apparaît quand des
   messages attendent depuis plus de 24 heures dans la file différée ou retenue. Il donne leur
   nombre, la date du plus ancien et un lien vers la file d'attente. Seul le serveur change :

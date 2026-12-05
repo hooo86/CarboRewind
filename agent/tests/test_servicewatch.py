@@ -331,3 +331,35 @@ def test_monitor_applies_the_queue_actions(
     # reported again at once, without the deleted message
     assert api.paths().count("/services") == 2
     assert report["queue_items"][0]["total"] == 1
+
+
+def test_queue_delete_goes_through_postsuper(
+    tmp_path: Path, client: CarbonioClient, fake: FakeCarbonio
+) -> None:
+    from carborewind_agent.ops import OpsError
+    from carborewind_agent.servicewatch import apply_queue_action
+
+    class FakeOps:
+        def __init__(self, status: dict[str, Any] | None) -> None:
+            self.status = status
+            self.calls: list[tuple[str, list[str]]] = []
+
+        def queue_delete(self, queue: str, ids: list[str]) -> dict[str, Any]:
+            self.calls.append((queue, ids))
+            if self.status is None:
+                raise OpsError("no answer from carborewind-ops.service")
+            return self.status
+
+    fake.queue_items = {"deferred": _queued(1)}
+    first = fake.queue_items["deferred"][0]["id"]
+    action = {"id": "q1", "op": "delete", "queue": "deferred", "ids": [first]}
+    ops = FakeOps({"ok": True, "deleted": 1})
+    assert apply_queue_action(client, action, ops) is None  # type: ignore[arg-type]
+    assert ops.calls == [("deferred", [first])] and fake.queue_ops == []
+    ops = FakeOps({"ok": True, "deleted": 0})
+    assert "no message deleted" in str(apply_queue_action(client, action, ops))  # type: ignore[arg-type]
+    ops = FakeOps({"ok": False, "error": "postsuper failed (1): not owner"})
+    assert "not owner" in str(apply_queue_action(client, action, ops))  # type: ignore[arg-type]
+    # Older package without the root helper: through Carbonio as before.
+    assert apply_queue_action(client, action, FakeOps(None)) is None  # type: ignore[arg-type]
+    assert fake.queue_ops == [("deferred", "delete", first)]

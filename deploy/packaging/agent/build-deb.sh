@@ -75,6 +75,10 @@ install -D -m 0644 "$HERE/carborewind-control.path" \
     "$STAGE/lib/systemd/system/carborewind-control.path"
 install -D -m 0644 "$HERE/carborewind-control.service" \
     "$STAGE/lib/systemd/system/carborewind-control.service"
+install -D -m 0644 "$HERE/carborewind-ops.path" \
+    "$STAGE/lib/systemd/system/carborewind-ops.path"
+install -D -m 0644 "$HERE/carborewind-ops.service" \
+    "$STAGE/lib/systemd/system/carborewind-ops.service"
 install -D -m 0644 "$HERE/carborewind-cert.path" \
     "$STAGE/lib/systemd/system/carborewind-cert.path"
 install -D -m 0644 "$HERE/carborewind-cert.service" \

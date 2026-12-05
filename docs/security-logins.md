@@ -35,6 +35,20 @@ soit prise en compte :
 su - zextras -c "zmmailboxdctl restart"
 ```
 
+**Redémarrage depuis CarboRewind.** Pour une prise en charge immédiate, CarboRewind peut faire
+ce redémarrage lui-même :
+
+- après **Débloquer**, une deuxième question propose de redémarrer le service mailbox ;
+- dans « Adresses de confiance », cochez **Redémarrer le service mailbox après l'ajout**.
+
+L'agent ajoute d'abord l'adresse, puis demande le redémarrage. Il est exécuté en root par
+`carborewind-ops.service` avec une commande fixe : `su - zextras -c "zmmailboxdctl restart"`.
+Il est refusé pendant une installation de paquets (apt / dpkg).
+
+Pendant 1 à 2 minutes, le webmail, IMAP et POP sont coupés. L'envoi et la réception SMTP
+continuent. L'historique « Dernières modifications » indique « avec redémarrage mailbox ».
+Cette option demande la version de l'agent qui installe `carborewind-ops.path`.
+
 « bloquée » (rouge) = blocage dans la dernière heure ; « bloquée N fois » = blocages plus anciens
 sur la période.
 

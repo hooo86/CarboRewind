@@ -2063,6 +2063,16 @@ pour désactiver). Ces sondes fonctionnent même si l&#39;API d&#39;administrati
 <p>La page <strong>Supervision</strong> affiche les services (arrêtés en premier) et la file d&#39;attente ; le tableau
 de bord affiche un bandeau rouge tant qu&#39;un service est arrêté. Métriques Prometheus :
 <code>carborewind_carbonio_service_up{agent,service}</code> et <code>carborewind_mail_queue_messages{agent}</code>.</p>
+<p><strong>Supprimer des messages de la file.</strong> La suppression passe directement par Postfix :
+<code>postsuper -d - &lt;file&gt;</code>, exécuté en root par <code>carborewind-ops.service</code>. Elle ne passe plus par
+l&#39;API de Carbonio (<code>MailQueueActionRequest</code>), qui pouvait répondre sans rien supprimer.</p>
+<ul>
+<li>Les identifiants sont vérifiés (lettres et chiffres) et transmis sur l&#39;entrée standard,
+jamais sur une ligne de commande.</li>
+<li>Le résultat affiché donne le nombre réellement supprimé. « Aucun message supprimé » signifie
+qu&#39;ils avaient déjà été livrés ou supprimés.</li>
+<li>Avec un agent plus ancien, sans <code>carborewind-ops.path</code>, l&#39;agent repasse par Carbonio.</li>
+</ul>
 <p><strong>Messages bloqués plus de 24 heures.</strong> Le tableau de bord affiche un bandeau orange
 quand des messages attendent depuis plus de 24 heures dans la file différée (deferred) ou
 retenue (hold). Le bandeau donne leur nombre et la date du plus ancien, avec un lien vers
@@ -2430,6 +2440,18 @@ ou au redémarrage du service mailbox, qui peut aussi être nécessaire pour que
 soit prise en compte :</p>
 <pre><code class="language-bash">su - zextras -c &quot;zmmailboxdctl restart&quot;
 </code></pre>
+<p><strong>Redémarrage depuis CarboRewind.</strong> Pour une prise en charge immédiate, CarboRewind peut faire
+ce redémarrage lui-même :</p>
+<ul>
+<li>après <strong>Débloquer</strong>, une deuxième question propose de redémarrer le service mailbox ;</li>
+<li>dans « Adresses de confiance », cochez <strong>Redémarrer le service mailbox après l&#39;ajout</strong>.</li>
+</ul>
+<p>L&#39;agent ajoute d&#39;abord l&#39;adresse, puis demande le redémarrage. Il est exécuté en root par
+<code>carborewind-ops.service</code> avec une commande fixe : <code>su - zextras -c &quot;zmmailboxdctl restart&quot;</code>.
+Il est refusé pendant une installation de paquets (apt / dpkg).</p>
+<p>Pendant 1 à 2 minutes, le webmail, IMAP et POP sont coupés. L&#39;envoi et la réception SMTP
+continuent. L&#39;historique « Dernières modifications » indique « avec redémarrage mailbox ».
+Cette option demande la version de l&#39;agent qui installe <code>carborewind-ops.path</code>.</p>
 <p>« bloquée » (rouge) = blocage dans la dernière heure ; « bloquée N fois » = blocages plus anciens
 sur la période.</p>
 <h3 id="security-logins--bloquer-une-adresse-sur-le-pare-feu-pfsense-pfblockerng">Bloquer une adresse sur le pare-feu (pfSense / pfBlockerNG)</h3>

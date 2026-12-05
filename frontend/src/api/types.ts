@@ -1170,6 +1170,7 @@ export interface IpAction {
   id: string;
   ip: string;
   action: "trust" | "untrust";
+  restart_mailbox?: boolean;
   status: "pending" | "done" | "failed";
   error: string | null;
   created_at: string;
