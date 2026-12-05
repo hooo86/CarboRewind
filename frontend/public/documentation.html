@@ -1535,7 +1535,7 @@ remplir le disque.</p>
 <pre><code class="language-bash">sudo systemctl disable --now carborewind-agent
 </code></pre>
 <p>Oubliez son certificat :</p>
-<pre><code class="language-bash">sudo rm -f /var/lib/carborewind/tls/agent.crt /var/lib/carborewind/tls/agent.key
+<pre><code class="language-bash">sudo rm -f /etc/carborewind/agent.crt /etc/carborewind/agent.key
 </code></pre>
 <p>Videz la file Postfix copiée (sinon ces messages partiraient une seconde fois) :</p>
 <pre><code class="language-bash">sudo su - zextras -c &quot;postsuper -d ALL&quot;

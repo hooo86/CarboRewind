@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- Agent non enrôlé : le service s'arrête avec un message clair (« not enrolled … ») au lieu d'une trace Python relancée toutes les 30 s ; la documentation du serveur de secours donne le bon chemin du certificat (`/etc/carborewind/agent.crt`).
+
 - Documentation du serveur de secours : arrêter Carbonio avant de démarrer le clone sans réseau (mailboxd, sans LDAP, a écrit 800 Go de traces dans `mailbox.log` et rempli le disque) et vérifier que `mail.lnhc.dz` pointe sur la VM de secours avant de redémarrer Carbonio.
 
 - Agent : `carborewind-agent enroll` lancé sans jeton affiche maintenant une invite (« enrolment token … ») et, si la ligne est vide, explique quoi coller au lieu de renvoyer une erreur HTTP 422 du serveur.

@@ -148,6 +148,13 @@ def run_command(args: argparse.Namespace) -> int:  # pragma: no cover - long-run
     # One line per HTTP request (a poll every 10 s) would flood the journal.
     logging.getLogger("httpx").setLevel(logging.WARNING)
     settings = AgentSettings()
+    if not settings.tls_cert.exists() or not settings.tls_key.exists():
+        print(
+            f"not enrolled ({settings.tls_cert} missing): run"
+            " echo '<token from agent-create>' | sudo carborewind-agent enroll",
+            file=sys.stderr,
+        )
+        return 2
     repo = Repository.open(settings.repository_path, read_kek(settings.repository_key_file))
     carbonio = build_client(settings)
     throttle = Throttle.from_mbps(settings.max_bandwidth_mbps, settings.max_load_per_cpu)

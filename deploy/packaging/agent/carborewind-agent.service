@@ -13,6 +13,8 @@ SupplementaryGroups=adm
 EnvironmentFile=/etc/carborewind/agent.env
 ExecStart=/usr/bin/carborewind-agent run
 Restart=on-failure
+# 2 = not enrolled yet: restarting would not help
+RestartPreventExitStatus=2
 RestartSec=30
 # The agent only needs: read its config, write the repository, talk HTTPS.
 NoNewPrivileges=yes
