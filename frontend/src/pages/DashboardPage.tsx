@@ -874,25 +874,39 @@ export function CarbonioUpdateWidget({
   if (total === 0 && !versionsDiffer) return null;
   const roleLabel = (s: CarbonioServer) =>
     t(`carbonioUpdate.role.${s.role}`, { defaultValue: s.role });
+  // « carbonio-core 4.6.7-3 → 4.6.7-4 · … (+2) », as in the design
+  const pkgs = servers.flatMap((s) => s.packages);
+  const shown = pkgs.slice(0, 3);
+  const preview =
+    shown.map((p) => `${p.name} ${p.installed} → ${p.candidate}`).join(" · ") +
+    (total > shown.length ? ` (+${total - shown.length})` : "");
+  const checkedAt =
+    servers
+      .map((s) => s.checked_at)
+      .filter((d): d is string => !!d)
+      .sort()
+      .at(-1) ?? null;
   return (
     <section
-      className="card stack carbonio-update"
-      aria-labelledby="carbonio-update-title"
+      className="carbonio-update stack"
+      aria-label={t("carbonioUpdate.title")}
     >
-      <button
-        type="button"
-        className="widget-toggle"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
+      <div className="carbonio-update-head">
         <Icon name="download" size={20} />
-        <span className="grow">
-          <strong id="carbonio-update-title">
-            {t("carbonioUpdate.title")}
-          </strong>
-          <span className="muted small">
-            {" "}
-            —{" "}
+        <button
+          type="button"
+          className="widget-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          <span className="carbonio-update-line">
+            <strong>
+              {t("carbonioUpdate.title")}
+              {total > 0 && t("carbonioUpdate.count", { count: total })}
+            </strong>
+            {checkedAt && <span className="mono">{formatDate(checkedAt)}</span>}
+          </span>
+          <span className="carbonio-update-line small">
             {servers
               .filter((s) => s.available > 0)
               .map((s) =>
@@ -904,11 +918,22 @@ export function CarbonioUpdateWidget({
               )
               .join(" · ")}
           </span>
-        </span>
-        <span className="small link">
-          {open ? t("carbonioUpdate.hide") : t("carbonioUpdate.show")}
-        </span>
-      </button>
+          {preview && (
+            <span className="mono carbonio-update-pkgs">{preview}</span>
+          )}
+          <span className="carbonio-update-more">
+            <Icon name={open ? "arrowUp" : "arrowDown"} size={14} />
+            {open ? t("carbonioUpdate.hide") : t("carbonioUpdate.show")}
+          </span>
+        </button>
+        <Link
+          className="carbonio-update-link"
+          to="/documentation#carbonio-update"
+        >
+          {t("alerts.carbonioUpdateHow")}
+          <Icon name="chevronRight" size={16} />
+        </Link>
+      </div>
       {versionsDiffer && (
         <p role="alert" className="alert warn small">
           {t("carbonioUpdate.versionsDiffer", {
@@ -920,7 +945,7 @@ export function CarbonioUpdateWidget({
         </p>
       )}
       {open && (
-        <div className="stack">
+        <div className="stack carbonio-update-details">
           {servers.map((s) => (
             <div key={s.agent} className="stack">
               <h3>
@@ -999,12 +1024,7 @@ export function CarbonioUpdateWidget({
               )}
             </div>
           ))}
-          <p className="small">
-            {t("carbonioUpdate.standbyNote")}{" "}
-            <Link to="/documentation#carbonio-update">
-              {t("alerts.carbonioUpdateHow")}
-            </Link>
-          </p>
+          <p className="small">{t("carbonioUpdate.standbyNote")}</p>
         </div>
       )}
     </section>

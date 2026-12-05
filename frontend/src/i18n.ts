@@ -2280,6 +2280,8 @@ export const resources = {
       },
       carbonioUpdate: {
         title: "Mise à jour Carbonio CE disponible",
+        count_one: " : {{count}} paquet à mettre à jour",
+        count_other: " : {{count}} paquets à mettre à jour",
         summary_one: "{{count}} paquet sur {{agent}} ({{role}})",
         summary_other: "{{count}} paquets sur {{agent}} ({{role}})",
         show: "Voir le détail",
@@ -4675,6 +4677,8 @@ export const resources = {
       },
       carbonioUpdate: {
         title: "Carbonio CE update available",
+        count_one: ": {{count}} package to update",
+        count_other: ": {{count}} packages to update",
         summary_one: "{{count}} package on {{agent}} ({{role}})",
         summary_other: "{{count}} packages on {{agent}} ({{role}})",
         show: "Show details",

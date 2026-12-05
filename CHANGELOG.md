@@ -6,12 +6,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ## [Unreleased]
 
 ### Fixed
+
+- Tableau de bord : le bandeau « Mise à jour Carbonio CE disponible » s'affichait comme un gros bouton bleu illisible ; il reprend la maquette (encadré ambre, nombre de paquets, date de vérification, ligne « paquet ancienne → nouvelle version », lien « Procédure de mise à jour » à droite) et s'ouvre toujours d'un clic pour le détail.
 - **Suppression des messages de la file d'attente.** Elle passe désormais par Postfix
   (`postsuper -d`, exécuté en root par le nouveau service `carborewind-ops`). Le nombre de
   messages réellement supprimés est affiché. Avant, Carbonio pouvait répondre sans rien
   supprimer.
 
 ### Added
+
+- Interface : nouvelle charte de la maquette Stitch « Redesign Studio » (ardoise, bleu #1D4ED8 / #60A5FA en sombre, conteneurs ambre / vert / rouge, rayons 6-8-12-16), polices DM Sans (titres), Geist Sans (texte) et Geist Mono (versions, dates), embarquées localement (aucun appel à Google Fonts).
 - **Mise à jour Carbonio CE : widget cliquable** sur le tableau de bord, à la place du bandeau.
   - Un clic ouvre le détail par serveur, principal et secours : version installée, paquets à
     mettre à jour et nouveautés. Les nouveautés viennent du journal des modifications
