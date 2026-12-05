@@ -55,6 +55,18 @@ _SAFE = re.compile(r"^[A-Za-z0-9._@+-]{1,200}$")
 CREATE_ATTRS = ("displayName", "givenName", "sn", "zimbraCOSId", "zimbraMailQuota")
 
 
+PUNCTUATION = "!#%*+-=?@_~.,:"
+
+
+def strong_password(each: int = 8) -> str:
+    """Random password that passes any Carbonio password policy (zimbraPasswordMin*:
+    upper / lower case, digits, punctuation), 32 characters (the default maximum is 64)."""
+    pools = ("ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnopqrstuvwxyz", "23456789", PUNCTUATION)
+    chars = [secrets.choice(pool) for pool in pools for _ in range(each)]
+    secrets.SystemRandom().shuffle(chars)
+    return "".join(chars)
+
+
 class StandbyError(Exception):
     pass
 
@@ -152,7 +164,7 @@ class StandbySync:
         if found is not None:
             return found.id, False
         wanted = {k: str(v) for k, v in attrs.items() if k in CREATE_ATTRS and v}
-        password = secrets.token_urlsafe(24)
+        password = strong_password()
         try:
             new_id = self._client.create_account(name, password, {**wanted, "zimbraId": main_id})
         except SoapFaultError as exc:

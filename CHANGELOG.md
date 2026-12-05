@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- Serveur de secours : un compte absent de la VM de secours était créé avec un mot de passe aléatoire sans ponctuation, refusé par une politique de mot de passe exigeante (`account.INVALID_PASSWORD: not enough punctuation characters`) ; il reçoit maintenant 32 caractères mêlant majuscules, minuscules, chiffres et ponctuation.
+
 - Tableau de bord, carte Stockage : le NAS de sauvegarde, partagé par tous les agents, n'apparaît qu'une fois ; le disque d'une VM de secours est intitulé « Disque du serveur de secours » sans la part des e-mails (calculée pour le principal) ; les agents muets depuis plus d'une heure (enrôlements abandonnés) ne sont plus affichés, et le principal vient en premier.
 
 - Agent non enrôlé : le service s'arrête avec un message clair (« not enrolled … ») au lieu d'une trace Python relancée toutes les 30 s.

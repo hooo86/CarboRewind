@@ -212,3 +212,16 @@ def test_worker_runs_standby_jobs(tmp_path: Path, env: Env) -> None:
     assert worker.run_once()
     assert api.calls[-1][0] == "/jobs/sb-2/fail"
     assert api.calls[-1][1]["retryable"] is False
+
+
+def test_created_accounts_get_a_password_that_passes_the_password_policy() -> None:
+    """Regression: token_urlsafe had no punctuation (INVALID_PASSWORD on lnhc.dz)."""
+    from carborewind_agent.standby import PUNCTUATION, strong_password
+
+    for _ in range(50):
+        pw = strong_password()
+        assert len(pw) == 32
+        assert sum(c.isupper() for c in pw) >= 8
+        assert sum(c.islower() for c in pw) >= 8
+        assert sum(c.isdigit() for c in pw) >= 8
+        assert sum(c in PUNCTUATION for c in pw) >= 8
