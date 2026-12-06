@@ -43,6 +43,8 @@ class SettingsIn(BaseModel):
     service_down_reports: int = Field(default=2, ge=1, le=60)
     mail_queue_alert: int = Field(default=200, ge=0, le=1_000_000)
     password_alert_days: int = Field(default=7, ge=0, le=365)
+    server_disk_alert_percent: int = Field(default=85, ge=0, le=100)
+    server_log_alert_gb: float = Field(default=20.0, ge=0, le=100_000)
 
     @field_validator("integrity_cron")
     @classmethod

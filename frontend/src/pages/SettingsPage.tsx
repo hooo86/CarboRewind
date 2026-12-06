@@ -38,6 +38,8 @@ export const EVENTS = [
   "integrity_failed",
   "replica_lag",
   "storage_full",
+  "server_disk",
+  "server_logs",
   "mailbox_quota",
   "password_expiring",
   "service_down",

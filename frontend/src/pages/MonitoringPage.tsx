@@ -313,6 +313,28 @@ export function MonitoringSettingsForm({
             onChange={(e) => set("password_alert_days", Number(e.target.value))}
           />
         </label>
+        <label>
+          {t("monitoring.serverDiskPercent")}
+          <input
+            type="number"
+            min={0}
+            max={100}
+            value={form.server_disk_alert_percent ?? 85}
+            onChange={(e) =>
+              set("server_disk_alert_percent", Number(e.target.value))
+            }
+          />
+        </label>
+        <label>
+          {t("monitoring.serverLogGb")}
+          <input
+            type="number"
+            min={0}
+            step="any"
+            value={form.server_log_alert_gb ?? 20}
+            onChange={(e) => set("server_log_alert_gb", Number(e.target.value))}
+          />
+        </label>
       </div>
       <p className="muted">{t("monitoring.servicesHelp")}</p>
       <NoticeBar notice={notice} />

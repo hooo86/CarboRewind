@@ -144,6 +144,18 @@ export interface CarbonioUpdate {
 }
 
 /** One Carbonio server (main or standby) as its agent sees it. */
+export interface ServerDiskAlert {
+  agent: string;
+  pct: number;
+  free: number;
+  total: number;
+  log_bytes: number;
+  disk: boolean;
+  logs: boolean;
+  largest: string | null;
+  largest_bytes: number;
+}
+
 export interface CarbonioServer {
   agent: string;
   role: string;
@@ -171,6 +183,7 @@ export interface Dashboard {
   agents_active: number | null;
   last_agent_heartbeat: string | null;
   storage?: StorageReport[];
+  server_disk_alerts?: ServerDiskAlert[];
   mail_used_bytes?: number;
   mail_quota_bytes?: number;
   mailboxes_nearly_full?: number;
@@ -782,6 +795,8 @@ export interface MonitoringSettings {
   service_down_reports: number;
   mail_queue_alert: number;
   password_alert_days?: number;
+  server_disk_alert_percent?: number;
+  server_log_alert_gb?: number;
 }
 
 export interface ServiceState {

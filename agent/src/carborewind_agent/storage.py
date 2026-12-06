@@ -77,6 +77,33 @@ def mount_info(path: Path, mountinfo: Path = Path("/proc/self/mountinfo")) -> Mo
     return best
 
 
+def log_usage(directory: Path, max_files: int = 5000) -> dict[str, object]:
+    """Size of Carbonio's log directory (top level only: a runaway mailbox.log is where the
+    disk goes) and its largest file. Only stat() is needed, not read access to the logs."""
+    total = 0
+    largest: tuple[int, str] | None = None
+    try:
+        with os.scandir(directory) as entries:
+            for n, entry in enumerate(entries):
+                if n >= max_files:
+                    break
+                try:
+                    if not entry.is_file(follow_symlinks=False):
+                        continue
+                    size = entry.stat(follow_symlinks=False).st_size
+                except OSError:
+                    continue
+                total += size
+                if largest is None or size > largest[0]:
+                    largest = (size, entry.name)
+    except OSError as exc:
+        return {"log_error": str(exc)[:200]}
+    out: dict[str, object] = {"log_bytes": total}
+    if largest is not None:
+        out["log_largest"] = {"name": largest[1][:255], "bytes": largest[0]}
+    return out
+
+
 def describe(path: Path) -> dict[str, object]:
     """Storage summary sent with the inventory and shown by ``storage status``."""
     info = mount_info(path)

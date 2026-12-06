@@ -1160,6 +1160,26 @@ export function DashboardPage() {
           versionsDiffer={stats.data.carbonio_versions_differ ?? false}
         />
       )}
+      {stats.state === "ready" &&
+        (stats.data.server_disk_alerts ?? []).map((a) => (
+          <p key={a.agent} role="alert" className="alert error">
+            {a.disk &&
+              t("alerts.serverDisk", {
+                agent: a.agent,
+                pct: a.pct,
+                free: formatBytes(a.free),
+              })}{" "}
+            {a.logs &&
+              t("alerts.serverLogs", {
+                agent: a.agent,
+                size: formatBytes(a.log_bytes),
+                largest: a.largest ?? "?",
+              })}{" "}
+            <Link to="/documentation#monitoring--disque-des-serveurs-carbonio">
+              {t("alerts.serverDiskHow")}
+            </Link>
+          </p>
+        ))}
       {stats.state === "ready" && stats.data.stuck_mail && (
         <p role="alert" className="alert warn">
           {t(

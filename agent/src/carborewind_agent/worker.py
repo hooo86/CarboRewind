@@ -24,7 +24,7 @@ from .repository import Repository, RepositoryError
 from .restore import AccountRestore, RestoreError
 from .server_store import ServerStoreError, store
 from .standby import StandbyError, StandbySync
-from .storage import describe
+from .storage import describe, log_usage
 
 log = logging.getLogger(__name__)
 
@@ -310,7 +310,10 @@ class Worker:
         report: dict[str, Any] = describe(self._repo.root)
         report["replica"] = describe(self._replica) if self._replica else None
         if self._mail_store is not None and self._mail_store.exists():
-            report["mail_store"] = describe(self._mail_store)
+            report["mail_store"] = {
+                **describe(self._mail_store),
+                **log_usage(self._mail_store / "log"),
+            }
         status_file = self._status_file()
         if status_file is not None and status_file.exists():
             try:

@@ -63,6 +63,8 @@ EVENTS = (
     "integrity_failed",
     "replica_lag",
     "storage_full",
+    "server_disk",
+    "server_logs",
     "mailbox_quota",
     "password_expiring",
     "archive_report",
@@ -90,6 +92,8 @@ URGENT_EVENTS = {
     "agent_offline",
     "integrity_failed",
     "storage_full",
+    "server_disk",
+    "server_logs",
     "mail_limit",
     "service_down",
     "service_up",
@@ -331,6 +335,22 @@ TEXTS: dict[str, dict[str, str]] = {
             "Au rythme actuel, le stockage {target} de l'agent {agent} sera plein dans environ "
             "{days} jours. Agrandissez-le ou réduisez la rétention.\n"
         ),
+        "server_disk": "[CarboRewind] Disque de {agent} rempli à {pct} %",
+        "server_disk_body": (
+            "Le disque de Carbonio (/opt/zextras) sur {agent} est rempli à {pct} % : il reste "
+            "{free} sur {total}. Les journaux (/opt/zextras/log) occupent {logs}.\n\n"
+            "Disque plein = Carbonio s'arrête. Cherchez ce qui grossit :\n"
+            "  du -xh --max-depth=1 /opt/zextras | sort -h | tail\n"
+        ),
+        "server_logs": "[CarboRewind] Journaux de {agent} : {size}",
+        "server_logs_body": (
+            "Le dossier des journaux de Carbonio (/opt/zextras/log) sur {agent} occupe {size}. "
+            "Le plus gros fichier est {largest} ({largest_size}).\n\n"
+            "Un journal qui grossit aussi vite répète en général une erreur en boucle (par "
+            "exemple mailboxd qui ne joint pas LDAP) : regardez ses dernières lignes, corrigez "
+            "la cause, puis videz-le avec truncate -s 0 (pas rm : l'espace ne serait pas "
+            "rendu tant que le service le garde ouvert).\n"
+        ),
         "mailbox_quota": "[CarboRewind] {count} boîte(s) proche(s) de la saturation",
         "mailbox_quota_body": (
             "{count} boîte(s) ont atteint le seuil d'alerte (Supervision → Réglages) :\n\n{list}\n"
@@ -533,6 +553,21 @@ TEXTS: dict[str, dict[str, str]] = {
         "storage_full_body": (
             "At the current rate, the {target} storage of agent {agent} will be full in about "
             "{days} days. Enlarge it or reduce the retention.\n"
+        ),
+        "server_disk": "[CarboRewind] {agent} disk {pct}% full",
+        "server_disk_body": (
+            "Carbonio's disk (/opt/zextras) on {agent} is {pct}% full: {free} left out of "
+            "{total}. Logs (/opt/zextras/log) use {logs}.\n\n"
+            "A full disk stops Carbonio. Find what grows:\n"
+            "  du -xh --max-depth=1 /opt/zextras | sort -h | tail\n"
+        ),
+        "server_logs": "[CarboRewind] {agent} logs: {size}",
+        "server_logs_body": (
+            "Carbonio's log directory (/opt/zextras/log) on {agent} uses {size}. The largest "
+            "file is {largest} ({largest_size}).\n\n"
+            "A log growing this fast usually repeats an error in a loop (e.g. mailboxd unable "
+            "to reach LDAP): read its last lines, fix the cause, then empty it with "
+            "truncate -s 0 (not rm: the space is not freed while the service keeps it open).\n"
         ),
         "mailbox_quota": "[CarboRewind] {count} mailbox(es) nearly full",
         "mailbox_quota_body": (

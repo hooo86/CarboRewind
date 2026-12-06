@@ -76,6 +76,8 @@ class Dashboard(BaseModel):
     last_agent_heartbeat: datetime | None
     # Repository location and free space per active agent (global readers only).
     storage: list[dict[str, Any]] = Field(default_factory=list)
+    # Carbonio servers whose disk is nearly full or whose logs are too big (global readers).
+    server_disk_alerts: list[dict[str, Any]] = Field(default_factory=list)
     # Total size of the live mailboxes (from Carbonio) and their quotas (0/None = unlimited).
     mail_used_bytes: int = 0
     mail_quota_bytes: int = 0
@@ -391,4 +393,9 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
         agents_active=agents_active,
         last_agent_heartbeat=last_heartbeat,
         storage=storage,
+        server_disk_alerts=[
+            {"agent": st["agent"], **problem}
+            for st in storage
+            if (problem := monitoring.server_disk_problems(cfg, st.get("mail_store")))
+        ],
     )

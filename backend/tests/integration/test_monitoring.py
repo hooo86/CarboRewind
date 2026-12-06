@@ -946,3 +946,72 @@ def test_carbonio_servers_and_versions_on_the_dashboard(api: TestClient, engine:
     assert mine["role"] == "primary" and mine["available"] == 0
     assert standby["role"] == "standby" and standby["changes"] == news
     assert dash["carbonio_versions_differ"] is True
+
+
+def test_carbonio_disk_and_logs_alert(api: TestClient, engine: Engine) -> None:
+    """A runaway mailbox.log (800 GB) filled a standby disk without any alert."""
+    h = login(api, engine)
+    agent = enroll(api, h)
+    with Session(engine) as s:
+        name = s.get(Agent, uuid.UUID(agent.id)).name  # type: ignore[union-attr]
+
+    def report(free_gb: int, log_gb: float) -> None:
+        agent.post(
+            "/storage-status",
+            {
+                "path": "/var/lib/carborewind/nas/repository",
+                "kind": "network",
+                "total_bytes": 5000 * GIB,
+                "free_bytes": 4000 * GIB,
+                "mail_store": {
+                    "path": "/opt/zextras",
+                    "kind": "local",
+                    "total_bytes": 1000 * GIB,
+                    "free_bytes": free_gb * GIB,
+                    "log_bytes": int(log_gb * GIB),
+                    "log_largest": {"name": "mailbox.log", "bytes": int(log_gb * GIB)},
+                },
+            },
+        )
+
+    def events(event: str) -> list[Notification]:
+        with Session(engine) as s:
+            return [
+                n
+                for n in s.scalars(
+                    select(Notification).where(
+                        Notification.event == event, Notification.subject.contains(name)
+                    )
+                )
+                if n.channel == "email"
+            ]
+
+    report(free_gb=700, log_gb=2)
+    assert events("server_disk") == [] and events("server_logs") == []
+    mine = [a for a in api.get("/api/dashboard").json()["server_disk_alerts"] if a["agent"] == name]
+    assert mine == []
+
+    report(free_gb=40, log_gb=809)
+    [disk] = events("server_disk")
+    assert "96 %" in disk.subject and "truncate" not in disk.body
+    [logs] = events("server_logs")
+    assert "mailbox.log" in logs.body and "truncate -s 0" in logs.body
+    report(free_gb=40, log_gb=809)  # same day, same level: not again
+    assert len(events("server_disk")) == 1 and len(events("server_logs")) == 1
+    [shown] = [
+        a for a in api.get("/api/dashboard").json()["server_disk_alerts"] if a["agent"] == name
+    ]
+    assert shown["pct"] == 96 and shown["disk"] and shown["logs"]
+    assert shown["largest"] == "mailbox.log"
+
+    # Thresholds come from the monitoring settings (0 = off).
+    body = {
+        **api.get("/api/monitoring/overview").json()["settings"],
+        "server_disk_alert_percent": 0,
+        "server_log_alert_gb": 0,
+    }
+    assert api.put("/api/monitoring/settings", json=body, headers=h).status_code == 200
+    mine = [a for a in api.get("/api/dashboard").json()["server_disk_alerts"] if a["agent"] == name]
+    assert mine == []
+    body.update(server_disk_alert_percent=85, server_log_alert_gb=20)
+    assert api.put("/api/monitoring/settings", json=body, headers=h).status_code == 200

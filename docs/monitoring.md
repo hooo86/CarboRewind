@@ -225,3 +225,43 @@ minute avec `SetPasswordRequest`, et Carbonio vérifie sa politique de mots de p
 `account.INVALID_PASSWORD` s'affiche dans le journal des actions). Le mot de passe est conservé
 chiffré (`CARBOREWIND_SECRET_KEY`) uniquement jusqu'à ce que l'agent l'applique (une heure au
 plus), puis effacé ; il n'apparaît dans aucun journal ni dans l'audit.
+
+## Disque des serveurs Carbonio
+
+L'agent envoie, avec son rapport de stockage, le remplissage du disque de Carbonio
+(`/opt/zextras`) et la taille de son dossier de journaux (`/opt/zextras/log`, premier niveau,
+avec le plus gros fichier). Deux seuils, dans **Supervision → Réglages** :
+
+| Réglage | Défaut | Alerte |
+|---|---|---|
+| Alerte disque Carbonio à partir de (% utilisé) | 85 | `server_disk`, renvoyée en passant 90 % puis 95 % |
+| Alerte journaux Carbonio au-delà de (GB) | 20 | `server_logs` |
+
+0 désactive le seuil. Chaque alerte part au plus une fois par jour et par serveur (e-mail et
+Telegram), et un bandeau rouge reste sur le tableau de bord tant que le seuil est dépassé.
+
+**Que faire.** Un disque plein arrête Carbonio. Cherchez ce qui grossit :
+
+```bash
+sudo du -xh --max-depth=1 /opt/zextras | sort -h | tail
+```
+
+Si ce sont les journaux, un service répète presque toujours une erreur en boucle. Exemple
+vécu : un clone démarré sans réseau, dont mailboxd ne joignait plus LDAP, a écrit 800 Go dans
+`mailbox.log` en une journée. Regardez les dernières lignes du plus gros fichier :
+
+```bash
+sudo ls -lhS /opt/zextras/log | head
+```
+
+```bash
+sudo tail -n 30 /opt/zextras/log/mailbox.log
+```
+
+Corrigez la cause, puis videz le journal en cours avec `truncate` (pas `rm` : tant que le
+service le garde ouvert, l'espace d'un fichier supprimé n'est pas rendu). Les journaux déjà
+tournés (`mailbox.log.2026-12-03`, `*.gz`) peuvent être supprimés.
+
+```bash
+sudo truncate -s 0 /opt/zextras/log/mailbox.log
+```

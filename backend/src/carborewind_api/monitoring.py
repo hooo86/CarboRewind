@@ -72,6 +72,10 @@ class MonitoringSettings:
     mail_queue_alert: int = 200
     # Mailbox passwords expiring within this many days (or expired) are reported (0 = off).
     password_alert_days: int = 7
+    # Carbonio server disk (/opt/zextras): alert from this share used (0 = off), and when
+    # its log directory exceeds this size in GB (0 = off).
+    server_disk_alert_percent: int = 85
+    server_log_alert_gb: float = 20.0
 
     @classmethod
     def from_json(cls, data: dict[str, Any] | None) -> MonitoringSettings:
@@ -393,7 +397,63 @@ def stuck_mail(agent: Agent, now: datetime) -> dict[str, Any] | None:
 # ------------------------------------------------------------------ storage
 
 
+SERVER_DISK_STEPS = (95, 90)  # a new alert when the disk crosses a further step
+
+
+def server_disk_problems(
+    cfg: MonitoringSettings, place: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """Carbonio disk nearly full and / or logs too big, from a mail_store report."""
+    if not place or not place.get("total_bytes") or place.get("free_bytes") is None:
+        return None
+    total, free = int(place["total_bytes"]), int(place["free_bytes"])
+    pct = round((total - free) * 100 / total) if total else 0
+    logs = int(place.get("log_bytes") or 0)
+    out: dict[str, Any] = {"pct": pct, "free": free, "total": total, "log_bytes": logs}
+    out["disk"] = bool(cfg.server_disk_alert_percent) and pct >= cfg.server_disk_alert_percent
+    out["logs"] = bool(cfg.server_log_alert_gb) and logs >= cfg.server_log_alert_gb * 1024**3
+    largest = place.get("log_largest") or {}
+    out["largest"] = largest.get("name")
+    out["largest_bytes"] = int(largest.get("bytes") or 0)
+    return out if out["disk"] or out["logs"] else None
+
+
+def _gb(n: int) -> str:
+    return f"{n / 1024**3:.1f} GB"
+
+
+async def _server_disk_events(db: AsyncSession, agent: Agent, place: dict[str, Any] | None) -> None:
+    cfg = await load_settings(db)
+    problem = server_disk_problems(cfg, place)
+    if problem is None:
+        return
+    day = f"{datetime.now(UTC):%Y-%m-%d}"
+    if problem["disk"]:
+        step = next((s for s in SERVER_DISK_STEPS if problem["pct"] >= s), 0)
+        await notify(
+            db,
+            "server_disk",
+            dedup_key=f"server_disk:{agent.id}:{day}:{step}",
+            agent=agent.name,
+            pct=problem["pct"],
+            free=_gb(problem["free"]),
+            total=_gb(problem["total"]),
+            logs=_gb(problem["log_bytes"]),
+        )
+    if problem["logs"]:
+        await notify(
+            db,
+            "server_logs",
+            dedup_key=f"server_logs:{agent.id}:{day}",
+            agent=agent.name,
+            size=_gb(problem["log_bytes"]),
+            largest=problem["largest"] or "?",
+            largest_size=_gb(problem["largest_bytes"]),
+        )
+
+
 async def record_storage(db: AsyncSession, agent: Agent, report: dict[str, Any]) -> None:
+    await _server_disk_events(db, agent, report.get("mail_store"))
     hour = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
     rows = []
     for target, place in (

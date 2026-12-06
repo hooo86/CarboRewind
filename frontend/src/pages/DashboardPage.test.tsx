@@ -196,6 +196,37 @@ describe("dashboard", () => {
     ).toHaveAttribute("href", "/monitoring");
   });
 
+  it("warns when a Carbonio disk is nearly full or its logs too big", async () => {
+    open(user("super_admin"), {
+      "GET /api/dashboard": {
+        ...dashboard,
+        server_disk_alerts: [
+          {
+            agent: "secours-vm",
+            pct: 96,
+            free: 40 * 1024 ** 3,
+            total: 1000 * 1024 ** 3,
+            log_bytes: 809 * 1024 ** 3,
+            disk: true,
+            logs: true,
+            largest: "mailbox.log",
+            largest_bytes: 700 * 1024 ** 3,
+          },
+        ],
+      },
+    });
+    const banner = await screen.findByText(
+      /Carbonio's disk on secours-vm is 96% full/,
+    );
+    expect(banner).toHaveTextContent(/largest: mailbox\.log/);
+    expect(
+      within(banner).getByRole("link", { name: "What to do" }),
+    ).toHaveAttribute(
+      "href",
+      "/documentation#monitoring--disque-des-serveurs-carbonio",
+    );
+  });
+
   it("shows the Carbonio CE update as a widget that opens on click", async () => {
     open(user("super_admin"), {
       "GET /api/dashboard": {

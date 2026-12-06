@@ -275,10 +275,23 @@ class ApplyIn(BaseModel):
     changed: list[str] | None = Field(default=None, max_length=10)
 
 
+class LargestIn(BaseModel):
+    name: str = Field(max_length=255)
+    bytes: int = Field(ge=0)
+
+
+class MailStoreIn(PlaceIn):
+    """Carbonio's data disk, and the size of its log directory (/opt/zextras/log)."""
+
+    log_bytes: int | None = Field(default=None, ge=0)
+    log_largest: LargestIn | None = None
+    log_error: str | None = Field(default=None, max_length=200)
+
+
 class StorageIn(PlaceIn):
     replica: PlaceIn | None = None  # copy 02
     apply: ApplyIn | None = None
-    mail_store: PlaceIn | None = None  # Carbonio's data disk (/opt/zextras)
+    mail_store: MailStoreIn | None = None  # Carbonio's data disk (/opt/zextras)
 
 
 class InventoryIn(BaseModel):

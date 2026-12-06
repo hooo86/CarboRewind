@@ -308,3 +308,18 @@ def test_password_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     assert storage.read_password(None) == "one"
     with pytest.raises(StorageError, match="match"):
         storage.read_password(None)
+
+
+def test_log_usage_reports_the_size_and_the_largest_file(tmp_path: Path) -> None:
+    """Carbonio's log directory: a runaway mailbox.log filled a standby disk (800 GB)."""
+    from carborewind_agent.storage import log_usage
+
+    (tmp_path / "mailbox.log").write_bytes(b"x" * 3000)
+    (tmp_path / "audit.log").write_bytes(b"x" * 100)
+    (tmp_path / "old").mkdir()
+    (tmp_path / "old" / "big.log").write_bytes(b"x" * 9000)  # top level only
+    assert log_usage(tmp_path) == {
+        "log_bytes": 3100,
+        "log_largest": {"name": "mailbox.log", "bytes": 3000},
+    }
+    assert "log_error" in log_usage(tmp_path / "missing")

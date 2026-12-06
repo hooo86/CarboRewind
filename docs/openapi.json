@@ -3391,6 +3391,14 @@
             "title": "Protected 24H",
             "type": "integer"
           },
+          "server_disk_alerts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Server Disk Alerts",
+            "type": "array"
+          },
           "services_down": {
             "items": {
               "type": "string"
@@ -4710,6 +4718,26 @@
         "title": "KeyOut",
         "type": "object"
       },
+      "LargestIn": {
+        "properties": {
+          "bytes": {
+            "minimum": 0.0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 255,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "bytes"
+        ],
+        "title": "LargestIn",
+        "type": "object"
+      },
       "LegalHoldIn": {
         "additionalProperties": false,
         "properties": {
@@ -5455,6 +5483,124 @@
           }
         },
         "title": "MailStatsIn",
+        "type": "object"
+      },
+      "MailStoreIn": {
+        "description": "Carbonio's data disk, and the size of its log directory (/opt/zextras/log).",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "free_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Bytes"
+          },
+          "fstype": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fstype"
+          },
+          "kind": {
+            "enum": [
+              "local",
+              "network"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "log_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Bytes"
+          },
+          "log_error": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log Error"
+          },
+          "log_largest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LargestIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "maxLength": 4096,
+            "title": "Path",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "total_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Bytes"
+          }
+        },
+        "required": [
+          "path",
+          "kind"
+        ],
+        "title": "MailStoreIn",
         "type": "object"
       },
       "MailTestIn": {
@@ -9287,6 +9433,20 @@
             "title": "Replica Max Lag Hours",
             "type": "integer"
           },
+          "server_disk_alert_percent": {
+            "default": 85,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Server Disk Alert Percent",
+            "type": "integer"
+          },
+          "server_log_alert_gb": {
+            "default": 20.0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Server Log Alert Gb",
+            "type": "number"
+          },
           "service_down_reports": {
             "default": 2,
             "maximum": 60.0,
@@ -10007,7 +10167,7 @@
           "mail_store": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PlaceIn"
+                "$ref": "#/components/schemas/MailStoreIn"
               },
               {
                 "type": "null"
@@ -11636,6 +11796,20 @@
             "minimum": 1.0,
             "title": "Replica Max Lag Hours",
             "type": "integer"
+          },
+          "server_disk_alert_percent": {
+            "default": 85,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Server Disk Alert Percent",
+            "type": "integer"
+          },
+          "server_log_alert_gb": {
+            "default": 20.0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Server Log Alert Gb",
+            "type": "number"
           },
           "service_down_reports": {
             "default": 2,

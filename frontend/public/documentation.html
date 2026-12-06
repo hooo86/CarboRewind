@@ -2276,6 +2276,46 @@ minute avec <code>SetPasswordRequest</code>, et Carbonio vérifie sa politique d
 <code>account.INVALID_PASSWORD</code> s&#39;affiche dans le journal des actions). Le mot de passe est conservé
 chiffré (<code>CARBOREWIND_SECRET_KEY</code>) uniquement jusqu&#39;à ce que l&#39;agent l&#39;applique (une heure au
 plus), puis effacé ; il n&#39;apparaît dans aucun journal ni dans l&#39;audit.</p>
+<h3 id="monitoring--disque-des-serveurs-carbonio">Disque des serveurs Carbonio</h3>
+<p>L&#39;agent envoie, avec son rapport de stockage, le remplissage du disque de Carbonio
+(<code>/opt/zextras</code>) et la taille de son dossier de journaux (<code>/opt/zextras/log</code>, premier niveau,
+avec le plus gros fichier). Deux seuils, dans <strong>Supervision → Réglages</strong> :</p>
+<table>
+<thead>
+<tr>
+<th>Réglage</th>
+<th>Défaut</th>
+<th>Alerte</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Alerte disque Carbonio à partir de (% utilisé)</td>
+<td>85</td>
+<td><code>server_disk</code>, renvoyée en passant 90 % puis 95 %</td>
+</tr>
+<tr>
+<td>Alerte journaux Carbonio au-delà de (GB)</td>
+<td>20</td>
+<td><code>server_logs</code></td>
+</tr>
+</tbody></table>
+<p>0 désactive le seuil. Chaque alerte part au plus une fois par jour et par serveur (e-mail et
+Telegram), et un bandeau rouge reste sur le tableau de bord tant que le seuil est dépassé.</p>
+<p><strong>Que faire.</strong> Un disque plein arrête Carbonio. Cherchez ce qui grossit :</p>
+<pre><code class="language-bash">sudo du -xh --max-depth=1 /opt/zextras | sort -h | tail
+</code></pre>
+<p>Si ce sont les journaux, un service répète presque toujours une erreur en boucle. Exemple
+vécu : un clone démarré sans réseau, dont mailboxd ne joignait plus LDAP, a écrit 800 Go dans
+<code>mailbox.log</code> en une journée. Regardez les dernières lignes du plus gros fichier :</p>
+<pre><code class="language-bash">sudo ls -lhS /opt/zextras/log | head
+</code></pre>
+<pre><code class="language-bash">sudo tail -n 30 /opt/zextras/log/mailbox.log
+</code></pre>
+<p>Corrigez la cause, puis videz le journal en cours avec <code>truncate</code> (pas <code>rm</code> : tant que le
+service le garde ouvert, l&#39;espace d&#39;un fichier supprimé n&#39;est pas rendu). Les journaux déjà
+tournés (<code>mailbox.log.2026-12-03</code>, <code>*.gz</code>) peuvent être supprimés.</p>
+<pre><code class="language-bash">sudo truncate -s 0 /opt/zextras/log/mailbox.log
+</code></pre>
 </article>
 <article class="doc-page" id="page-notifications">
 <h2 id="notifications">Notifications par e-mail</h2>

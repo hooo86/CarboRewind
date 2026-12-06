@@ -25,6 +25,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
+- Alerte disque des serveurs Carbonio : l'agent envoie le remplissage de `/opt/zextras` et la taille de `/opt/zextras/log` (avec le plus gros fichier). Alertes `server_disk` (à partir de 85 %, renvoyée à 90 % puis 95 %) et `server_logs` (au-delà de 20 GB), par e-mail et Telegram, avec les commandes à lancer ; bandeau rouge sur le tableau de bord ; seuils dans Supervision → Réglages (0 = désactivé).
+
 - Page Serveur de secours : bouton « Supprimer » (avec confirmation) pour un agent de secours enrôlé, par exemple les essais d'enrôlement abandonnés.
 
 - Interface : nouvelle charte de la maquette Stitch « Redesign Studio » (ardoise, bleu #1D4ED8 / #60A5FA en sombre, conteneurs ambre / vert / rouge, rayons 6-8-12-16), polices DM Sans (titres), Geist Sans (texte) et Geist Mono (versions, dates), embarquées localement (aucun appel à Google Fonts).

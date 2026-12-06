@@ -1334,6 +1334,8 @@ export const resources = {
             "Corruption détectée par la vérification d'intégrité",
           replica_lag: "Copie 2 en retard",
           storage_full: "Stockage plein dans moins de 14 jours (prévision)",
+          server_disk: "Disque d'un serveur Carbonio presque plein",
+          server_logs: "Journaux d'un serveur Carbonio trop volumineux",
           mailbox_quota:
             "Boîtes mail proches de la saturation (récapitulatif quotidien)",
           password_expiring:
@@ -1619,6 +1621,9 @@ export const resources = {
         serviceReports: "Alerte après N relevés en panne (1 par minute)",
         queueAlert:
           "Alerte file d'attente à partir de (messages, 0 = désactivée)",
+        serverDiskPercent:
+          "Alerte disque Carbonio à partir de (% utilisé, 0 = désactivé)",
+        serverLogGb: "Alerte journaux Carbonio au-delà de (GB, 0 = désactivé)",
         passwordDays:
           "Alerte d'expiration des mots de passe (jours avant, 0 = désactivée)",
         servicesHelp:
@@ -2328,6 +2333,11 @@ export const resources = {
           "Au moins {{count}} message bloqué depuis plus de 24 h dans la file d'attente (le plus ancien depuis le {{oldest}}).",
         stuckMailPartial_other:
           "Au moins {{count}} messages bloqués depuis plus de 24 h dans la file d'attente (le plus ancien depuis le {{oldest}}).",
+        serverDisk:
+          "Le disque de Carbonio sur {{agent}} est rempli à {{pct}} % ({{free}} libres) : disque plein = Carbonio s'arrête.",
+        serverLogs:
+          "Les journaux de Carbonio sur {{agent}} occupent {{size}} (le plus gros : {{largest}}) : une erreur se répète sans doute en boucle.",
+        serverDiskHow: "Que faire",
         seeQueue: "Voir la file d'attente",
         blacklisted:
           "Adresse(s) du serveur en liste noire : {{list}}. Des destinataires peuvent refuser vos messages.",
@@ -3755,6 +3765,8 @@ export const resources = {
           integrity_failed: "Corruption found by the integrity check",
           replica_lag: "Copy 2 is late",
           storage_full: "Storage full in less than 14 days (forecast)",
+          server_disk: "Carbonio server disk nearly full",
+          server_logs: "Carbonio server logs too large",
           mailbox_quota: "Mailboxes nearly full (daily summary)",
           password_expiring:
             "Passwords expired or expiring soon (daily summary)",
@@ -4028,6 +4040,8 @@ export const resources = {
         downSince: "Down since {{date}}",
         serviceReports: "Alert after N reports down (1 a minute)",
         queueAlert: "Mail queue alert from (messages, 0 = off)",
+        serverDiskPercent: "Carbonio disk alert from (% used, 0 = off)",
+        serverLogGb: "Carbonio logs alert above (GB, 0 = off)",
         passwordDays: "Password expiry alert (days before, 0 = off)",
         servicesHelp:
           "A service going down sends an e-mail (and another one when it is back). The queue is reported at most every 3 hours.",
@@ -4728,6 +4742,11 @@ export const resources = {
           "At least {{count}} message stuck in the mail queue for more than 24 h (the oldest since {{oldest}}).",
         stuckMailPartial_other:
           "At least {{count}} messages stuck in the mail queue for more than 24 h (the oldest since {{oldest}}).",
+        serverDisk:
+          "Carbonio's disk on {{agent}} is {{pct}}% full ({{free}} free): a full disk stops Carbonio.",
+        serverLogs:
+          "Carbonio's logs on {{agent}} use {{size}} (largest: {{largest}}): an error is probably repeating in a loop.",
+        serverDiskHow: "What to do",
         seeQueue: "See the mail queue",
         blacklisted:
           "Server address(es) blacklisted: {{list}}. Recipients may refuse your messages.",
