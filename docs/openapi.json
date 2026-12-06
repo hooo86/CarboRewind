@@ -1143,6 +1143,37 @@
         "title": "AgentStatus",
         "type": "string"
       },
+      "AgentToken": {
+        "properties": {
+          "enrollment_expires_at": {
+            "format": "date-time",
+            "title": "Enrollment Expires At",
+            "type": "string"
+          },
+          "enrollment_token": {
+            "description": "Shown once. Pass it to `carborewind-agent enroll`.",
+            "title": "Enrollment Token",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "enrollment_token",
+          "enrollment_expires_at"
+        ],
+        "title": "AgentToken",
+        "type": "object"
+      },
       "AgentTuningIn": {
         "additionalProperties": false,
         "properties": {
@@ -14040,7 +14071,7 @@
         ]
       },
       "post": {
-        "description": "Register an agent and return a one-time enrolment token.",
+        "description": "Register an agent and return a one-time enrolment token.\n\nThe name of an agent never enrolled or revoked is taken again (same id, history kept);\nan enrolled agent is refused, so that a typo cannot hand its identity to another VM\n(``POST /api/agents/{id}/token`` does that on purpose).",
         "operationId": "create_agent_api_agents_post",
         "requestBody": {
           "content": {
@@ -14119,6 +14150,50 @@
           }
         },
         "summary": "Revoke Agent",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/agents/{agent_id}/token": {
+      "post": {
+        "description": "New one-time enrolment token for an existing agent: a VM whose certificate was lost\nor revoked enrols again under the same name and keeps its history. The current\ncertificate keeps working until the enrolment replaces it.",
+        "operationId": "reissue_token_api_agents__agent_id__token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentToken"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reissue Token",
         "tags": [
           "agents"
         ]

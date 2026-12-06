@@ -154,7 +154,9 @@ sudo docker compose -f docker-compose.prod.yml run --rm api carborewind-api crea
 sessions ouvertes sont fermées) :</p>
 <pre><code class="language-bash">sudo docker compose -f docker-compose.prod.yml run --rm api carborewind-api set-password admin
 </code></pre>
-<p>Puis enregistrez l&#39;agent du serveur Carbonio. La commande affiche un <strong>jeton à usage unique</strong>, valable 1 h :</p>
+<p>Puis enregistrez l&#39;agent du serveur Carbonio. La commande affiche un <strong>jeton à usage unique</strong>, valable 1 h.
+Une fois connecté à l&#39;interface, la page <strong>Serveur de secours → Ajouter un agent</strong> fait la même chose et
+affiche la commande d&#39;enrôlement à copier.</p>
 <pre><code class="language-bash">sudo docker compose -f docker-compose.prod.yml run --rm api \
      carborewind-api agent-create mx1 mail.example.org
 </code></pre>
@@ -1564,14 +1566,21 @@ rejeu créerait des comptes chez lui.</p>
 de configuration (<code>service-discover setup-wizard</code>). Ce point n&#39;a pas été vérifié sur
 Carbonio CE : notez ce que vous avez dû faire.</p>
 </li>
-<li><p><strong>Enrôlez l&#39;agent de secours.</strong> Sur la VM CarboRewind :</p>
-<pre><code class="language-bash">docker compose -f docker-compose.prod.yml run --rm api carborewind-api agent-create secours mail.lnhc.dz --role standby
-</code></pre>
-<p>Puis sur le clone, en collant le jeton affiché :</p>
-<pre><code class="language-bash">sudo carborewind-agent enroll
+<li><p><strong>Enrôlez l&#39;agent de secours.</strong> Dans l&#39;interface, page <strong>Serveur de secours</strong> →
+<strong>Ajouter un agent</strong> : nom (par exemple <code>secours</code>), nom du serveur (<code>mail.lnhc.dz</code>), rôle
+« secours », puis <strong>Créer le jeton</strong>. La page affiche la commande à coller sur le clone
+(jeton à usage unique, valable une heure) :</p>
+<pre><code class="language-bash">echo &#39;&lt;jeton&gt;&#39; | sudo carborewind-agent enroll
 </code></pre>
 <pre><code class="language-bash">sudo systemctl enable --now carborewind-agent
 </code></pre>
+<p>Sans l&#39;interface, la même chose en ligne de commande sur la VM CarboRewind :</p>
+<pre><code class="language-bash">cd /opt/carborewind/deploy &amp;&amp; sudo docker compose -f docker-compose.prod.yml run --rm api carborewind-api agent-create secours mail.lnhc.dz --role standby
+</code></pre>
+<p><strong>Réenrôler une VM</strong> (certificat perdu, clone refait) : bouton <strong>Nouveau jeton</strong> sur la
+ligne de son agent. Elle garde son nom et son historique ; l&#39;ancien certificat reste
+valable jusqu&#39;à l&#39;utilisation du jeton. Le nom d&#39;un agent supprimé peut aussi être repris
+par <strong>Ajouter un agent</strong>.</p>
 </li>
 <li><p>Dans l&#39;interface, page <strong>Serveur de secours</strong> : cochez « Répliquer vers la VM de
 secours », réglez le retard souhaité et enregistrez. Le premier rejeu de chaque boîte

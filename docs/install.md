@@ -100,7 +100,9 @@ sessions ouvertes sont fermées) :
 sudo docker compose -f docker-compose.prod.yml run --rm api carborewind-api set-password admin
 ```
 
-Puis enregistrez l'agent du serveur Carbonio. La commande affiche un **jeton à usage unique**, valable 1 h :
+Puis enregistrez l'agent du serveur Carbonio. La commande affiche un **jeton à usage unique**, valable 1 h.
+Une fois connecté à l'interface, la page **Serveur de secours → Ajouter un agent** fait la même chose et
+affiche la commande d'enrôlement à copier.
 
 ```bash
 sudo docker compose -f docker-compose.prod.yml run --rm api \

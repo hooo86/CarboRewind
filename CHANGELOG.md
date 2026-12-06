@@ -25,6 +25,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
+- Enrôlement depuis l'interface : page Serveur de secours → **Ajouter un agent** (nom, serveur, rôle) affiche le jeton à usage unique et la commande `echo '<jeton>' | sudo carborewind-agent enroll` à copier ; bouton **Nouveau jeton** par agent pour réenrôler une VM sous le même nom (historique conservé, `POST /api/agents/{id}/token`). Le nom d'un agent supprimé ou jamais enrôlé peut être repris (interface et `agent-create`) ; un agent enrôlé est refusé.
+
 - Alerte disque des serveurs Carbonio : l'agent envoie le remplissage de `/opt/zextras` et la taille de `/opt/zextras/log` (avec le plus gros fichier). Alertes `server_disk` (à partir de 85 %, renvoyée à 90 % puis 95 %) et `server_logs` (au-delà de 20 GB), par e-mail et Telegram, avec les commandes à lancer ; bandeau rouge sur le tableau de bord ; seuils dans Supervision → Réglages (0 = désactivé).
 
 - Page Serveur de secours : bouton « Supprimer » (avec confirmation) pour un agent de secours enrôlé, par exemple les essais d'enrôlement abandonnés.

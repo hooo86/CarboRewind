@@ -231,6 +231,29 @@ def test_agent_authentication(
     # Revocation takes effect immediately.
     assert api.post(f"/api/agents/{agent.id}/revoke", headers=admin).status_code == 200
     assert agent.post("/jobs/claim").status_code == 401
+    # A new token lets the VM enrol again under the same name (same id, history kept).
+    r = api.post(f"/api/agents/{agent.id}/token", headers=admin)
+    assert r.status_code == 200, r.text
+    token = r.json()["enrollment_token"]
+    r = api.post("/api/agent/enroll", json={"token": token, "csr_pem": _csr(), "version": "0"})
+    assert r.status_code == 200, r.text
+    assert r.json()["agent_id"] == agent.id
+    again = AgentHandle(api, agent.id, r.json()["certificate_pem"])
+    assert again.post("/jobs/claim").status_code in (200, 204)
+    # The token is single-use.
+    r = api.post("/api/agent/enroll", json={"token": token, "csr_pem": _csr(), "version": "0"})
+    assert r.status_code == 401
+    assert api.post(f"/api/agents/{uuid.uuid4()}/token", headers=admin).status_code == 404
+    # An enrolled name is refused; a revoked one is taken again (same id).
+    name = api.get("/api/agents", headers=admin).json()
+    mine = next(a for a in name if a["id"] == agent.id)["name"]
+    body = {"name": mine, "hostname": "mail.example.test"}
+    assert api.post("/api/agents", json=body, headers=admin).status_code == 409
+    assert api.post(f"/api/agents/{agent.id}/revoke", headers=admin).status_code == 200
+    r = api.post("/api/agents", json={**body, "role": "standby"}, headers=admin)
+    assert r.status_code == 201, r.text
+    assert r.json()["id"] == agent.id and r.json()["status"] == "pending"
+    assert r.json()["role"] == "standby"
 
 
 def test_agent_headers_only_accepted_from_proxy(
@@ -629,7 +652,7 @@ def test_cli_agent_create_reissues_pending_token_and_protects_enrolled(
             == 200
         )
         # Once enrolled, the name is protected.
-        with pytest.raises(SystemExit, match="is active"):
+        with pytest.raises(SystemExit, match="is enrolled"):
             cli.main(["agent-create", name, "evil.example.test"])
     finally:
         get_settings.cache_clear()

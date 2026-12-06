@@ -126,21 +126,29 @@ retard d'environ 30 minutes, programmez une sauvegarde incrémentale toutes les 
    de configuration (`service-discover setup-wizard`). Ce point n'a pas été vérifié sur
    Carbonio CE : notez ce que vous avez dû faire.
 
-5. **Enrôlez l'agent de secours.** Sur la VM CarboRewind :
+5. **Enrôlez l'agent de secours.** Dans l'interface, page **Serveur de secours** →
+   **Ajouter un agent** : nom (par exemple `secours`), nom du serveur (`mail.lnhc.dz`), rôle
+   « secours », puis **Créer le jeton**. La page affiche la commande à coller sur le clone
+   (jeton à usage unique, valable une heure) :
 
    ```bash
-   docker compose -f docker-compose.prod.yml run --rm api carborewind-api agent-create secours mail.lnhc.dz --role standby
-   ```
-
-   Puis sur le clone, en collant le jeton affiché :
-
-   ```bash
-   sudo carborewind-agent enroll
+   echo '<jeton>' | sudo carborewind-agent enroll
    ```
 
    ```bash
    sudo systemctl enable --now carborewind-agent
    ```
+
+   Sans l'interface, la même chose en ligne de commande sur la VM CarboRewind :
+
+   ```bash
+   cd /opt/carborewind/deploy && sudo docker compose -f docker-compose.prod.yml run --rm api carborewind-api agent-create secours mail.lnhc.dz --role standby
+   ```
+
+   **Réenrôler une VM** (certificat perdu, clone refait) : bouton **Nouveau jeton** sur la
+   ligne de son agent. Elle garde son nom et son historique ; l'ancien certificat reste
+   valable jusqu'à l'utilisation du jeton. Le nom d'un agent supprimé peut aussi être repris
+   par **Ajouter un agent**.
 
 6. Dans l'interface, page **Serveur de secours** : cochez « Répliquer vers la VM de
    secours », réglez le retard souhaité et enregistrez. Le premier rejeu de chaque boîte

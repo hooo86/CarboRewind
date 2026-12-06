@@ -165,15 +165,19 @@ async def agent_create(name: str, hostname: str, role: str = "primary") -> tuple
     try:
         async with factory() as db, db.begin():
             agent = await db.scalar(select(Agent).where(Agent.name == name).with_for_update())
-            if agent is not None and agent.status is not AgentStatus.PENDING:
+            if agent is not None and agent.status is AgentStatus.ACTIVE:
                 raise SystemExit(
-                    f"agent {name!r} is {agent.status.value}: choose another name, or revoke it "
-                    "(POST /api/agents/{id}/revoke) before registering it again"
+                    f"agent {name!r} is enrolled: choose another name, or give it a new "
+                    "enrolment token (Serveur de secours page, « Nouveau jeton »)"
                 )
             action = "agent.token.reissue" if agent is not None else "agent.create"
             if agent is None:
                 agent = Agent(name=name, hostname=hostname, status=AgentStatus.PENDING, role=role)
                 db.add(agent)
+            else:  # never enrolled, or revoked: same id, history kept
+                agent.status = AgentStatus.PENDING
+                agent.cert_fingerprint = None
+                agent.role = role
             agent.hostname = hostname
             agent.enrollment_token_hash = token_digest(token)
             agent.enrollment_expires_at = expires

@@ -52,6 +52,7 @@ import type {
   AccountItem,
   BulkBackupResult,
   AccountRow,
+  AgentToken,
   BackupType,
   Dashboard,
   Domain,
@@ -229,6 +230,13 @@ export const api = {
       `/api/standby/agents/${agentId}/role`,
       { role },
     ),
+  createAgent: (body: {
+    name: string;
+    hostname: string;
+    role: "primary" | "standby";
+  }) => request<AgentToken>("POST", "/api/agents", body),
+  reissueAgentToken: (agentId: string) =>
+    request<AgentToken>("POST", `/api/agents/${agentId}/token`),
   revokeAgent: (agentId: string) =>
     request<unknown>("POST", `/api/agents/${agentId}/revoke`),
   standbySyncNow: () =>

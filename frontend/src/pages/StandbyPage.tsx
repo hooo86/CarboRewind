@@ -3,7 +3,7 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
-import type { StandbyAgent, StandbyOverview } from "../api/types";
+import type { AgentToken, StandbyAgent, StandbyOverview } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { LoadView, errorMessage, useLoad } from "../components/common";
 import { NoticeBar, type Notice } from "../components/notices";
@@ -76,6 +76,7 @@ function Content({
   const [minutes, setMinutes] = useState(view.config.interval_minutes);
   const standbys = view.agents.filter((a) => a.role === "standby");
   const active = standbys.find((a) => a.status === "active");
+  const [token, setToken] = useState<AgentToken | null>(null);
 
   const save = (event: FormEvent) => {
     event.preventDefault();
@@ -231,6 +232,7 @@ function Content({
                 agent={a}
                 busy={busy}
                 run={run}
+                onToken={setToken}
                 lastPrimary={
                   a.role === "primary" &&
                   a.status === "active" &&
@@ -243,6 +245,8 @@ function Content({
           </tbody>
         </table>
         <p className="muted small">{t("standby.agentsHelp")}</p>
+        {token && <TokenBox token={token} onClose={() => setToken(null)} />}
+        <AddAgent busy={busy} run={run} onToken={setToken} />
       </section>
 
       {active && <Promote agent={active} busy={busy} run={run} />}
@@ -254,11 +258,13 @@ function AgentRow({
   agent,
   busy,
   run,
+  onToken,
   lastPrimary,
 }: {
   agent: StandbyAgent;
   busy: boolean;
   run: (action: () => Promise<string>) => void;
+  onToken: (token: AgentToken) => void;
   /** The only working primary agent: it cannot become a standby. */
   lastPrimary: boolean;
 }) {
@@ -277,6 +283,23 @@ function AgentRow({
         {formatRelative(agent.last_heartbeat_at)}
       </td>
       <td>
+        <button
+          type="button"
+          className="small secondary"
+          disabled={busy}
+          onClick={() =>
+            (agent.status !== "active" ||
+              window.confirm(
+                t("standby.tokenConfirm", { agent: agent.name }),
+              )) &&
+            run(async () => {
+              onToken(await api.reissueAgentToken(agent.id));
+              return t("standby.tokenIssued", { agent: agent.name });
+            })
+          }
+        >
+          {t("standby.newToken")}
+        </button>{" "}
         {(agent.status === "pending" ||
           (agent.status === "active" && agent.role === "standby")) && (
           <button
@@ -393,5 +416,121 @@ function Promote({
         </form>
       )}
     </section>
+  );
+}
+
+/** The one-time token and the commands to paste on the Carbonio server. */
+function TokenBox({
+  token,
+  onClose,
+}: {
+  token: AgentToken;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const command = `echo '${token.enrollment_token}' | sudo carborewind-agent enroll`;
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="alert info stack" role="status">
+      <strong>
+        {t("standby.tokenTitle", {
+          agent: token.name,
+          when: formatDate(token.enrollment_expires_at),
+        })}
+      </strong>
+      <p className="small">{t("standby.tokenHelp")}</p>
+      <pre className="small">
+        <code>{command}</code>
+      </pre>
+      <pre className="small">
+        <code>sudo systemctl enable --now carborewind-agent</code>
+      </pre>
+      <div className="actions">
+        <button
+          type="button"
+          className="small"
+          onClick={() => {
+            navigator.clipboard
+              ?.writeText(command)
+              .then(() => setCopied(true))
+              .catch(() => setCopied(false));
+          }}
+        >
+          {copied ? t("standby.copied") : t("standby.copy")}
+        </button>
+        <button type="button" className="small secondary" onClick={onClose}>
+          {t("standby.tokenDone")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AddAgent({
+  busy,
+  run,
+  onToken,
+}: {
+  busy: boolean;
+  run: (action: () => Promise<string>) => void;
+  onToken: (token: AgentToken) => void;
+}) {
+  const { t } = useTranslation();
+  const [name, setName] = useState("");
+  const [hostname, setHostname] = useState("");
+  const [role, setRole] = useState<"primary" | "standby">("standby");
+  const valid =
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name) &&
+    /^[A-Za-z0-9.-]+$/.test(hostname);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    run(async () => {
+      onToken(await api.createAgent({ name, hostname, role }));
+      setName("");
+      return t("standby.agentCreated", { agent: name });
+    });
+  };
+  return (
+    <details>
+      <summary>{t("standby.addAgent")}</summary>
+      <form className="stack" onSubmit={submit}>
+        <div className="form-grid">
+          <label>
+            {t("standby.agentName")}
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value.trim())}
+              placeholder="secours-vm"
+              required
+            />
+          </label>
+          <label>
+            {t("standby.agentHost")}
+            <input
+              value={hostname}
+              onChange={(e) => setHostname(e.target.value.trim())}
+              placeholder="mail.lnhc.dz"
+              required
+            />
+          </label>
+          <label>
+            {t("standby.role")}
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as "primary" | "standby")}
+            >
+              <option value="standby">{t("standby.roleValue.standby")}</option>
+              <option value="primary">{t("standby.roleValue.primary")}</option>
+            </select>
+          </label>
+        </div>
+        <p className="muted small">{t("standby.addAgentHelp")}</p>
+        <div className="actions">
+          <button type="submit" disabled={busy || !valid}>
+            {t("standby.createToken")}
+          </button>
+        </div>
+      </form>
+    </details>
   );
 }

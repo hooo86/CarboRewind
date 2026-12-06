@@ -1289,6 +1289,14 @@ export interface Widget {
   options: Record<string, unknown>;
 }
 
+/** A one-time enrolment token, shown once (create an agent, or enrol it again). */
+export interface AgentToken {
+  id: string;
+  name: string;
+  enrollment_token: string;
+  enrollment_expires_at: string;
+}
+
 export interface StandbyAgent {
   id: string;
   name: string;

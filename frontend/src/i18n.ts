@@ -1238,6 +1238,25 @@ export const resources = {
         roleChanged: "{{agent}} : rôle {{role}}.",
         pendingAgent: "jamais enrôlé",
         removeAgent: "Supprimer",
+        newToken: "Nouveau jeton",
+        tokenConfirm:
+          "Donner un nouveau jeton d'enrôlement à {{agent}} ? Il sert à réenrôler la VM (certificat perdu ou VM réinstallée) ; l'agent actuel continue de fonctionner jusqu'à ce que le jeton soit utilisé.",
+        tokenIssued: "Jeton créé pour {{agent}}.",
+        tokenTitle:
+          "Jeton d'enrôlement de {{agent}} (à usage unique, valable jusqu'au {{when}})",
+        tokenHelp:
+          "Sur le serveur Carbonio, lancez ces deux commandes. Le jeton n'est affiché qu'une fois : en cas de perte, créez-en un autre.",
+        copy: "Copier la commande",
+        copied: "Copié ✓",
+        tokenDone: "J'ai copié la commande",
+        addAgent: "Ajouter un agent",
+        agentName: "Nom de l'agent",
+        agentHost: "Nom du serveur Carbonio",
+        addAgentHelp:
+          "Le nom d'un agent supprimé ou jamais enrôlé peut être repris : il garde son historique. Un agent déjà enrôlé est refusé (utilisez « Nouveau jeton » sur sa ligne).",
+        createToken: "Créer le jeton",
+        agentCreated:
+          "Agent {{agent}} créé : collez la commande sur le serveur.",
         agentRemoved: "Agent {{agent}} supprimé (révoqué).",
         removeConfirm:
           "Supprimer l'agent {{agent}} ? Son certificat est révoqué : la VM qui l'utilise ne pourra plus se connecter (il faudra la réenrôler).",
@@ -3674,6 +3693,25 @@ export const resources = {
         roleChanged: "{{agent}}: role {{role}}.",
         pendingAgent: "never enrolled",
         removeAgent: "Remove",
+        newToken: "New token",
+        tokenConfirm:
+          "Give {{agent}} a new enrolment token? It is used to enrol the VM again (lost certificate, reinstalled VM); the current agent keeps working until the token is used.",
+        tokenIssued: "Token created for {{agent}}.",
+        tokenTitle:
+          "Enrolment token of {{agent}} (single use, valid until {{when}})",
+        tokenHelp:
+          "On the Carbonio server, run these two commands. The token is shown only once: if lost, create another one.",
+        copy: "Copy the command",
+        copied: "Copied ✓",
+        tokenDone: "I copied the command",
+        addAgent: "Add an agent",
+        agentName: "Agent name",
+        agentHost: "Carbonio server name",
+        addAgentHelp:
+          "The name of a removed or never enrolled agent can be taken again: it keeps its history. An enrolled agent is refused (use “New token” on its row).",
+        createToken: "Create the token",
+        agentCreated:
+          "Agent {{agent}} created: paste the command on the server.",
         agentRemoved: "Agent {{agent}} removed (revoked).",
         removeConfirm:
           "Remove agent {{agent}}? Its certificate is revoked: the VM using it can no longer connect (it must be enrolled again).",

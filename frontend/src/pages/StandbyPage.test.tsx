@@ -62,6 +62,21 @@ function open(role = user("super_admin"), view = VIEW) {
     "POST /api/standby/sync-now": { queued: 3 },
     "PUT /api/standby/agents/s1/role": { id: "s1", role: "primary" },
     "POST /api/agents/e1/revoke": { id: "e1" },
+    "POST /api/agents": {
+      status: 201,
+      body: {
+        id: "n1",
+        name: "secours-vm",
+        enrollment_token: "tok-0123456789abcdefghij",
+        enrollment_expires_at: "2026-11-22T11:00:00Z",
+      },
+    },
+    "POST /api/agents/s1/token": {
+      id: "s1",
+      name: "secours",
+      enrollment_token: "tok-again-0123456789abc",
+      enrollment_expires_at: "2026-11-22T11:00:00Z",
+    },
     "POST /api/standby/promote": { promoted: "secours", demoted: ["mx1"] },
   });
   window.history.pushState({}, "", "/standby");
@@ -149,4 +164,47 @@ it("explains what is missing", async () => {
     screen.getByRole("button", { name: "Synchronise now" }),
   ).toBeDisabled();
   expect(screen.queryByRole("button", { name: /Switch to/ })).toBeNull();
+});
+
+it("adds an agent and shows the command to paste, or a new token for an agent", async () => {
+  const calls = open();
+  await screen.findByText("40 minutes");
+  fireEvent.click(screen.getByText("Add an agent"));
+  const create = screen.getByRole("button", { name: "Create the token" });
+  expect(create).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Agent name"), {
+    target: { value: "secours-vm" },
+  });
+  fireEvent.change(screen.getByLabelText("Carbonio server name"), {
+    target: { value: "mail.lnhc.dz" },
+  });
+  fireEvent.click(create);
+  expect(
+    await screen.findByText(
+      "echo 'tok-0123456789abcdefghij' | sudo carborewind-agent enroll",
+    ),
+  ).toBeInTheDocument();
+  const post = calls.find(
+    (c) => c.method === "POST" && c.url === "/api/agents",
+  );
+  expect(post?.body).toEqual({
+    name: "secours-vm",
+    hostname: "mail.lnhc.dz",
+    role: "standby",
+  });
+
+  // An enrolled agent asks for a confirmation first.
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  fireEvent.click(
+    within(screen.getByText("secours").closest("tr") as HTMLElement).getByRole(
+      "button",
+      { name: "New token" },
+    ),
+  );
+  expect(
+    await screen.findByText(
+      "echo 'tok-again-0123456789abc' | sudo carborewind-agent enroll",
+    ),
+  ).toBeInTheDocument();
+  expect(window.confirm).toHaveBeenCalled();
 });

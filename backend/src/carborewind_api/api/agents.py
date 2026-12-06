@@ -86,23 +86,37 @@ async def list_agents(admin: Admin, db: DbSession) -> list[AgentOut]:
 async def create_agent(
     body: AgentCreate, admin: Admin, db: DbSession, settings: AppSettings, request: Request
 ) -> AgentCreated:
-    """Register an agent and return a one-time enrolment token."""
+    """Register an agent and return a one-time enrolment token.
+
+    The name of an agent never enrolled or revoked is taken again (same id, history kept);
+    an enrolled agent is refused, so that a typo cannot hand its identity to another VM
+    (``POST /api/agents/{id}/token`` does that on purpose)."""
     token = secrets.token_urlsafe(32)
     expires = datetime.now(UTC) + timedelta(minutes=settings.agent_enrollment_minutes)
-    agent = Agent(
-        name=body.name,
-        hostname=body.hostname,
-        status=AgentStatus.PENDING,
-        role=body.role,
-        enrollment_token_hash=token_digest(token),
-        enrollment_expires_at=expires,
-    )
-    db.add(agent)
+    agent = await db.scalar(select(Agent).where(Agent.name == body.name).with_for_update())
+    if agent is not None and agent.status is AgentStatus.ACTIVE:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "an enrolled agent already has this name: choose another one, or give it a new "
+            "enrolment token",
+        )
+    action = "agent.create"
+    if agent is None:
+        agent = Agent(name=body.name, status=AgentStatus.PENDING)
+        db.add(agent)
+    else:
+        action = "agent.token.reissue"
+        agent.status = AgentStatus.PENDING
+        agent.cert_fingerprint = None
+    agent.hostname = body.hostname
+    agent.role = body.role
+    agent.enrollment_token_hash = token_digest(token)
+    agent.enrollment_expires_at = expires
     try:
         await db.flush()
     except IntegrityError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, "agent name already exists") from exc
-    await _audit(db, admin, request, "agent.create", agent)
+    await _audit(db, admin, request, action, agent)
     return AgentCreated(
         **AgentOut.of(agent).model_dump(), enrollment_token=token, enrollment_expires_at=expires
     )
@@ -121,3 +135,30 @@ async def revoke_agent(
     agent.enrollment_token_hash = None
     await _audit(db, admin, request, "agent.revoke", agent)
     return AgentOut.of(agent)
+
+
+class AgentToken(BaseModel):
+    id: uuid.UUID
+    name: str
+    enrollment_token: str = Field(description="Shown once. Pass it to `carborewind-agent enroll`.")
+    enrollment_expires_at: datetime
+
+
+@router.post("/{agent_id}/token", response_model=AgentToken)
+async def reissue_token(
+    agent_id: uuid.UUID, admin: Admin, db: DbSession, settings: AppSettings, request: Request
+) -> AgentToken:
+    """New one-time enrolment token for an existing agent: a VM whose certificate was lost
+    or revoked enrols again under the same name and keeps its history. The current
+    certificate keeps working until the enrolment replaces it."""
+    agent = await db.get(Agent, agent_id, with_for_update=True)
+    if agent is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "agent not found")
+    token = secrets.token_urlsafe(32)
+    expires = datetime.now(UTC) + timedelta(minutes=settings.agent_enrollment_minutes)
+    agent.enrollment_token_hash = token_digest(token)
+    agent.enrollment_expires_at = expires
+    await _audit(db, admin, request, "agent.token.reissue", agent)
+    return AgentToken(
+        id=agent.id, name=agent.name, enrollment_token=token, enrollment_expires_at=expires
+    )
