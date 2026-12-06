@@ -226,11 +226,11 @@ sudo docker compose -f docker-compose.prod.yml run --rm api carborewind-api audi
 | Journaux serveur | `docker compose -f docker-compose.prod.yml logs -f api proxy` |
 | Journaux agent | `journalctl -u carborewind-agent` |
 | Mise à jour du serveur | extraire la nouvelle archive puis relancer `install-server.sh` |
-| Mise à jour de l'agent | `sudo apt install ./carborewind-agent_<nouvelle>_amd64.deb` (la configuration `agent.env` est conservée). À faire sur **chaque** serveur Carbonio : principal **et** serveur de secours, après la mise à jour du serveur CarboRewind |
+| Mise à jour de l'agent | Depuis l'interface : page **Serveur de secours**, carte « Mise à jour des agents » (paquet signé par le serveur, voir `docs/standby.md`). La toute première fois, ou si l'agent installé n'a pas la clé de mise à jour : copier `/opt/carborewind/deploy/agent-dist/carborewind-agent_<version>_amd64.deb` sur **chaque** serveur Carbonio (principal **et** secours) puis `sudo apt install ./carborewind-agent_<version>_amd64.deb` (la configuration `agent.env` est conservée) |
 | Sauvegarde du serveur CarboRewind | Paramètres → Sauvegarde du serveur (chiffrée, sur le NAS, voir `docs/server-backup.md`) |
 | Révoquer un agent | API `POST /api/agents/{id}/revoke` (super-admin) |
 
-**À sauvegarder hors site** : `/opt/carborewind/deploy/.env`, le volume Docker `carborewind_pki`
+**À sauvegarder hors site** : `/opt/carborewind/deploy/.env`, la clé de signature des agents `/opt/carborewind/deploy/agent-signing.key` (incluse dans la sauvegarde du serveur), le volume Docker `carborewind_pki`
 (la CA des agents), un dump de la base, la clé `/etc/carborewind/repository.key`, et le dépôt lui-même
 (réplication prévue en v0.2).
 

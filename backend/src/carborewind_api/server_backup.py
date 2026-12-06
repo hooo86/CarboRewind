@@ -365,6 +365,8 @@ async def produce(settings: Settings, public_b64: str, now: datetime) -> AsyncIt
             }
             writer.entry("manifest.json", json.dumps(manifest).encode())
             files = [("env", state / "env"), *_files(state / "tls", "tls")]
+            if (state / "agent-signing.key").is_file():  # signs the agent updates
+                files.append(("agent-signing.key", state / "agent-signing.key"))
             files += _files(settings.pki_dir, "pki")
             for name, path in files:
                 writer.entry(name, path.read_bytes())

@@ -163,6 +163,7 @@ def run_command(args: argparse.Namespace) -> int:  # pragma: no cover - long-run
     from .mtahealth import MtaHealth
     from .ops import Ops
     from .servicewatch import ServiceMonitor
+    from .upgrade import Upgrader
 
     ops = Ops()  # root operations (carborewind-ops.path): queue delete, mailbox restart
 
@@ -226,6 +227,7 @@ def run_command(args: argparse.Namespace) -> int:  # pragma: no cover - long-run
             "mailbox": Path("/opt/zextras/log/mailbox.log"),
         },
         on_config=apply_config,
+        upgrader=Upgrader(AgentApi(settings, server_ca=server_ca), ops),
     )
 
     def stop(*_: object) -> None:

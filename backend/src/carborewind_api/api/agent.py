@@ -18,13 +18,14 @@ from typing import Annotated, Any, Literal
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from .. import (
     agent_tuning,
+    agent_update,
     archiving,
     audit,
     blocklist,
@@ -459,6 +460,60 @@ async def agent_config(agent: CurrentAgent, db: DbSession) -> dict[str, Any] | R
             "tuning": {"revision": cfg.revision, "at": datetime.now(UTC).isoformat()},
         }
     return asdict(cfg)
+
+
+# ------------------------------------------------------------------ package update
+
+
+@router.get(
+    "/upgrade",
+    response_model=None,
+    responses={204: {"description": "Nothing to install"}},
+)
+async def upgrade_offer(
+    agent: CurrentAgent, db: DbSession, version: str | None = None
+) -> dict[str, Any] | Response:
+    """The signed agent package to install now (asked from the interface, or automatic);
+    the agent says which version it runs."""
+    offered = await agent_update.offer(db, agent, (version or "")[:64] or None)
+    if offered is None:
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return offered
+
+
+@router.get("/upgrade/package", response_class=FileResponse)
+async def upgrade_package(agent: CurrentAgent) -> FileResponse:
+    """The package itself (its signature is checked by root on the Carbonio server)."""
+    package = agent_update.published()
+    if package is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no agent package published")
+    return FileResponse(
+        package["path"],
+        media_type="application/vnd.debian.binary-package",
+        filename=package["file"],
+    )
+
+
+class UpgradeStatusIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: str = Field(max_length=64)
+    ok: bool
+    error: str | None = Field(default=None, max_length=2000)
+
+
+@router.post("/upgrade-status", status_code=status.HTTP_204_NO_CONTENT)
+async def upgrade_status(body: UpgradeStatusIn, agent: CurrentAgent, db: DbSession) -> None:
+    await agent_update.record(db, agent, body.version, body.ok, body.error)
+    await _audit(
+        db,
+        agent,
+        "agent.upgrade",
+        Outcome.SUCCESS if body.ok else Outcome.FAILURE,
+        target_type="agent",
+        target_id=str(agent.id),
+        details={"version": body.version, "error": (body.error or "")[:500] or None},
+    )
 
 
 @router.post("/storage-status", status_code=status.HTTP_204_NO_CONTENT)

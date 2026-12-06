@@ -1076,3 +1076,93 @@ def test_one_backup_of_a_mailbox_at_a_time(
     assert (
         api.post("/api/backups", json={"account_id": account_id}, headers=admin).status_code == 202
     )
+
+
+def test_agent_package_update_offered_when_asked(
+    api: TestClient,
+    admin: dict[str, str],
+    agent: AgentHandle,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The signed package of the server is offered to an agent asked from the page (or to
+    every agent with the automatic mode), downloaded over mTLS, and the outcome shown."""
+    import hashlib
+    import json
+
+    from carborewind_api import agent_update
+
+    dist = tmp_path / "agent-dist"
+    dist.mkdir()
+    monkeypatch.setattr(agent_update, "AGENT_DEB_DIR", dist)
+    api.put("/api/agents/update", json={"auto": False}, headers=admin)
+    # Nothing published yet: nothing offered, the request is refused.
+    assert (
+        agent.api.get(
+            "/api/agent/upgrade", params={"version": "0.1"}, headers=agent.headers
+        ).status_code
+        == 204
+    )
+    assert api.post(f"/api/agents/{agent.id}/upgrade", headers=admin).status_code == 409
+
+    data = b"!<arch>\nnew agent"
+    name = "carborewind-agent_0.2~dev1+abc_amd64.deb"
+    (dist / name).write_bytes(data)
+    manifest = {
+        "file": name,
+        "version": "0.2~dev1+abc",
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size": len(data),
+        "signature": "c2lnbmF0dXJl",
+    }
+    (dist / "agent-update.json").write_text(json.dumps(manifest))
+    view = api.get("/api/agents/update", headers=admin).json()
+    assert view["published"] == {"version": "0.2~dev1+abc", "size": len(data)}
+    mine = next(a for a in view["agents"] if a["id"] == agent.id)
+    # Not asked, not automatic: nothing offered (the agent's version is noted).
+    assert (
+        agent.api.get(
+            "/api/agent/upgrade", params={"version": "0.1~old"}, headers=agent.headers
+        ).status_code
+        == 204
+    )
+    view = api.get("/api/agents/update", headers=admin).json()
+    mine = next(a for a in view["agents"] if a["id"] == agent.id)
+    assert mine["version"] == "0.1~old" and mine["requested"] is False
+
+    r = api.post(f"/api/agents/{agent.id}/upgrade", headers=admin)
+    assert r.status_code == 200
+    assert next(a for a in r.json()["agents"] if a["id"] == agent.id)["requested"] is True
+    offer = agent.api.get(
+        "/api/agent/upgrade", params={"version": "0.1~old"}, headers=agent.headers
+    ).json()
+    assert offer == {k: manifest[k] for k in ("version", "sha256", "size", "signature")}
+    got = agent.api.get("/api/agent/upgrade/package", headers=agent.headers)
+    assert got.status_code == 200 and got.content == data
+    # Without a client certificate: refused.
+    assert api.get("/api/agent/upgrade/package").status_code == 401
+
+    assert agent.post("/upgrade-status", {"version": "0.2~dev1+abc", "ok": True}).status_code == 204
+    # Once the agent runs the new version, the request is done.
+    assert (
+        agent.api.get(
+            "/api/agent/upgrade", params={"version": "0.2~dev1+abc"}, headers=agent.headers
+        ).status_code
+        == 204
+    )
+    view = api.get("/api/agents/update", headers=admin).json()
+    mine = next(a for a in view["agents"] if a["id"] == agent.id)
+    assert mine["requested"] is False and mine["last"]["ok"] is True
+
+    # Automatic mode: offered to an agent on another version without asking.
+    assert api.put("/api/agents/update", json={"auto": True}, headers=admin).json()["auto"]
+    assert (
+        agent.api.get(
+            "/api/agent/upgrade", params={"version": "0.1~old"}, headers=agent.headers
+        ).status_code
+        == 200
+    )
+    api.put("/api/agents/update", json={"auto": False}, headers=admin)
+    # A manifest that does not match its file is ignored.
+    (dist / name).write_bytes(data + b"x")
+    assert api.get("/api/agents/update", headers=admin).json()["published"] is None

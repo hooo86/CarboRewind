@@ -68,7 +68,7 @@ if [ "$SRC" != "$(cd "$INSTALL_DIR" && pwd)" ]; then
         cp -a "$SRC/$part" "$INSTALL_DIR/$part.new"
         # Keep the generated secrets and TLS files of a previous installation.
         if [ "$part" = deploy ] && [ -d "$INSTALL_DIR/deploy" ]; then
-            for keep in .env tls agent-dist; do
+            for keep in .env tls agent-dist agent-signing.key; do
                 [ -e "$INSTALL_DIR/deploy/$keep" ] && cp -a "$INSTALL_DIR/deploy/$keep" "$INSTALL_DIR/deploy.new/"
             done
         fi
@@ -99,6 +99,9 @@ if [ -n "$RESTORE" ]; then
     rm -rf tls
     cp -a "$RESTORE_DIR/unpacked/tls" tls
     chown -R root:root tls .env
+    if [ -f "$RESTORE_DIR/unpacked/agent-signing.key" ]; then
+        install -o root -g root -m 600 "$RESTORE_DIR/unpacked/agent-signing.key" agent-signing.key
+    fi
     say "secrets and certificates restored (.env, tls/)"
 fi
 
@@ -168,6 +171,19 @@ fi
 # The nginx master process reads the key as root at startup: owner-only is enough.
 chmod 600 tls/server.key
 
+# Agent updates from the interface: packages are signed with this key (root only); the agents
+# install a package only when its signature verifies with the public key built into them.
+if [ ! -f agent-signing.key ]; then
+    say "generating the agent update signing key (agent-signing.key, mode 0600)"
+    openssl genpkey -algorithm ed25519 -out agent-signing.key
+fi
+chown root:root agent-signing.key
+chmod 600 agent-signing.key
+PUBKEY_DIR=/usr/local/share/carborewind
+install -d -m 755 "$PUBKEY_DIR"
+openssl pkey -in agent-signing.key -pubout -out "$PUBKEY_DIR/agent-signing.pub"
+chmod 644 "$PUBKEY_DIR/agent-signing.pub"
+
 # What the API puts into the encrypted server backup (it cannot read the root-only originals).
 rm -rf server-state
 install -d -o 10001 -g 10001 -m 700 server-state
@@ -175,16 +191,31 @@ install -o 10001 -g 10001 -m 600 .env server-state/env
 cp -a tls server-state/tls
 chown -R 10001:10001 server-state/tls
 chmod -R u=rwX,go= server-state/tls
+install -o 10001 -g 10001 -m 600 agent-signing.key server-state/agent-signing.key
 
 # Reconstruction (menu of the interface) installs this package on the new Carbonio VM.
 mkdir -p agent-dist
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [ -d "$SRC/.git" ]; then
     say "building the agent package for Reconstruction (as $SUDO_USER)"
-    if sudo -u "$SUDO_USER" -H bash -c 'cd "$1" && rm -f dist/carborewind-agent_*.deb \
+    if sudo -u "$SUDO_USER" -H env UPDATE_PUBKEY="$PUBKEY_DIR/agent-signing.pub" \
+            bash -c 'cd "$1" && rm -f dist/carborewind-agent_*.deb \
             && deploy/packaging/agent/build-deb.sh dist' _ "$SRC" >/dev/null 2>&1; then
-        rm -f agent-dist/carborewind-agent_*.deb
+        rm -f agent-dist/carborewind-agent_*.deb agent-dist/agent-update.json
         cp "$SRC"/dist/carborewind-agent_*_amd64.deb agent-dist/
-        echo "    $(basename "$(ls agent-dist/carborewind-agent_*_amd64.deb)")"
+        DEB_FILE="$(ls agent-dist/carborewind-agent_*_amd64.deb)"
+        echo "    $(basename "$DEB_FILE")"
+        # Offered to the agents (Serveur de secours page): version, checksum, signature.
+        DEB_VERSION="$(dpkg-deb -f "$DEB_FILE" Version)"
+        DEB_SHA="$(sha256sum "$DEB_FILE" | cut -d' ' -f1)"
+        SIGN_DIR="$(mktemp -d)"
+        printf 'carborewind-agent %s %s' "$DEB_VERSION" "$DEB_SHA" > "$SIGN_DIR/message"
+        openssl pkeyutl -sign -inkey agent-signing.key -rawin \
+            -in "$SIGN_DIR/message" -out "$SIGN_DIR/signature"
+        printf '{"file": "%s", "version": "%s", "sha256": "%s", "size": %s, "signature": "%s"}\n' \
+            "$(basename "$DEB_FILE")" "$DEB_VERSION" "$DEB_SHA" "$(stat -c %s "$DEB_FILE")" \
+            "$(base64 -w0 "$SIGN_DIR/signature")" > agent-dist/agent-update.json
+        rm -rf "$SIGN_DIR"
+        echo "    signed for the agent updates (version $DEB_VERSION)"
     else
         echo "    warning: the agent package could not be built (uv missing?)." >&2
         echo "    Reconstruction needs it: build it with deploy/packaging/agent/build-deb.sh" >&2
@@ -192,7 +223,7 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [ -d "$SRC/.git" ]; th
     fi
 fi
 chmod 755 agent-dist
-chmod 644 agent-dist/*.deb 2>/dev/null || true
+chmod 644 agent-dist/*.deb agent-dist/*.json 2>/dev/null || true
 
 say "building images (first run: several minutes)"
 "${COMPOSE[@]}" build --pull

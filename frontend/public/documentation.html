@@ -257,7 +257,7 @@ vérifier le dépôt :</p>
 </tr>
 <tr>
 <td>Mise à jour de l&#39;agent</td>
-<td><code>sudo apt install ./carborewind-agent_&lt;nouvelle&gt;_amd64.deb</code> (la configuration <code>agent.env</code> est conservée). À faire sur <strong>chaque</strong> serveur Carbonio : principal <strong>et</strong> serveur de secours, après la mise à jour du serveur CarboRewind</td>
+<td>Depuis l&#39;interface : page <strong>Serveur de secours</strong>, carte « Mise à jour des agents » (paquet signé par le serveur, voir <code>docs/standby.md</code>). La toute première fois, ou si l&#39;agent installé n&#39;a pas la clé de mise à jour : copier <code>/opt/carborewind/deploy/agent-dist/carborewind-agent_&lt;version&gt;_amd64.deb</code> sur <strong>chaque</strong> serveur Carbonio (principal <strong>et</strong> secours) puis <code>sudo apt install ./carborewind-agent_&lt;version&gt;_amd64.deb</code> (la configuration <code>agent.env</code> est conservée)</td>
 </tr>
 <tr>
 <td>Sauvegarde du serveur CarboRewind</td>
@@ -268,7 +268,7 @@ vérifier le dépôt :</p>
 <td>API <code>POST /api/agents/{id}/revoke</code> (super-admin)</td>
 </tr>
 </tbody></table>
-<p><strong>À sauvegarder hors site</strong> : <code>/opt/carborewind/deploy/.env</code>, le volume Docker <code>carborewind_pki</code>
+<p><strong>À sauvegarder hors site</strong> : <code>/opt/carborewind/deploy/.env</code>, la clé de signature des agents <code>/opt/carborewind/deploy/agent-signing.key</code> (incluse dans la sauvegarde du serveur), le volume Docker <code>carborewind_pki</code>
 (la CA des agents), un dump de la base, la clé <code>/etc/carborewind/repository.key</code>, et le dépôt lui-même
 (réplication prévue en v0.2).</p>
 <h3 id="install--7-desinstallation">7. Désinstallation</h3>
@@ -1588,6 +1588,33 @@ est plus long que les suivants. Le retard et les boîtes en échec s&#39;affiche
 page.</p>
 </li>
 </ol>
+<h3 id="standby--mise-a-jour-des-agents">Mise à jour des agents</h3>
+<p>Chaque installation du serveur (<code>install-server.sh</code>) construit le paquet de l&#39;agent et le
+signe avec une clé Ed25519 propre à votre serveur (<code>deploy/agent-signing.key</code>, lisible par
+root seulement, incluse dans la sauvegarde du serveur). La clé publique est embarquée dans
+le paquet.</p>
+<p>La carte <strong>Mise à jour des agents</strong> de cette page affiche la version publiée par le serveur
+et celle de chaque agent :</p>
+<ul>
+<li><strong>Mettre à jour</strong> : l&#39;agent télécharge le paquet à son prochain passage (10 minutes au
+plus), quand aucune sauvegarde ni restauration n&#39;est en cours ;</li>
+<li><strong>Mettre à jour automatiquement</strong> : chaque agent installe une nouvelle version dès
+qu&#39;elle est publiée, sans clic.</li>
+</ul>
+<p>Sur le serveur Carbonio, root vérifie l&#39;empreinte SHA-256, la signature, le nom du paquet
+et que la version est plus récente avant de lancer <code>dpkg -i</code> puis de redémarrer l&#39;agent.
+Un paquet refusé n&#39;est pas réessayé avant 6 heures ; la raison s&#39;affiche dans la colonne
+« Dernière tentative ».</p>
+<p><strong>Première fois</strong> : un agent installé avant cette fonction n&#39;a pas la clé publique. Mettez-le
+à jour une fois à la main sur chaque serveur Carbonio (principal et secours) avec le paquet
+construit par le serveur :</p>
+<pre><code class="language-bash">scp /opt/carborewind/deploy/agent-dist/carborewind-agent_*_amd64.deb hb86@&lt;IP&gt;:/tmp/
+</code></pre>
+<pre><code class="language-bash">sudo apt install /tmp/carborewind-agent_*_amd64.deb &amp;&amp; sudo systemctl restart carborewind-agent
+</code></pre>
+<p>Si vous restaurez le serveur CarboRewind sans sa clé de signature, une nouvelle clé est
+créée et les agents refusent les paquets signés par celle-ci : refaites cette mise à jour
+manuelle.</p>
 <h3 id="standby--bascule-sinistre">Bascule (sinistre)</h3>
 <ol>
 <li>Vérifiez le retard sur la page <strong>Serveur de secours</strong>.</li>

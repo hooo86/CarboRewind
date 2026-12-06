@@ -25,6 +25,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
+- Mise à jour des agents depuis l'interface (page Serveur de secours, carte « Mise à jour des agents ») : le serveur signe le paquet de l'agent avec sa propre clé Ed25519 ; l'agent le télécharge en mTLS quand il est inactif, et root vérifie empreinte, signature, nom et version avant `dpkg -i`. Option « Mettre à jour automatiquement ». Un agent installé avant cette version doit être mis à jour une fois à la main.
+
 - Enrôlement depuis l'interface : page Serveur de secours → **Ajouter un agent** (nom, serveur, rôle) affiche le jeton à usage unique et la commande `echo '<jeton>' | sudo carborewind-agent enroll` à copier ; bouton **Nouveau jeton** par agent pour réenrôler une VM sous le même nom (historique conservé, `POST /api/agents/{id}/token`). Le nom d'un agent supprimé ou jamais enrôlé peut être repris (interface et `agent-create`) ; un agent enrôlé est refusé.
 
 - Alerte disque des serveurs Carbonio : l'agent envoie le remplissage de `/opt/zextras` et la taille de `/opt/zextras/log` (avec le plus gros fichier). Alertes `server_disk` (à partir de 85 %, renvoyée à 90 % puis 95 %) et `server_logs` (au-delà de 20 GB), par e-mail et Telegram, avec les commandes à lancer ; bandeau rouge sur le tableau de bord ; seuils dans Supervision → Réglages (0 = désactivé).

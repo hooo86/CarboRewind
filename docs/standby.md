@@ -155,6 +155,42 @@ retard d'environ 30 minutes, programmez une sauvegarde incrémentale toutes les 
    est plus long que les suivants. Le retard et les boîtes en échec s'affichent sur cette
    page.
 
+## Mise à jour des agents
+
+Chaque installation du serveur (`install-server.sh`) construit le paquet de l'agent et le
+signe avec une clé Ed25519 propre à votre serveur (`deploy/agent-signing.key`, lisible par
+root seulement, incluse dans la sauvegarde du serveur). La clé publique est embarquée dans
+le paquet.
+
+La carte **Mise à jour des agents** de cette page affiche la version publiée par le serveur
+et celle de chaque agent :
+
+- **Mettre à jour** : l'agent télécharge le paquet à son prochain passage (10 minutes au
+  plus), quand aucune sauvegarde ni restauration n'est en cours ;
+- **Mettre à jour automatiquement** : chaque agent installe une nouvelle version dès
+  qu'elle est publiée, sans clic.
+
+Sur le serveur Carbonio, root vérifie l'empreinte SHA-256, la signature, le nom du paquet
+et que la version est plus récente avant de lancer `dpkg -i` puis de redémarrer l'agent.
+Un paquet refusé n'est pas réessayé avant 6 heures ; la raison s'affiche dans la colonne
+« Dernière tentative ».
+
+**Première fois** : un agent installé avant cette fonction n'a pas la clé publique. Mettez-le
+à jour une fois à la main sur chaque serveur Carbonio (principal et secours) avec le paquet
+construit par le serveur :
+
+```bash
+scp /opt/carborewind/deploy/agent-dist/carborewind-agent_*_amd64.deb hb86@<IP>:/tmp/
+```
+
+```bash
+sudo apt install /tmp/carborewind-agent_*_amd64.deb && sudo systemctl restart carborewind-agent
+```
+
+Si vous restaurez le serveur CarboRewind sans sa clé de signature, une nouvelle clé est
+créée et les agents refusent les paquets signés par celle-ci : refaites cette mise à jour
+manuelle.
+
 ## Bascule (sinistre)
 
 1. Vérifiez le retard sur la page **Serveur de secours**.

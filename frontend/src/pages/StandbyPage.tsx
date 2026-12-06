@@ -3,7 +3,12 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
-import type { AgentToken, StandbyAgent, StandbyOverview } from "../api/types";
+import type {
+  AgentToken,
+  AgentUpdate,
+  StandbyAgent,
+  StandbyOverview,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { LoadView, errorMessage, useLoad } from "../components/common";
 import { NoticeBar, type Notice } from "../components/notices";
@@ -248,6 +253,8 @@ function Content({
         {token && <TokenBox token={token} onClose={() => setToken(null)} />}
         <AddAgent busy={busy} run={run} onToken={setToken} />
       </section>
+
+      <AgentUpdates busy={busy} run={run} />
 
       {active && <Promote agent={active} busy={busy} run={run} />}
     </>
@@ -532,5 +539,132 @@ function AddAgent({
         </div>
       </form>
     </details>
+  );
+}
+
+/** Agent package updates: the signed package of this server, installed by the agents. */
+function AgentUpdates({
+  busy,
+  run,
+}: {
+  busy: boolean;
+  run: (action: () => Promise<string>) => void;
+}) {
+  const { t } = useTranslation();
+  const [data, reload] = useLoad<AgentUpdate>(
+    () => api.agentUpdate(),
+    [],
+    30_000,
+  );
+  const act = (action: () => Promise<string>) =>
+    run(async () => {
+      const text = await action();
+      reload();
+      return text;
+    });
+  if (data.state !== "ready") return null;
+  const view = data.data;
+  const latest = view.published?.version;
+  return (
+    <section className="card stack" aria-labelledby="agent-updates">
+      <h2 id="agent-updates">{t("agentUpdate.title")}</h2>
+      <p className="muted small">
+        {latest
+          ? t("agentUpdate.published", { version: latest })
+          : t("agentUpdate.none")}
+      </p>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={view.auto}
+          disabled={busy || !latest}
+          onChange={(e) => {
+            const auto = e.target.checked;
+            act(async () => {
+              await api.saveAgentUpdate(auto);
+              return t(auto ? "agentUpdate.autoOn" : "agentUpdate.autoOff");
+            });
+          }}
+        />{" "}
+        {t("agentUpdate.auto")}
+      </label>
+      <div className="table-wrap">
+        <table aria-label={t("agentUpdate.title")}>
+          <thead>
+            <tr>
+              <th>{t("standby.agent")}</th>
+              <th>{t("agentUpdate.version")}</th>
+              <th>{t("agentUpdate.last")}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {view.agents.map((a) => {
+              const upToDate = !!latest && a.version === latest;
+              return (
+                <tr key={a.id}>
+                  <td>
+                    {a.name}{" "}
+                    <span className="muted small">
+                      (
+                      {t(`standby.roleValue.${a.role}`, {
+                        defaultValue: a.role,
+                      })}
+                      )
+                    </span>
+                  </td>
+                  <td>
+                    <code>{a.version ?? "?"}</code>{" "}
+                    {upToDate ? (
+                      <span className="badge ok">
+                        {t("agentUpdate.upToDate")}
+                      </span>
+                    ) : a.requested ? (
+                      <span className="badge info">
+                        {t("agentUpdate.pending")}
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className="small">
+                    {a.last
+                      ? a.last.ok
+                        ? t("agentUpdate.lastOk", {
+                            version: a.last.version,
+                            when: formatDate(a.last.at),
+                          })
+                        : t("agentUpdate.lastFailed", {
+                            version: a.last.version,
+                            error: a.last.error ?? "?",
+                          })
+                      : "—"}
+                  </td>
+                  <td>
+                    {latest && !upToDate && !a.requested && !view.auto && (
+                      <button
+                        type="button"
+                        className="small"
+                        disabled={busy}
+                        onClick={() =>
+                          act(async () => {
+                            await api.requestAgentUpgrade(a.id);
+                            return t("agentUpdate.requested", {
+                              agent: a.name,
+                              version: latest,
+                            });
+                          })
+                        }
+                      >
+                        {t("agentUpdate.update")}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">{t("agentUpdate.help")}</p>
+    </section>
   );
 }

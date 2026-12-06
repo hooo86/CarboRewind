@@ -53,6 +53,7 @@ import type {
   BulkBackupResult,
   AccountRow,
   AgentToken,
+  AgentUpdate,
   BackupType,
   Dashboard,
   Domain,
@@ -235,6 +236,11 @@ export const api = {
     hostname: string;
     role: "primary" | "standby";
   }) => request<AgentToken>("POST", "/api/agents", body),
+  agentUpdate: () => request<AgentUpdate>("GET", "/api/agents/update"),
+  saveAgentUpdate: (auto: boolean) =>
+    request<AgentUpdate>("PUT", "/api/agents/update", { auto }),
+  requestAgentUpgrade: (agentId: string) =>
+    request<AgentUpdate>("POST", `/api/agents/${agentId}/upgrade`),
   reissueAgentToken: (agentId: string) =>
     request<AgentToken>("POST", `/api/agents/${agentId}/token`),
   revokeAgent: (agentId: string) =>

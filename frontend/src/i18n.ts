@@ -2305,6 +2305,25 @@ export const resources = {
         "5": "vendredi",
         "6": "samedi",
       },
+      agentUpdate: {
+        title: "Mise à jour des agents",
+        published:
+          "Paquet signé disponible sur ce serveur : {{version}} (construit par install-server.sh).",
+        none: "Aucun paquet signé sur ce serveur : relancez install-server.sh pour le construire.",
+        auto: "Mettre à jour automatiquement les agents quand un nouveau paquet est publié",
+        autoOn: "Mise à jour automatique activée.",
+        autoOff: "Mise à jour automatique désactivée.",
+        version: "Version installée",
+        last: "Dernière tentative",
+        upToDate: "à jour",
+        pending: "demandée",
+        lastOk: "{{version}} lancée le {{when}}",
+        lastFailed: "{{version}} refusée : {{error}}",
+        update: "Mettre à jour",
+        requested:
+          "{{agent}} installera {{version}} d'ici dix minutes, dès qu'aucun job ne tourne.",
+        help: "L'agent télécharge le paquet par sa connexion chiffrée ; root l'installe seulement si sa signature est celle de ce serveur (clé publique intégrée au paquet installé). Un agent installé avant cette fonction se met à jour une première fois à la main.",
+      },
       carbonioUpdate: {
         title: "Mise à jour Carbonio CE disponible",
         count_one: " : {{count}} paquet à mettre à jour",
@@ -4732,6 +4751,25 @@ export const resources = {
         "4": "Thursday",
         "5": "Friday",
         "6": "Saturday",
+      },
+      agentUpdate: {
+        title: "Agent updates",
+        published:
+          "Signed package available on this server: {{version}} (built by install-server.sh).",
+        none: "No signed package on this server: run install-server.sh again to build it.",
+        auto: "Update the agents automatically when a new package is published",
+        autoOn: "Automatic update turned on.",
+        autoOff: "Automatic update turned off.",
+        version: "Installed version",
+        last: "Last attempt",
+        upToDate: "up to date",
+        pending: "requested",
+        lastOk: "{{version}} started on {{when}}",
+        lastFailed: "{{version}} refused: {{error}}",
+        update: "Update",
+        requested:
+          "{{agent}} will install {{version}} within ten minutes, once no job is running.",
+        help: "The agent downloads the package over its encrypted connection; root installs it only if it is signed by this server (public key built into the installed package). An agent installed before this feature is updated by hand once.",
       },
       carbonioUpdate: {
         title: "Carbonio CE update available",

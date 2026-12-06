@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-from . import __version__
+from . import package_version
 from .config import AgentSettings
 
 # Seconds to wait between attempts while the server is unreachable (about 2.5 minutes in
@@ -73,7 +73,7 @@ def enroll(
             json={
                 "token": token,
                 "csr_pem": csr.public_bytes(serialization.Encoding.PEM).decode(),
-                "version": __version__,
+                "version": package_version(),
             },
         )
     finally:
@@ -276,6 +276,37 @@ class AgentApi:
                     sink.write(chunk)
         except httpx.TransportError as exc:
             raise ApiError(0, f"download interrupted: {exc}") from exc
+
+    def upgrade_offer(self, version: str) -> dict[str, Any] | None:
+        """The agent package the server wants installed here, if any (reports ours)."""
+        response = self._http.get("/api/agent/upgrade", params={"version": version})
+        if response.status_code == 204:
+            return None
+        if response.status_code >= 400:
+            raise ApiError(response.status_code, response.text[:200])
+        result: dict[str, Any] = response.json()
+        return result
+
+    def upgrade_download(self, sink: Any) -> None:
+        """Stream the offered package into ``sink`` (``write(bytes)``)."""
+        try:
+            with self._http.stream(
+                "GET", "/api/agent/upgrade/package", timeout=httpx.Timeout(60, read=600)
+            ) as response:
+                if response.status_code >= 400:
+                    response.read()
+                    raise ApiError(response.status_code, response.text[:200])
+                for chunk in response.iter_bytes(1024 * 1024):
+                    sink.write(chunk)
+        except httpx.TransportError as exc:
+            raise ApiError(0, f"download interrupted: {exc}") from exc
+
+    def upgrade_status(self, version: str, outcome: dict[str, Any]) -> None:
+        self._post(
+            "/upgrade-status",
+            {"version": version, "ok": bool(outcome.get("ok")), "error": outcome.get("error")},
+            retry=False,
+        )
 
     def server_backup_complete(self, job_id: str, payload: dict[str, Any]) -> None:
         self._post(f"/jobs/{job_id}/server-backup-complete", payload)

@@ -54,6 +54,36 @@ const VIEW = {
   ],
 };
 
+const UPDATE = {
+  published: { version: "0.2~dev2+abc", size: 40_000_000 },
+  auto: false,
+  agents: [
+    {
+      id: "p1",
+      name: "mx1",
+      role: "primary",
+      status: "active",
+      version: "0.2~dev2+abc",
+      requested: false,
+      last: null,
+    },
+    {
+      id: "s1",
+      name: "secours",
+      role: "standby",
+      status: "active",
+      version: "0.1~dev1+old",
+      requested: false,
+      last: {
+        version: "0.2~dev1+abc",
+        ok: false,
+        error: "no update key in the installed package",
+        at: "2026-11-22T10:00:00Z",
+      },
+    },
+  ],
+};
+
 function open(role = user("super_admin"), view = VIEW) {
   const calls = fakeApi({
     "GET /api/auth/me": role,
@@ -70,6 +100,11 @@ function open(role = user("super_admin"), view = VIEW) {
         enrollment_token: "tok-0123456789abcdefghij",
         enrollment_expires_at: "2026-11-22T11:00:00Z",
       },
+    },
+    "GET /api/agents/update": UPDATE,
+    "POST /api/agents/s1/upgrade": {
+      ...UPDATE,
+      agents: [UPDATE.agents[0], { ...UPDATE.agents[1], requested: true }],
     },
     "POST /api/agents/s1/token": {
       id: "s1",
@@ -196,10 +231,11 @@ it("adds an agent and shows the command to paste, or a new token for an agent", 
   // An enrolled agent asks for a confirmation first.
   vi.spyOn(window, "confirm").mockReturnValue(true);
   fireEvent.click(
-    within(screen.getByText("secours").closest("tr") as HTMLElement).getByRole(
-      "button",
-      { name: "New token" },
-    ),
+    within(
+      within(screen.getByRole("region", { name: "Agents" }))
+        .getByText("secours")
+        .closest("tr") as HTMLElement,
+    ).getByRole("button", { name: "New token" }),
   );
   expect(
     await screen.findByText(
@@ -207,4 +243,23 @@ it("adds an agent and shows the command to paste, or a new token for an agent", 
     ),
   ).toBeInTheDocument();
   expect(window.confirm).toHaveBeenCalled();
+});
+
+it("updates an agent to the signed package of the server", async () => {
+  const calls = open();
+  const card = await screen.findByRole("table", { name: "Agent updates" });
+  expect(within(card).getByText("up to date")).toBeInTheDocument();
+  expect(
+    within(card).getByText(/refused: no update key in the installed package/),
+  ).toBeInTheDocument();
+  const row = within(card).getByText("secours").closest("tr") as HTMLElement;
+  fireEvent.click(within(row).getByRole("button", { name: "Update" }));
+  expect(
+    await screen.findByText(/secours will install 0\.2~dev2\+abc/),
+  ).toBeInTheDocument();
+  expect(
+    calls.some(
+      (c) => c.method === "POST" && c.url === "/api/agents/s1/upgrade",
+    ),
+  ).toBe(true);
 });

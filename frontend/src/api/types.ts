@@ -1289,6 +1289,25 @@ export interface Widget {
   options: Record<string, unknown>;
 }
 
+export interface AgentUpdate {
+  published: { version: string; size: number } | null;
+  auto: boolean;
+  agents: {
+    id: string;
+    name: string;
+    role: string;
+    status: string;
+    version: string | null;
+    requested: boolean;
+    last: {
+      version: string;
+      ok: boolean;
+      error: string | null;
+      at: string;
+    } | null;
+  }[];
+}
+
 /** A one-time enrolment token, shown once (create an agent, or enrol it again). */
 export interface AgentToken {
   id: string;

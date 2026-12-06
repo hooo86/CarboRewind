@@ -7,6 +7,10 @@
 #               untested). When unset, it is fetched with `uv` (https://docs.astral.sh/uv/)
 #               into ~/.cache/carborewind/python.
 #   VERSION     package version (default: 0.1.0~dev<commit date>+<git sha>)
+#   UPDATE_PUBKEY  Ed25519 public key (PEM) of the CarboRewind server, shipped in the package
+#               so that later updates offered by the server are installed only when signed
+#               with its private key (default: /usr/local/share/carborewind/agent-signing.pub when
+#               it exists; without it, updates from the interface are refused).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -86,6 +90,16 @@ install -D -m 0644 "$HERE/carborewind-cert.service" \
 install -D -m 0640 "$HERE/agent.env" "$STAGE/etc/carborewind/agent.env"
 install -D -m 0644 "$ROOT/docs/install.md" "$STAGE/usr/share/doc/carborewind-agent/INSTALL.md"
 install -D -m 0644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/carborewind-agent/copyright"
+# The version an update compares (the Python one stays 0.1.0.dev0).
+echo "$VERSION" > "$STAGE$PREFIX/VERSION"
+chmod 0644 "$STAGE$PREFIX/VERSION"
+UPDATE_PUBKEY="${UPDATE_PUBKEY:-/usr/local/share/carborewind/agent-signing.pub}"
+if [ -r "$UPDATE_PUBKEY" ] && grep -q "BEGIN PUBLIC KEY" "$UPDATE_PUBKEY"; then
+    install -D -m 0644 "$UPDATE_PUBKEY" "$STAGE/usr/share/carborewind-agent/update.pub"
+    echo "==> update key: $UPDATE_PUBKEY (updates from the interface accepted)"
+else
+    echo "==> no update key ($UPDATE_PUBKEY): updates from the interface will be refused"
+fi
 
 mkdir -p "$STAGE/DEBIAN"
 SIZE="$(du -sk --exclude=DEBIAN "$STAGE" | cut -f1)"

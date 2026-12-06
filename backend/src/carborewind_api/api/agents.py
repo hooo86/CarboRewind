@@ -5,14 +5,14 @@ from __future__ import annotations
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from .. import audit
+from .. import agent_update, audit
 from ..authz import Permission
 from ..db.models import Agent, AgentStatus, Outcome
 from ..pki import token_digest
@@ -162,3 +162,100 @@ async def reissue_token(
     return AgentToken(
         id=agent.id, name=agent.name, enrollment_token=token, enrollment_expires_at=expires
     )
+
+
+# ------------------------------------------------------------------ package updates
+
+
+class UpdateAgentOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: str
+    status: AgentStatus
+    version: str | None
+    requested: bool
+    last: dict[str, Any] | None  # last attempt: version, ok, error, at
+
+
+class UpdateOut(BaseModel):
+    published: dict[str, Any] | None  # version, size of the signed package
+    auto: bool
+    agents: list[UpdateAgentOut]
+
+
+class UpdateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    auto: bool
+
+
+async def _update_view(db: DbSession) -> UpdateOut:
+    agents = list(
+        await db.scalars(
+            select(Agent).where(Agent.status == AgentStatus.ACTIVE).order_by(Agent.name)
+        )
+    )
+    cfg = await agent_update.settle(db, agents)
+    package = agent_update.published()
+    return UpdateOut(
+        published={"version": package["version"], "size": package["size"]} if package else None,
+        auto=cfg.auto,
+        agents=[
+            UpdateAgentOut(
+                id=a.id,
+                name=a.name,
+                role=a.role,
+                status=a.status,
+                version=a.version,
+                requested=str(a.id) in cfg.requested,
+                last=(a.storage or {}).get("upgrade"),
+            )
+            for a in agents
+        ],
+    )
+
+
+@router.get("/update", response_model=UpdateOut)
+async def update_overview(admin: Admin, db: DbSession) -> UpdateOut:
+    """The package this server offers, and the version of each agent."""
+    return await _update_view(db)
+
+
+@router.put("/update", response_model=UpdateOut)
+async def update_settings(
+    body: UpdateIn, admin: Admin, db: DbSession, request: Request
+) -> UpdateOut:
+    cfg = await agent_update.load(db)
+    cfg.auto = body.auto
+    await agent_update.save(db, cfg)
+    await audit.record(
+        db,
+        action="agent.update.settings",
+        outcome=Outcome.SUCCESS,
+        actor_id=str(admin.user.id),
+        actor_name=admin.user.username,
+        source_ip=client_ip(request),
+        details={"auto": body.auto},
+    )
+    return await _update_view(db)
+
+
+@router.post("/{agent_id}/upgrade", response_model=UpdateOut)
+async def request_upgrade(
+    agent_id: uuid.UUID, admin: Admin, db: DbSession, request: Request
+) -> UpdateOut:
+    """Install the published package on this agent (within ten minutes, when idle)."""
+    agent = await db.get(Agent, agent_id)
+    if agent is None or agent.status is not AgentStatus.ACTIVE:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "agent not found")
+    if agent_update.published() is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "no signed agent package on this server: run install-server.sh again",
+        )
+    cfg = await agent_update.load(db)
+    if str(agent.id) not in cfg.requested:
+        cfg.requested.append(str(agent.id))
+        await agent_update.save(db, cfg)
+    await _audit(db, admin, request, "agent.upgrade.request", agent)
+    return await _update_view(db)

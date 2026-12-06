@@ -173,6 +173,7 @@ class Worker:
         log_files: dict[str, Path] | None = None,
         concurrency: int = 1,
         on_config: Callable[[dict[str, Any]], None] | None = None,
+        upgrader: Any = None,
         poll_seconds: float = 10.0,
         inventory_every: int = 60,
         sleep: Callable[[float], bool] | None = None,
@@ -201,6 +202,8 @@ class Worker:
         # Jobs run at the same time (accounts backed up in parallel); settable at run time.
         self._concurrency = max(1, min(MAX_SLOTS, concurrency))
         self._on_config = on_config
+        # Package update offered by the server (upgrade.Upgrader), checked while idle.
+        self._upgrader = upgrader
         # Logs readable from the interface: name -> file (plus the agent's own journal).
         self._log_files = log_files or {}
         self._config_revision: int | None = None
@@ -378,6 +381,13 @@ class Worker:
                     except (ApiError, ValueError, TypeError) as exc:
                         log.error("settings sync failed", extra={"error": str(exc)})
                 loops += 1
+                if self._upgrader is not None:
+                    with self._running_lock:
+                        idle = not self._running
+                    try:
+                        self._upgrader.check(idle)
+                    except Exception as exc:  # an update must never stop the agent
+                        log.error("update check failed", extra={"error": str(exc)})
                 while len(slots) < self._concurrency:
                     slot = threading.Thread(
                         target=self._slot, args=(len(slots),), name=f"job-{len(slots)}"

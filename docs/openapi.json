@@ -10613,6 +10613,144 @@
         "title": "TotpSetupOut",
         "type": "object"
       },
+      "UpdateAgentOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "boolean"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AgentStatus"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role",
+          "status",
+          "version",
+          "requested",
+          "last"
+        ],
+        "title": "UpdateAgentOut",
+        "type": "object"
+      },
+      "UpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "auto": {
+            "title": "Auto",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auto"
+        ],
+        "title": "UpdateIn",
+        "type": "object"
+      },
+      "UpdateOut": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/UpdateAgentOut"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "auto": {
+            "title": "Auto",
+            "type": "boolean"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published"
+          }
+        },
+        "required": [
+          "published",
+          "auto",
+          "agents"
+        ],
+        "title": "UpdateOut",
+        "type": "object"
+      },
+      "UpgradeStatusIn": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "version": {
+            "maxLength": 64,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "ok"
+        ],
+        "title": "UpgradeStatusIn",
+        "type": "object"
+      },
       "UserCreate": {
         "additionalProperties": false,
         "description": "Create a local account, or pre-register an LDAP account (no password).",
@@ -14046,6 +14184,106 @@
         ]
       }
     },
+    "/api/agent/upgrade": {
+      "get": {
+        "description": "The signed agent package to install now (asked from the interface, or automatic);\nthe agent says which version it runs.",
+        "operationId": "upgrade_offer_api_agent_upgrade_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "204": {
+            "description": "Nothing to install"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upgrade Offer",
+        "tags": [
+          "agent protocol"
+        ]
+      }
+    },
+    "/api/agent/upgrade-status": {
+      "post": {
+        "operationId": "upgrade_status_api_agent_upgrade_status_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpgradeStatusIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upgrade Status",
+        "tags": [
+          "agent protocol"
+        ]
+      }
+    },
+    "/api/agent/upgrade/package": {
+      "get": {
+        "description": "The package itself (its signature is checked by root on the Carbonio server).",
+        "operationId": "upgrade_package_api_agent_upgrade_package_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Upgrade Package",
+        "tags": [
+          "agent protocol"
+        ]
+      }
+    },
     "/api/agents": {
       "get": {
         "operationId": "list_agents_api_agents_get",
@@ -14106,6 +14344,67 @@
           }
         },
         "summary": "Create Agent",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/agents/update": {
+      "get": {
+        "description": "The package this server offers, and the version of each agent.",
+        "operationId": "update_overview_api_agents_update_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Update Overview",
+        "tags": [
+          "agents"
+        ]
+      },
+      "put": {
+        "operationId": "update_settings_api_agents_update_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Settings",
         "tags": [
           "agents"
         ]
@@ -14194,6 +14493,50 @@
           }
         },
         "summary": "Reissue Token",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/agents/{agent_id}/upgrade": {
+      "post": {
+        "description": "Install the published package on this agent (within ten minutes, when idle).",
+        "operationId": "request_upgrade_api_agents__agent_id__upgrade_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Upgrade",
         "tags": [
           "agents"
         ]

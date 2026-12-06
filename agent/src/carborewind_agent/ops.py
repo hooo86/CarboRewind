@@ -72,3 +72,13 @@ class Ops:
 
     def restart_mailbox(self) -> None:
         self.request("restart_mailbox", 0)
+
+    def agent_upgrade(
+        self, version: str, sha256: str, signature: str, wait: float = 180
+    ) -> dict[str, Any]:
+        """Install ``agent.deb`` (already in the ops directory) once root has checked it."""
+        status = self.request(
+            "agent_upgrade", wait, version=version, sha256=sha256, signature=signature
+        )
+        assert status is not None  # noqa: S101 - wait > 0
+        return status
