@@ -330,7 +330,12 @@ def _server_restore(step: str, path: Path, dest: Path | None) -> int:
 
 
 async def org_units_update(
-    rows: list[list[str]], *, apply: bool, create: bool, keep_tree: bool = False
+    rows: list[list[str]],
+    *,
+    apply: bool,
+    create: bool,
+    keep_tree: bool = False,
+    ignore: Sequence[str] = (),
 ) -> Report:
     """Update the structures from a spreadsheet; rolled back unless ``apply``.
 
@@ -340,7 +345,9 @@ async def org_units_update(
     try:
         async with factory() as db:
             await db.begin()
-            report = await apply_rows(db, rows, create=create, parents=not keep_tree)
+            report = await apply_rows(
+                db, rows, create=create, parents=not keep_tree, ignore=frozenset(ignore)
+            )
             if apply:
                 await audit.record(
                     db,
@@ -364,12 +371,14 @@ async def org_units_update(
         await engine.dispose()
 
 
-def _org_units_update(path: Path, apply: bool, create: bool, keep_tree: bool) -> int:
+def _org_units_update(
+    path: Path, apply: bool, create: bool, keep_tree: bool, ignore: Sequence[str]
+) -> int:
     try:
         data = sys.stdin.buffer.read() if str(path) == "-" else path.read_bytes()
         rows = read_table(data)
         report = asyncio.run(
-            org_units_update(rows, apply=apply, create=create, keep_tree=keep_tree)
+            org_units_update(rows, apply=apply, create=create, keep_tree=keep_tree, ignore=ignore)
         )
     except (OSError, ImportFileError, FileShapeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -381,7 +390,7 @@ def _org_units_update(path: Path, apply: bool, create: bool, keep_tree: bool) ->
     for code in report.created:
         print(f"+ {code} (new structure)")
     for line in report.skipped:
-        print(f"? {line}: unknown code, not created (add --create)")
+        print(f"? {line}: unknown (code and name), not created (add --create)")
     for error in report.errors:
         print(f"! line {error.line}: {error.message}")
     verb = "updated" if apply else "would be updated"
@@ -438,9 +447,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     org.add_argument(
         "--keep-tree", action="store_true", help="do not change the parents (only names, contacts)"
     )
+    org.add_argument(
+        "--ignore",
+        action="append",
+        default=[],
+        metavar="CODE_OR_NAME",
+        help="leave this structure out (its line is skipped; as a parent: at the top)",
+    )
     args = parser.parse_args(argv)
     if args.command == "org-units-update":
-        return _org_units_update(Path(args.path), args.apply, args.create, args.keep_tree)
+        return _org_units_update(
+            Path(args.path), args.apply, args.create, args.keep_tree, args.ignore
+        )
     if args.command == "agent-create":
         agent_id, token = asyncio.run(agent_create(args.name, args.hostname, args.role))
         print(

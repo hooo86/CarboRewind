@@ -965,7 +965,9 @@ Antenne?, Téléphone, Fax, Adresse, Wilaya), sur le serveur CarboRewind :</p>
 </code></pre>
 <p>Règles :</p>
 <ul>
-<li>une ligne est reconnue par son <strong>Code</strong>, sinon par son <strong>ID</strong> (identifiant externe) ;</li>
+<li>une ligne est reconnue par son <strong>Code</strong>, sinon par son <strong>ID</strong> (identifiant externe), sinon
+par son <strong>nom</strong> ; une structure retrouvée par son ID ou son nom prend le code du fichier
+(<code>code : X34 → 34</code>) si ce code est libre ;</li>
 <li>le nom, le type, l&#39;ID externe et les coordonnées sont mis à jour ; une cellule vide garde la
 valeur enregistrée ; rien n&#39;est supprimé ;</li>
 <li><strong>rattachements</strong> : colonne Parent si elle existe ; sinon, comme dans l&#39;export, la première
@@ -979,13 +981,16 @@ sous LNHC. <code>--keep-tree</code> laisse tous les rattachements tels quels ;</
 <li>nettoyage : espaces, tabulations et retours à la ligne réduits, préfixe « Adresse : » retiré,
 « ALGER (DZ) » → « Alger » ; une adresse qui n&#39;est qu&#39;un nom de lieu en capitales
 (« BLIDA », « BOUMERDES (DZ) ») devient la wilaya ;</li>
-<li>un code inconnu est seulement signalé (<code>?</code>) ; <code>--create</code> le crée au sommet de l&#39;arbre (à
-déplacer ensuite) ;</li>
+<li>une ligne inconnue (ni code, ni ID, ni nom) est seulement signalée (<code>?</code>) ; <code>--create</code> la
+crée, sous le parent indiqué ;</li>
+<li><code>--ignore LNHC</code> (code ou nom, plusieurs fois possible) écarte une structure qui n&#39;existe pas
+chez vous : sa ligne est sautée, et les structures dont le parent est « [0] LNHC » restent au
+sommet de l&#39;arbre ;</li>
 <li>l&#39;opération est tracée dans le journal d&#39;audit (<code>org_unit.import</code>, acteur <code>cli</code>).</li>
 </ul>
 <p>Le même fichier peut aussi être importé depuis la page (cadre « Importer »), avec les mêmes
 règles de lecture.</p>
-<p>Commande sous-jacente : <code>docker compose -f docker-compose.prod.yml run --rm -T api carborewind-api org-units-update - [--apply] [--create] [--keep-tree] &lt; fichier.xlsx</code>.</p>
+<p>Commande sous-jacente : <code>docker compose -f docker-compose.prod.yml run --rm -T api carborewind-api org-units-update - [--apply] [--create] [--keep-tree] [--ignore X] &lt; fichier.xlsx</code>.</p>
 <h3 id="org-units--filtrer">Filtrer</h3>
 <ul>
 <li>Menu <strong>Comptes</strong> : une entrée par DG / DR ; elle ouvre les comptes de la direction et de

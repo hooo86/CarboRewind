@@ -221,11 +221,17 @@ async def apply_rows(
     *,
     create: bool = True,
     parents: bool = True,
+    ignore: frozenset[str] = frozenset(),
 ) -> Report:
     """Create or update the structures of ``rows`` (header first) in the session.
 
-    ``create`` False: codes that are not known are reported in ``skipped``.
-    ``parents`` False: the Parent column is ignored (the tree is kept as it is)."""
+    A line is matched by its code, else its external ID, else its name (the stored code
+    then takes the code of the file when it is free).
+    ``create`` False: lines that match nothing are reported in ``skipped``.
+    ``parents`` False: the Parent columns are ignored (the tree is kept as it is).
+    ``ignore``: codes or names of structures left out (« LNHC »): their lines are skipped
+    and a parent that names them means « at the top »."""
+    ignored = {norm_header(i) for i in ignore} | set(ignore)
     columns = _columns(rows[0])
     if "code" not in columns.values() or "name" not in columns.values():
         raise FileShapeError("the file needs the columns Code and Nom")
@@ -250,6 +256,8 @@ async def apply_rows(
         if code in seen:
             report.errors.append(LineError(number, f"code {code} repeated"))
             continue
+        if code in ignored or norm_header(name) in ignored:
+            continue
         kind = line_kind(fields)
         if kind is None:
             report.errors.append(LineError(number, f"unknown type {fields.get('kind')!r}"))
@@ -260,12 +268,31 @@ async def apply_rows(
     units = list(await db.scalars(select(OrgUnit).with_for_update()))
     by_code = {u.code: u for u in units}
     by_external = {u.external_id: u for u in units if u.external_id}
+    by_name: dict[str, OrgUnit | None] = {}
+    for u in units:  # None: two structures share the name
+        by_name[norm_header(u.name)] = None if norm_header(u.name) in by_name else u
+    file_codes = {fields["code"] for _, fields, _ in lines}
     matched: dict[str, OrgUnit] = {}  # code of the line → structure
     for _, fields, kind in lines:
         code = fields["code"]
         external = clean(fields.get("external_id", ""))[:255] or None
         contact = clean_contact(fields)
-        unit = by_code.get(code) or (by_external.get(external) if external else None)
+        unit = (
+            by_code.get(code)
+            or (by_external.get(external) if external else None)
+            or by_name.get(norm_header(fields["name"]))
+        )
+        # Same structure under another code (found by ID or name): it takes the file's code.
+        if (
+            unit is not None
+            and unit.code != code
+            and unit.code not in file_codes
+            and code not in by_code
+        ):
+            report.change(code, "code", unit.code, code)
+            del by_code[unit.code]
+            unit.code = code
+            by_code[code] = unit
         if unit is None:
             if not create:
                 report.skipped.append(f"{code} {fields['name']}")
@@ -307,6 +334,16 @@ async def apply_rows(
             if not ref or unit is None:
                 continue
             bracket = _REF.match(ref)  # « [0] LNHC »
+            if _ref_code(ref) in ignored or norm_header(bracket.group(2) if bracket else ref) in (
+                ignored
+            ):
+                if unit.parent_id is not None:  # the ignored structure: at the top
+                    old = next((u.name for u in everything if u.id == unit.parent_id), None)
+                    unit.parent_id = None
+                    tree[unit.id] = None
+                    if unit.code not in report.created:
+                        report.change(unit.code, "parent", old, "(sommet)")
+                continue
             parent = (
                 by_code.get(ref)
                 or (by_code.get(bracket.group(1).strip()) if bracket else None)

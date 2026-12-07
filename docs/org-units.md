@@ -97,7 +97,9 @@ sudo /opt/carborewind/deploy/org-units-update.sh structures.xlsx --apply
 
 Règles :
 
-- une ligne est reconnue par son **Code**, sinon par son **ID** (identifiant externe) ;
+- une ligne est reconnue par son **Code**, sinon par son **ID** (identifiant externe), sinon
+  par son **nom** ; une structure retrouvée par son ID ou son nom prend le code du fichier
+  (`code : X34 → 34`) si ce code est libre ;
 - le nom, le type, l'ID externe et les coordonnées sont mis à jour ; une cellule vide garde la
   valeur enregistrée ; rien n'est supprimé ;
 - **rattachements** : colonne Parent si elle existe ; sinon, comme dans l'export, la première
@@ -111,15 +113,19 @@ Règles :
 - nettoyage : espaces, tabulations et retours à la ligne réduits, préfixe « Adresse : » retiré,
   « ALGER (DZ) » → « Alger » ; une adresse qui n'est qu'un nom de lieu en capitales
   (« BLIDA », « BOUMERDES (DZ) ») devient la wilaya ;
-- un code inconnu est seulement signalé (`?`) ; `--create` le crée au sommet de l'arbre (à
-  déplacer ensuite) ;
+- une ligne inconnue (ni code, ni ID, ni nom) est seulement signalée (`?`) ; `--create` la
+  crée, sous le parent indiqué ;
+- `--ignore LNHC` (code ou nom, plusieurs fois possible) écarte une structure qui n'existe pas
+  chez vous : sa ligne est sautée, et les structures dont le parent est « [0] LNHC » restent au
+  sommet de l'arbre ;
 - l'opération est tracée dans le journal d'audit (`org_unit.import`, acteur `cli`).
 
 Le même fichier peut aussi être importé depuis la page (cadre « Importer »), avec les mêmes
 règles de lecture.
 
 Commande sous-jacente : `docker compose -f docker-compose.prod.yml run --rm -T api
-carborewind-api org-units-update - [--apply] [--create] [--keep-tree] < fichier.xlsx`.
+carborewind-api org-units-update - [--apply] [--create] [--keep-tree] [--ignore X] <
+fichier.xlsx`.
 
 ## Filtrer
 

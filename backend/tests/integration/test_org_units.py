@@ -327,5 +327,26 @@ def test_org_units_update_command(
         units = {u["code"]: u for u in admin.get("/api/org-units", headers=h).json()["units"]}
         assert units[f"{p}31"]["parent_id"] == units[f"{p}4"]["id"]
         assert units[f"{p}36"]["parent_id"] == units[f"{p}31"]["id"]
+
+        # --ignore LNHC: its line is skipped and « [0] LNHC » means the top; a structure
+        # known under another code is found by its name and takes the file's code.
+        other = tmp_path / "other.xlsx"
+        other.write_bytes(
+            _xlsx(
+                [
+                    ["Code", "Nom", "Parent Unité", "Parent DG", "Parent DR"],
+                    [f"{p}4", f"Direction Régionale Centre {p}", f"[{p}4] y", "[0] LNHC", ""],
+                    [f"{p}X", f"Unité Koléa {p}", f"[{p}X] x", "[0] LNHC", f"[{p}4] y"],
+                    ["0", "LNHC", "", "[0] LNHC", ""],
+                ]
+            )
+        )
+        assert cli.main(["org-units-update", str(other), "--apply", "--ignore", "LNHC"]) == 0
+        out = capsys.readouterr().out
+        assert f"code : {p}31 → {p}X" in out and "parent : LNHC → (sommet)" in out
+        assert "? 0" not in out
+        units = {u["code"]: u for u in admin.get("/api/org-units", headers=h).json()["units"]}
+        assert units[f"{p}4"]["parent_id"] is None and f"{p}31" not in units
+        assert units[f"{p}X"]["parent_id"] == units[f"{p}4"]["id"]
     finally:
         get_settings.cache_clear()
