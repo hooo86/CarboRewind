@@ -159,12 +159,7 @@ export function BlockingPage() {
 
       {tab === "accounts" && <LockedAccounts />}
 
-      {tab === "limits" && (
-        <section className="card stack" aria-labelledby="limits-title">
-          <h2 id="limits-title">{t("settings.tabs.mail")}</h2>
-          <LimitsTab />
-        </section>
-      )}
+      {tab === "limits" && <LimitsTab />}
 
       {tab === "dnsbl" && <BlacklistSettingsTab />}
     </>
