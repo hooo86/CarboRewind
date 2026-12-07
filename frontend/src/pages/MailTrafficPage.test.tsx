@@ -87,6 +87,19 @@ const overview: MailOverview = {
       account_status: "locked",
       blocked_ips: ["45.10.20.30"],
     },
+    {
+      id: "al2",
+      account_id: "a2",
+      email: "app@lnhc.dz",
+      metric: "sent_messages_day",
+      value: 110,
+      threshold: 100,
+      window_start: now,
+      action: "lock",
+      created_at: now,
+      acknowledged_at: "2026-12-01T10:00:00Z",
+      account_status: "active",
+    },
   ],
   pending_actions: [
     { id: "p1", email: "ben@lnhc.dz", action: "lock", created_at: now },
@@ -629,4 +642,20 @@ describe("security and spam origin", () => {
       screen.getByText("No failed login in the period."),
     ).toBeInTheDocument();
   });
+});
+
+it("shows today's limit, and the one of the alert when it was raised lower", async () => {
+  open();
+  const row = (await screen.findByText("app@lnhc.dz")).closest(
+    "tr",
+  ) as HTMLElement;
+  expect(row).toHaveTextContent("110 / 1,000");
+  expect(row).toHaveTextContent("limit when raised: 100");
+  expect(row).toHaveTextContent("below today's limit");
+  const first = screen
+    .getAllByText("ana@lnhc.dz")
+    .map((e) => e.closest("tr") as HTMLElement)
+    .find((tr) => tr.textContent?.includes("900 / ")) as HTMLElement;
+  expect(first).toHaveTextContent("900 / 200");
+  expect(first).not.toHaveTextContent("limit when raised");
 });

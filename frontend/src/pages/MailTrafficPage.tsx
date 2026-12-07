@@ -4,7 +4,12 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
-import type { MailLimits, MailOverview, MailPeriod } from "../api/types";
+import type {
+  MailAlert,
+  MailLimits,
+  MailOverview,
+  MailPeriod,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import {
   LoadView,
@@ -84,6 +89,40 @@ function Chart({ data }: { data: MailOverview }) {
         <span className="bar spam" /> {t("mail.spamIn")}
       </p>
     </div>
+  );
+}
+
+/** « value / threshold » with today's threshold; the one of the alert when it changed. */
+function AlertValue({
+  alert: a,
+  limits,
+}: {
+  alert: MailAlert;
+  limits: MailLimits;
+}) {
+  const { t } = useTranslation();
+  const raw = (limits as unknown as Record<string, unknown>)[a.metric];
+  const current = typeof raw === "number" ? raw : a.threshold;
+  const changed = current !== a.threshold;
+  return (
+    <td className="num">
+      {a.value.toLocaleString()} /{" "}
+      {current > 0 ? current.toLocaleString() : t("mail.noLimitNow")}
+      {changed && (
+        <>
+          <br />
+          <span className="muted small">
+            {t("mail.thresholdThen", { value: a.threshold.toLocaleString() })}
+          </span>
+          {(current === 0 || a.value < current) && (
+            <>
+              <br />
+              <span className="badge ok">{t("mail.belowNow")}</span>
+            </>
+          )}
+        </>
+      )}
+    </td>
   );
 }
 
@@ -363,10 +402,7 @@ export function MailTrafficPage() {
                           <td>{formatDate(a.created_at)}</td>
                           <td>{a.email}</td>
                           <td>{t(`mail.metric.${a.metric}`)}</td>
-                          <td className="num">
-                            {a.value.toLocaleString()} /{" "}
-                            {a.threshold.toLocaleString()}
-                          </td>
+                          <AlertValue alert={a} limits={d.limits} />
                           <td>
                             {t(`mail.do.${a.action}`)}
                             {!!a.blocked_ips?.length && (
