@@ -58,6 +58,9 @@ class Mailbox:
     seq: int = 1
     next_id: int = 300
     horizon: int = 0
+    # Signatures (id -> {name, html, text}) and preferences set as the account.
+    signatures: dict[str, dict[str, str]] = field(default_factory=dict)
+    prefs: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.folders:
@@ -415,6 +418,60 @@ class FakeCarbonio:
             else:
                 mbox.attrs[attr["n"]] = attr["_content"]
         return {"account": [self._account_entry(mbox)]}
+
+    def _GetSignaturesRequest(self, body: dict[str, Any], token: str | None, admin: bool) -> Any:
+        mbox = self._mailbox_for(token)
+        return {
+            "signature": [
+                {
+                    "id": sid,
+                    "name": sig["name"],
+                    "content": [{"type": "text/html", "_content": sig["html"]}],
+                }
+                for sid, sig in mbox.signatures.items()
+            ]
+        }
+
+    def _signature(self, body: dict[str, Any]) -> dict[str, str]:
+        sig = body["signature"]
+        content = {c["type"]: c["_content"] for c in sig["content"]}
+        return {"name": sig["name"], "html": content["text/html"], "text": content["text/plain"]}
+
+    def _CreateSignatureRequest(self, body: dict[str, Any], token: str | None, admin: bool) -> Any:
+        mbox = self._mailbox_for(token)
+        sig = self._signature(body)
+        if any(s["name"].lower() == sig["name"].lower() for s in mbox.signatures.values()):
+            raise _Fault("account.SIGNATURE_EXISTS", sig["name"])
+        sid = secrets.token_hex(4)
+        mbox.signatures[sid] = sig
+        return {"signature": [{"id": sid, "name": sig["name"]}]}
+
+    def _ModifySignatureRequest(self, body: dict[str, Any], token: str | None, admin: bool) -> Any:
+        mbox = self._mailbox_for(token)
+        sid = body["signature"]["id"]
+        if sid not in mbox.signatures:
+            raise _Fault("account.NO_SUCH_SIGNATURE", sid)
+        mbox.signatures[sid] = self._signature(body)
+        return {}
+
+    def _DeleteSignatureRequest(self, body: dict[str, Any], token: str | None, admin: bool) -> Any:
+        mbox = self._mailbox_for(token)
+        mbox.signatures.pop(body["signature"]["id"], None)
+        return {}
+
+    def _GetPrefsRequest(self, body: dict[str, Any], token: str | None, admin: bool) -> Any:
+        mbox = self._mailbox_for(token)
+        names = [p["name"] for p in body.get("pref", [])]
+        return {"_attrs": {n: mbox.prefs[n] for n in names if n in mbox.prefs}}
+
+    def _ModifyPrefsRequest(self, body: dict[str, Any], token: str | None, admin: bool) -> Any:
+        mbox = self._mailbox_for(token)
+        for pref in body.get("pref", []):
+            if pref["_content"]:
+                mbox.prefs[pref["name"]] = pref["_content"]
+            else:
+                mbox.prefs.pop(pref["name"], None)
+        return {}
 
     def _GetAccountRequest(self, body: dict[str, Any], token: str | None, admin: bool) -> Any:
         self._admin_only(token, admin)

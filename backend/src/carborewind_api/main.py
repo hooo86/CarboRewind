@@ -32,7 +32,7 @@ from .api import migrations as migrations_api
 from .api import monitoring as monitoring_api
 from .api import org_units as org_units_api
 from .api import policies as policies_api
-from .api import rebuild_api, server_backup_api, settings_api, standby_api
+from .api import rebuild_api, server_backup_api, settings_api, signatures_api, standby_api
 from .api import restores as restores_api
 from .api import users as users_api
 from .api import views as views_api
@@ -176,6 +176,7 @@ def create_app(settings: Settings | None = None, checks: dict[str, Check] | None
     app.include_router(rebuild_api.router)
     app.include_router(contacts_api.router)
     app.include_router(lists_api.router)
+    app.include_router(signatures_api.router)
     app.include_router(org_units_api.router)
     app.include_router(monitoring_api.router)
     app.include_router(archives_api.router)

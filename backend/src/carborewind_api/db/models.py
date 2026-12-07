@@ -1045,10 +1045,13 @@ class AccountAction(Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
-    action: Mapped[str] = mapped_column(String(16))  # lock | unlock | delete | quota | password
+    # lock | unlock | delete | quota | password | signature
+    action: Mapped[str] = mapped_column(String(16))
     value: Mapped[int | None] = mapped_column(BigInteger)  # quota: bytes, 0 = unlimited
     # password: the new one, Fernet-encrypted, erased as soon as the agent reports back.
     secret: Mapped[str | None] = mapped_column(Text)
+    # signature: {batch, op (set | remove), name, html, text, new, reply, keep_personal, note}
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     reason: Mapped[str | None] = mapped_column(Text)
     alert_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("mail_alerts.id", ondelete="SET NULL")
@@ -1063,7 +1066,8 @@ class AccountAction(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "action IN ('lock', 'unlock', 'delete', 'quota', 'password')", name="action_known"
+            "action IN ('lock', 'unlock', 'delete', 'quota', 'password', 'signature')",
+            name="action_known",
         ),
         CheckConstraint("status IN ('pending', 'done', 'failed')", name="status_known"),
         Index(

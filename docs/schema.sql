@@ -941,4 +941,14 @@ ALTER TABLE mail_alerts ADD COLUMN blocked_ips JSONB DEFAULT '[]'::jsonb NOT NUL
 
 UPDATE alembic_version SET version_num='0031' WHERE alembic_version.version_num = '0030';
 
+-- Running upgrade 0031 -> 0032
+
+ALTER TABLE account_actions ADD COLUMN payload JSONB;
+
+ALTER TABLE account_actions DROP CONSTRAINT ck_account_actions_action_known;
+
+ALTER TABLE account_actions ADD CONSTRAINT ck_account_actions_action_known CHECK (action IN ('lock', 'unlock', 'delete', 'quota', 'password', 'signature'));
+
+UPDATE alembic_version SET version_num='0032' WHERE alembic_version.version_num = '0031';
+
 COMMIT;

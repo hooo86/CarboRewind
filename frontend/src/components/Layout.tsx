@@ -175,6 +175,7 @@ const SECTIONS: Record<string, { label: string; config?: boolean }> = {
   "contacts-export": { label: "nav.accounts" },
   structures: { label: "nav.structures" },
   lists: { label: "nav.lists" },
+  signatures: { label: "nav.signatures" },
   jobs: { label: "nav.jobs" },
   policies: { label: "nav.policies" },
   monitoring: { label: "nav.monitoring" },
@@ -354,6 +355,8 @@ export function Layout() {
           {canManageSettings &&
             item("/monitoring", "monitoring", t("nav.monitoring"))}
           {canManageSettings && item("/mail", "traffic", t("nav.mail"))}
+          {canManageSettings &&
+            item("/signatures", "edit", t("nav.signatures"))}
           {canManageSettings && item("/blocking", "block", t("nav.blocking"))}
           {canReadArchives && item("/archives", "archive", t("nav.archives"))}
           {canManageMigrations &&

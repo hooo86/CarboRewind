@@ -49,6 +49,8 @@ passer les 🔎 en ✅.
 | Quota hérité | `GetAllCosRequest` → attribut `zimbraMailQuota` de la classe de service ; `GetQuotaUsageRequest` → `limit` effectif | admin 7071 | 🔎 `limit` |
 | Taille d'une boîte | `GetMailboxRequest` (`mbox id`) → `mbox[0].s` (octets) | admin 7071 | 🔎 |
 | Verrouiller / réactiver un compte | `ModifyAccountRequest` (`id`, `a: zimbraAccountStatus = locked|active`) | admin 7071 | ✅ attribut standard |
+| Signatures d'une boîte | `GetSignaturesRequest`, `CreateSignatureRequest` / `ModifySignatureRequest` (`signature {id, name, content: [{type: text/plain}, {type: text/html}]}`), `DeleteSignatureRequest` (`urn:zimbraAccount`, jeton délégué) | 443 | 🔎 |
+| Signature par défaut | `GetPrefsRequest` / `ModifyPrefsRequest` (`pref: zimbraPrefDefaultSignatureId`, `zimbraPrefForwardReplySignatureId`) | 443 | 🔎 réponse `_attrs` |
 | Journal du MTA | `/var/log/carbonio.log` : lignes `postfix/cleanup`, `postfix/qmgr`, `amavis` | fichier | 🔎 chemin et format selon le syslog |
 | Import contacts et agendas | REST `POST /home/<compte>/<dossier>?fmt=ics|vcf&resolve=skip` | 443 | ✅ (forum Zextras : `postRestURL "/?fmt=tgz&resolve=skip"`) ; 🔎 contenu renvoyé par `?id=` pour un rendez-vous (iCalendar attendu) |
 | Fichiers (Files / `doc`) | non restaurables par ce chemin en CE : signalés « non pris en charge » | — | limite connue |

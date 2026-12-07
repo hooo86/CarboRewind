@@ -43,7 +43,7 @@ blockquote{margin:12px 0;padding:4px 14px;border-left:4px solid var(--accent);co
 <h2>Sommaire</h2>
 <ul>
 <li><span class="toc-chapter">Installation et architecture</span><ul><li><a href="#install">Installation de CarboRewind</a></li><li><a href="#architecture">Architecture de CarboRewind</a></li><li><a href="#storage">Stockage du dépôt de sauvegarde</a></li><li><a href="#repository">Dépôt de sauvegarde</a></li><li><a href="#agent-settings">Réglages de l'agent depuis l'interface</a></li></ul></li>
-<li><span class="toc-chapter">Comptes</span><ul><li><a href="#org-units">Structures de l'organisation</a></li><li><a href="#account-lists">Listes de comptes (menu Listes)</a></li><li><a href="#contacts-export">Export de contacts pour Outlook (CSV)</a></li></ul></li>
+<li><span class="toc-chapter">Comptes</span><ul><li><a href="#org-units">Structures de l'organisation</a></li><li><a href="#account-lists">Listes de comptes (menu Listes)</a></li><li><a href="#signatures">Signatures (menu Signatures)</a></li><li><a href="#contacts-export">Export de contacts pour Outlook (CSV)</a></li></ul></li>
 <li><span class="toc-chapter">Sauvegarde et restauration</span><ul><li><a href="#scheduling">Planification, rétention et purge</a></li><li><a href="#backup-engine">Moteur de sauvegarde</a></li><li><a href="#restore">Restauration</a></li><li><a href="#server-backup">Sauvegarde et restauration du serveur CarboRewind</a></li><li><a href="#standby">Serveur de secours (reprise rapide après sinistre)</a></li><li><a href="#rebuild">Reconstruction du serveur Carbonio (menu Reconstruction)</a></li></ul></li>
 <li><span class="toc-chapter">Archives et migrations</span><ul><li><a href="#archives">Archivage</a></li><li><a href="#migrations">Migrations IMAP vers Carbonio</a></li></ul></li>
 <li><span class="toc-chapter">Supervision et sécurité</span><ul><li><a href="#monitoring">Supervision</a></li><li><a href="#notifications">Notifications par e-mail</a></li><li><a href="#mail-traffic">Trafic mail : limites d'envoi, spams</a></li><li><a href="#security-logins">Connexions échouées, IP bloquées et origine du spam</a></li><li><a href="#logs">Journaux dans l'interface</a></li><li><a href="#audit">Journal d'audit</a></li></ul></li>
@@ -1023,6 +1023,110 @@ la politique. <strong>Vider</strong> retire tous les comptes sans toucher aux co
 <p>Filtre de la liste des comptes : <code>list:in:&lt;id&gt;[,&lt;id&gt;]</code> et <code>list:not_in:&lt;id&gt;</code>. Politique :
 <code>target_type</code> <code>list</code>, <code>target_id</code> = identifiant de la liste (migration 0028). Toutes les
 opérations sont tracées dans l&#39;audit (<code>list.*</code>).</p>
+</article>
+<article class="doc-page" id="page-signatures">
+<h2 id="signatures">Signatures (menu Signatures)</h2>
+<p>Une <strong>signature commune</strong> posée sur beaucoup de boîtes à la fois. Elle est remplie pour chaque
+boîte avec ses informations Carbonio : nom, fonction, service, téléphones, adresse, structure.
+L&#39;agent l&#39;écrit dans les préférences de chaque boîte, comme si l&#39;utilisateur l&#39;avait créée
+lui-même dans le webmail. Réservé aux administrateurs globaux.</p>
+<p>Ce que la signature couvre :</p>
+<ul>
+<li><strong>webmail Carbonio</strong> : la signature apparaît dans les préférences (Paramètres → Signatures) et,
+selon les options, s&#39;insère d&#39;office dans les nouveaux messages et les réponses ;</li>
+<li><strong>Outlook, Thunderbird, téléphones</strong> : non. Ces logiciels gardent leur propre signature. Pour
+une mention obligatoire sur <strong>tous</strong> les messages sortants, utilisez en plus le pied de message
+ajouté par le serveur Carbonio (<code>zimbraDomainMandatoryMailSignatureEnabled</code> et
+<code>zimbraAmavisDomainDisclaimerText</code>).</li>
+</ul>
+<h3 id="signatures--ecrire-le-modele">Écrire le modèle</h3>
+<ol>
+<li><strong>Signatures → Modèle</strong> : donnez un nom (celui que l&#39;utilisateur voit dans ses préférences,
+par exemple « Signature officielle »).</li>
+<li>Écrivez la signature en HTML. Cliquez sur un <strong>champ</strong> (Nom affiché, Fonction, Service,
+Téléphone, Mobile, Structure…) pour l&#39;insérer à l&#39;endroit du curseur : il est remplacé par la
+valeur de chaque boîte.</li>
+<li>Pour qu&#39;une ligne disparaisse quand le champ est vide, encadrez-la :
+<code>{{#phone}}Tél. : {{phone}}&lt;br&gt;{{/phone}}</code>. À l&#39;inverse, <code>{{^phone}}…{{/phone}}</code> ne
+s&#39;affiche que si le champ est vide.</li>
+<li><strong>Enregistrer le modèle</strong>.</li>
+</ol>
+<p>Champs disponibles : <code>display_name</code> (nom affiché, ou prénom + nom, ou partie avant le @),
+<code>first_name</code>, <code>last_name</code>, <code>email</code>, <code>title</code> (fonction), <code>company</code>, <code>department</code> (service),
+<code>phone</code>, <code>mobile</code>, <code>street</code>, <code>postal_code</code>, <code>city</code>, <code>state</code> (wilaya), <code>country</code>, <code>structure</code>
+(la structure du compte, menu Structures) et <code>structure_path</code> (DG / DR / unité). Les valeurs
+viennent de l&#39;inventaire Carbonio : corrigez-les dans la console d&#39;administration de Carbonio,
+puis attendez le prochain inventaire. Chaque valeur est échappée (un <code>&lt;</code> dans un nom ne casse
+pas le HTML).</p>
+<p>Le HTML est <strong>nettoyé à l&#39;enregistrement</strong> : seules les balises de mise en forme sont gardées
+(paragraphes, gras, liens, images, tableaux…). Les scripts, les cadres, les attributs
+d&#39;événement (<code>onclick</code>…), les styles avec <code>url(…)</code> et les liens autres que <code>https:</code>, <code>mailto:</code>
+et <code>tel:</code> sont retirés, et la page affiche ce qui a été retiré.</p>
+<p><strong>Logo</strong> : utilisez une image publiée sur votre site, par exemple
+<code>&lt;img src=&quot;https://www.lnhc.dz/logo.png&quot; alt=&quot;LNHC&quot; width=&quot;120&quot;&gt;</code>. Une image collée dans la
+signature (en base64) dépasse vite la taille maximale de Carbonio.</p>
+<h4 id="signatures--options">Options</h4>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Effet</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Signature par défaut des nouveaux messages</td>
+<td><code>zimbraPrefDefaultSignatureId</code> de la boîte</td>
+</tr>
+<tr>
+<td>Signature par défaut des réponses et transferts</td>
+<td><code>zimbraPrefForwardReplySignatureId</code></td>
+</tr>
+<tr>
+<td>Ne pas remplacer la signature par défaut qu&#39;un utilisateur a choisie</td>
+<td>si la boîte a déjà comme défaut une <strong>autre</strong> signature, créée par l&#39;utilisateur, elle reste le défaut ; la signature commune est seulement ajoutée à sa liste (colonne « Choix personnel gardé »)</td>
+</tr>
+<tr>
+<td>Taille maximale</td>
+<td>10 240 caractères par défaut, comme <code>zimbraMailSignatureMaxLength</code> dans Carbonio. Une signature plus longue n&#39;est pas posée. Pour l&#39;augmenter dans Carbonio : <code>zmprov mc default zimbraMailSignatureMaxLength 20000</code> (classe de service), puis la même valeur ici</td>
+</tr>
+</tbody></table>
+<h3 id="signatures--choisir-les-boites-et-appliquer">Choisir les boîtes et appliquer</h3>
+<ol>
+<li><strong>Boîtes concernées</strong> : toutes les boîtes, une liste de comptes (menu Listes), une structure
+et ses sous-structures (menu Structures), ou des adresses collées (les alias sont reconnus).
+Les boîtes système de Carbonio (<code>spam.*</code>, <code>ham.*</code>, <code>virus-quarantine.*</code>, <code>galsync*</code>) et les
+comptes supprimés sont toujours exclus.</li>
+<li><strong>Aperçu</strong> : nombre de boîtes, adresses inconnues, signatures trop longues, et le rendu pour
+trois boîtes (indiquez une adresse pour la voir en premier), avec la version texte envoyée aux
+logiciels qui n&#39;affichent pas le HTML.</li>
+<li><strong>Poser la signature sur N boîtes</strong> : après confirmation, le modèle est enregistré s&#39;il a
+changé, puis une action par boîte est mise en file. Si le nombre de boîtes a changé depuis
+l&#39;aperçu (nouvel inventaire, liste modifiée), l&#39;application est refusée : refaites l&#39;aperçu.</li>
+</ol>
+<p><strong>Retirer cette signature de N boîtes</strong> supprime de chaque boîte la signature qui porte ce nom
+et, si elle était la signature par défaut, laisse la boîte sans signature par défaut. Les
+signatures personnelles ne sont jamais touchées.</p>
+<p>Une nouvelle application remplace les actions encore en attente pour les mêmes boîtes.
+L&#39;application est tracée dans le journal d&#39;audit (<code>signature.set</code>, <code>signature.remove</code>,
+<code>signature.template</code>).</p>
+<h3 id="signatures--suivi">Suivi</h3>
+<p>L&#39;agent traite environ <strong>50 boîtes par minute</strong>, après les verrouillages et autres actions
+urgentes, qui passent toujours en premier. Le cadre <strong>Dernière application</strong> affiche les boîtes
+en attente, faites, en échec, et celles dont le choix personnel a été gardé, avec la raison de
+chaque échec. La page se met à jour toute seule tant qu&#39;il reste des boîtes en attente.</p>
+<p>Pour chaque boîte, l&#39;agent agit au nom de la boîte (<code>DelegateAuthRequest</code>) :</p>
+<ol>
+<li><code>GetSignaturesRequest</code> : une signature du même nom (sans tenir compte des majuscules) est
+<strong>remplacée</strong> (<code>ModifySignatureRequest</code>), sinon elle est créée (<code>CreateSignatureRequest</code>),
+avec une version HTML et une version texte ;</li>
+<li><code>GetPrefsRequest</code> puis <code>ModifyPrefsRequest</code> : signature par défaut des nouveaux messages et
+des réponses, selon les options.</li>
+</ol>
+<p>Il faut un agent à jour : un ancien agent répond « unknown action &#39;signature&#39; » et la boîte
+passe en échec. Mettez l&#39;agent à jour (page Serveur de secours, carte « Mise à jour des
+agents »), puis appliquez de nouveau.</p>
+<p>La signature n&#39;est pas encore recopiée sur le serveur de secours : après une bascule,
+appliquez-la de nouveau depuis cette page.</p>
 </article>
 <article class="doc-page" id="page-contacts-export">
 <h2 id="contacts-export">Export de contacts pour Outlook (CSV)</h2>
@@ -3952,6 +4056,18 @@ passer les 🔎 en ✅.</p>
 <td>admin 7071</td>
 </tr>
 <tr>
+<td>Signatures d&#39;une boîte</td>
+<td><code>GetSignaturesRequest</code>, <code>CreateSignatureRequest</code> / <code>ModifySignatureRequest</code> (<code>signature {id, name, content: [{type: text/plain}, {type: text/html}]}</code>), <code>DeleteSignatureRequest</code> (<code>urn:zimbraAccount</code>, jeton délégué)</td>
+<td>443</td>
+<td>🔎</td>
+</tr>
+<tr>
+<td>Signature par défaut</td>
+<td><code>GetPrefsRequest</code> / <code>ModifyPrefsRequest</code> (<code>pref: zimbraPrefDefaultSignatureId</code>, <code>zimbraPrefForwardReplySignatureId</code>)</td>
+<td>443</td>
+<td>🔎 réponse <code>_attrs</code></td>
+</tr>
+<tr>
 <td>Journal du MTA</td>
 <td><code>/var/log/carbonio.log</code> : lignes <code>postfix/cleanup</code>, <code>postfix/qmgr</code>, <code>amavis</code></td>
 <td>fichier</td>
@@ -4236,7 +4352,7 @@ Les autres routes <code>/api/agent/*</code> exigent <code>X-Client-Verify: SUCCE
 </tr>
 <tr>
 <td><code>POST /account-actions/{id}/done</code></td>
-<td><code>{error}</code> : verrouillage / déverrouillage appliqué (<code>ModifyAccountRequest</code>) ou refusé</td>
+<td><code>{error, note}</code> : verrouillage / déverrouillage appliqué (<code>ModifyAccountRequest</code>) ou refusé ; pour une action <code>signature</code> (`signature: {op: set</td>
 </tr>
 </tbody></table>
 <p>Voir <a href="#mail-traffic">mail-traffic.md</a>.</p>

@@ -17,7 +17,7 @@ export const CHAPTERS = [
     "Installation et architecture",
     ["install", "architecture", "storage", "repository", "agent-settings"],
   ],
-  ["Comptes", ["org-units", "account-lists", "contacts-export"]],
+  ["Comptes", ["org-units", "account-lists", "signatures", "contacts-export"]],
   [
     "Sauvegarde et restauration",
     [

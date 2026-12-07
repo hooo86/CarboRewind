@@ -792,6 +792,7 @@ class ActionDoneIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     error: str | None = Field(default=None, max_length=500)
+    note: str | None = Field(default=None, max_length=500)  # signature: what was done
 
 
 @router.post("/queue-actions/{action_id}/done", status_code=status.HTTP_204_NO_CONTENT)
@@ -837,6 +838,12 @@ async def account_action_done(
     action.done_at = datetime.now(UTC)
     action.status, action.error = ("failed", body.error) if body.error else ("done", None)
     action.secret = None  # a new password is never kept once applied (or refused)
+    if action.action == "signature":
+        # Thousands at once: no notification nor audit line per mailbox (the run is audited
+        # when applied, and followed on the Signatures page).
+        payload = {k: v for k, v in (action.payload or {}).items() if k not in ("html", "text")}
+        action.payload = {**payload, "note": body.note} if body.note else payload
+        return
     if account is not None and not body.error:
         if action.action == "quota":
             account.quota_bytes = action.value or None  # 0: unlimited

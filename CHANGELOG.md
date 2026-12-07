@@ -25,6 +25,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
+- **Signatures** (nouveau menu) : une signature commune en HTML, remplie pour chaque boîte avec ses champs Carbonio (nom, fonction, service, téléphones, structure ; lignes masquées quand le champ est vide), posée par l'agent sur toutes les boîtes, une liste, une structure ou des adresses. Aperçu avec rendu par boîte et contrôle de la taille maximale de Carbonio, choix de la signature par défaut (nouveaux messages, réponses) sans écraser celle choisie par l'utilisateur (option), retrait en masse, suivi de l'application. HTML nettoyé à l'enregistrement (pas de script ni d'attribut d'événement). Migration 0032.
+
 - Limites d'envoi : option « Bloquer aussi l'adresse IP d'où part l'envoi ». Au dépassement, les adresses publiques des envois SMTP authentifiés de la boîte (relevées par l'agent dans le journal Postfix, `sasl_username`) sont ajoutées au pare-feu pfBlockerNG pour N jours (7 par défaut). Jamais le réseau local, le VPN ni la liste blanche. Les adresses bloquées apparaissent dans l'alerte et dans l'e-mail.
 
 - Mise à jour des agents depuis l'interface (page Serveur de secours, carte « Mise à jour des agents ») : le serveur signe le paquet de l'agent avec sa propre clé Ed25519 ; l'agent le télécharge en mTLS quand il est inactif, et root vérifie empreinte, signature, nom et version avant `dpkg -i`. Option « Mettre à jour automatiquement ». Un agent installé avant cette version doit être mis à jour une fois à la main.

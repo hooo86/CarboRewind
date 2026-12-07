@@ -19,7 +19,15 @@ from urllib.parse import quote
 import httpx
 
 from .mime7bit import to_7bit
-from .soap import NS_ADMIN, NS_MAIL, RenewableToken, SoapClient, SoapFaultError, content
+from .soap import (
+    NS_ACCOUNT,
+    NS_ADMIN,
+    NS_MAIL,
+    RenewableToken,
+    SoapClient,
+    SoapFaultError,
+    content,
+)
 
 log = logging.getLogger(__name__)
 
@@ -492,6 +500,73 @@ class CarbonioClient:
             NS_ADMIN,
             {"id": account_id, "a": [{"n": "zimbraMailQuota", "_content": str(int(quota_bytes))}]},
             token=self._admin_token_r,
+        )
+
+    # ------------------------------------------------------------------ signatures
+
+    def get_signatures(self, account_id: str) -> list[dict[str, Any]]:
+        """Signatures of the mailbox (``GetSignaturesRequest`` as the account): id, name."""
+        resp = self._mail.invoke("GetSignatures", NS_ACCOUNT, {}, token=self._as(account_id))
+        return [s for s in resp.get("signature", []) if isinstance(s, dict) and s.get("id")]
+
+    def save_signature(
+        self, account_id: str, name: str, html: str, text: str, sig_id: str | None = None
+    ) -> str:
+        """Create (``CreateSignatureRequest``) or replace (``ModifySignatureRequest``) a
+        signature with an HTML and a plain-text version; returns its id."""
+        signature: dict[str, Any] = {
+            "name": name,
+            "content": [
+                {"type": "text/plain", "_content": text},
+                {"type": "text/html", "_content": html},
+            ],
+        }
+        if sig_id:
+            signature["id"] = sig_id
+            self._mail.invoke(
+                "ModifySignature", NS_ACCOUNT, {"signature": signature}, token=self._as(account_id)
+            )
+            return sig_id
+        resp = self._mail.invoke(
+            "CreateSignature", NS_ACCOUNT, {"signature": signature}, token=self._as(account_id)
+        )
+        created = resp.get("signature")
+        if isinstance(created, list):
+            created = created[0] if created else None
+        if not isinstance(created, dict) or not created.get("id"):
+            raise SoapFaultError("client.BAD_RESPONSE", "CreateSignatureResponse without id")
+        return str(created["id"])
+
+    def delete_signature(self, account_id: str, sig_id: str) -> None:
+        self._mail.invoke(
+            "DeleteSignature", NS_ACCOUNT, {"signature": {"id": sig_id}}, token=self._as(account_id)
+        )
+
+    def get_prefs(self, account_id: str, names: list[str]) -> dict[str, str]:
+        """Preferences of the mailbox (``GetPrefsRequest`` as the account)."""
+        resp = self._mail.invoke(
+            "GetPrefs",
+            NS_ACCOUNT,
+            {"pref": [{"name": n} for n in names]},
+            token=self._as(account_id),
+        )
+        out: dict[str, str] = {}
+        attrs = resp.get("_attrs")
+        if isinstance(attrs, dict):
+            for key, value in attrs.items():
+                out[key] = str(value[0] if isinstance(value, list) and value else value or "")
+        for pref in resp.get("pref", []):
+            if isinstance(pref, dict) and pref.get("name"):
+                out[str(pref["name"])] = str(pref.get("_content") or "")
+        return out
+
+    def modify_prefs(self, account_id: str, prefs: dict[str, str]) -> None:
+        """Change preferences of the mailbox (``ModifyPrefsRequest``; "" clears one)."""
+        self._mail.invoke(
+            "ModifyPrefs",
+            NS_ACCOUNT,
+            {"pref": [{"name": k, "_content": v} for k, v in prefs.items()]},
+            token=self._as(account_id),
         )
 
     def find_account(self, by: str, value: str) -> AccountInfo | None:

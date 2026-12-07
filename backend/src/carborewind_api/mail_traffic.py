@@ -414,7 +414,8 @@ async def queue_action(
     return row
 
 
-PASSWORD_TTL = timedelta(hours=1)  # a password not applied by then is dropped
+PASSWORD_TTL = timedelta(hours=1)
+SIGNATURES_PER_PASS = 50  # a password not applied by then is dropped
 
 
 async def pending_actions(
@@ -432,15 +433,24 @@ async def pending_actions(
         )
         .values(status="failed", error="expired: not applied within an hour", secret=None)
     )
-    rows = await db.execute(
-        select(AccountAction, Account)
-        .join(Account, Account.id == AccountAction.account_id)
-        .where(AccountAction.status == "pending")
-        .order_by(AccountAction.created_at)
-        .limit(100)
-    )
+
+    def waiting(signature: bool, limit: int) -> Any:
+        kind = AccountAction.action == "signature"
+        return (
+            select(AccountAction, Account)
+            .join(Account, Account.id == AccountAction.account_id)
+            .where(AccountAction.status == "pending", kind if signature else ~kind)
+            .order_by(AccountAction.created_at)
+            .limit(limit)
+        )
+
+    # Signatures (often thousands at once) go by smaller batches and never delay a lock.
+    rows = [
+        *(await db.execute(waiting(False, 100))).tuples(),
+        *(await db.execute(waiting(True, SIGNATURES_PER_PASS))).tuples(),
+    ]
     out: list[dict[str, Any]] = []
-    for a, acc in rows.tuples():
+    for a, acc in rows:
         item: dict[str, Any] = {
             "id": str(a.id),
             "action": a.action,
@@ -450,6 +460,8 @@ async def pending_actions(
         }
         if a.action == "quota":
             item["value"] = a.value
+        if a.action == "signature":
+            item["signature"] = {k: v for k, v in (a.payload or {}).items() if k != "batch"}
         if a.action == "password":
             try:
                 if settings is None or a.secret is None:

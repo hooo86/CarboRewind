@@ -1542,3 +1542,50 @@ export interface OrgAssignResult {
   unknown: string[];
   count: number;
 }
+
+export interface SignatureTemplate {
+  name: string;
+  html: string;
+  set_new: boolean;
+  set_reply: boolean;
+  keep_personal: boolean;
+  max_length: number;
+  /** What the server cleaned out of the HTML on save (scripts, event handlers…). */
+  removed?: string[];
+}
+
+export interface SignatureRun {
+  batch: string;
+  op: "set" | "remove";
+  at: string;
+  by: string | null;
+  name: string;
+  total: number;
+  too_long: number;
+  pending: number;
+  done: number;
+  failed: number;
+  kept: number;
+  errors: { email: string; error: string }[];
+}
+
+export interface SignatureView {
+  template: SignatureTemplate;
+  fields: { key: string; label: string }[];
+  last: SignatureRun | null;
+}
+
+export interface SignatureTarget {
+  mode: "all" | "list" | "org" | "emails";
+  list_id?: string | null;
+  org_id?: string | null;
+  emails?: string[];
+}
+
+export interface SignaturePreview {
+  count: number;
+  too_long: string[];
+  unknown: string[];
+  removed: string[];
+  samples: { email: string; html: string; text: string; length: number }[];
+}

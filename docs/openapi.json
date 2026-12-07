@@ -829,6 +829,18 @@
               }
             ],
             "title": "Error"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           }
         },
         "title": "ActionDoneIn",
@@ -1560,72 +1572,27 @@
         "title": "AllBackupRequest",
         "type": "object"
       },
-      "ApplyIn": {
-        "description": "Outcome of the last storage settings applied by the root helper.",
+      "ApplyOut": {
         "properties": {
-          "at": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "At"
+          "batch": {
+            "title": "Batch",
+            "type": "string"
           },
-          "changed": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "maxItems": 10,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Changed"
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
           },
-          "error": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "ok": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ok"
-          },
-          "revision": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revision"
+          "too_long": {
+            "title": "Too Long",
+            "type": "integer"
           }
         },
-        "title": "ApplyIn",
+        "required": [
+          "queued",
+          "too_long",
+          "batch"
+        ],
+        "title": "ApplyOut",
         "type": "object"
       },
       "ArchiveEntryIn": {
@@ -3936,6 +3903,24 @@
           "data"
         ],
         "title": "FetchedIn",
+        "type": "object"
+      },
+      "FieldOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "FieldOut",
         "type": "object"
       },
       "FirewallOut": {
@@ -7853,6 +7838,80 @@
         "title": "PolicyRunOut",
         "type": "object"
       },
+      "PreviewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "template": {
+            "$ref": "#/components/schemas/TemplateIn"
+          }
+        },
+        "required": [
+          "template",
+          "target"
+        ],
+        "title": "PreviewIn",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/Sample"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "too_long": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Too Long",
+            "type": "array"
+          },
+          "unknown": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "too_long",
+          "unknown",
+          "removed",
+          "samples"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
+      },
       "PreviousSnapshot": {
         "properties": {
           "snapshot_id": {
@@ -8894,6 +8953,24 @@
         "title": "RowsIn",
         "type": "object"
       },
+      "RunError": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "error"
+        ],
+        "title": "RunError",
+        "type": "object"
+      },
       "RunIn": {
         "additionalProperties": false,
         "properties": {
@@ -9032,6 +9109,34 @@
           }
         },
         "title": "RunRequest",
+        "type": "object"
+      },
+      "Sample": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "html": {
+            "title": "Html",
+            "type": "string"
+          },
+          "length": {
+            "title": "Length",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "html",
+          "text",
+          "length"
+        ],
+        "title": "Sample",
         "type": "object"
       },
       "SecurityPolicyIn": {
@@ -9606,6 +9711,37 @@
         "title": "ShareOut",
         "type": "object"
       },
+      "SignatureView": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldOut"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/carborewind_api__api__signatures_api__RunOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "template": {
+            "$ref": "#/components/schemas/TemplateOut"
+          }
+        },
+        "required": [
+          "template",
+          "fields",
+          "last"
+        ],
+        "title": "SignatureView",
+        "type": "object"
+      },
       "SnapshotOut": {
         "properties": {
           "backup_type": {
@@ -10174,7 +10310,7 @@
           "apply": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ApplyIn"
+                "$ref": "#/components/schemas/carborewind_api__api__agent__ApplyIn"
               },
               {
                 "type": "null"
@@ -10447,6 +10583,58 @@
         "title": "SummaryOut",
         "type": "object"
       },
+      "Target": {
+        "additionalProperties": false,
+        "properties": {
+          "emails": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50000,
+            "title": "Emails",
+            "type": "array"
+          },
+          "list_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Id"
+          },
+          "mode": {
+            "enum": [
+              "all",
+              "list",
+              "org",
+              "emails"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "org_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Id"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "Target",
+        "type": "object"
+      },
       "TargetType": {
         "enum": [
           "account",
@@ -10553,6 +10741,103 @@
           "events"
         ],
         "title": "TelegramOut",
+        "type": "object"
+      },
+      "TemplateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "html": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Html",
+            "type": "string"
+          },
+          "keep_personal": {
+            "default": true,
+            "title": "Keep Personal",
+            "type": "boolean"
+          },
+          "max_length": {
+            "default": 10240,
+            "maximum": 1000000.0,
+            "minimum": 100.0,
+            "title": "Max Length",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "set_new": {
+            "default": true,
+            "title": "Set New",
+            "type": "boolean"
+          },
+          "set_reply": {
+            "default": true,
+            "title": "Set Reply",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "html"
+        ],
+        "title": "TemplateIn",
+        "type": "object"
+      },
+      "TemplateOut": {
+        "additionalProperties": false,
+        "properties": {
+          "html": {
+            "maxLength": 100000,
+            "minLength": 1,
+            "title": "Html",
+            "type": "string"
+          },
+          "keep_personal": {
+            "default": true,
+            "title": "Keep Personal",
+            "type": "boolean"
+          },
+          "max_length": {
+            "default": 10240,
+            "maximum": 1000000.0,
+            "minimum": 100.0,
+            "title": "Max Length",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "set_new": {
+            "default": true,
+            "title": "Set New",
+            "type": "boolean"
+          },
+          "set_reply": {
+            "default": true,
+            "title": "Set Reply",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "html"
+        ],
+        "title": "TemplateOut",
         "type": "object"
       },
       "TestRequest": {
@@ -11273,6 +11558,74 @@
           "type"
         ],
         "title": "WidgetIn",
+        "type": "object"
+      },
+      "carborewind_api__api__agent__ApplyIn": {
+        "description": "Outcome of the last storage settings applied by the root helper.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "changed": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changed"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ok"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          }
+        },
+        "title": "ApplyIn",
         "type": "object"
       },
       "carborewind_api__api__archives__PolicyOut": {
@@ -12466,6 +12819,113 @@
           }
         },
         "title": "SettingsIn",
+        "type": "object"
+      },
+      "carborewind_api__api__signatures_api__ApplyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expected": {
+            "minimum": 0.0,
+            "title": "Expected",
+            "type": "integer"
+          },
+          "op": {
+            "default": "set",
+            "enum": [
+              "set",
+              "remove"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          }
+        },
+        "required": [
+          "target",
+          "expected"
+        ],
+        "title": "ApplyIn",
+        "type": "object"
+      },
+      "carborewind_api__api__signatures_api__RunOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "batch": {
+            "title": "Batch",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/RunError"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "kept": {
+            "title": "Kept",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "op": {
+            "title": "Op",
+            "type": "string"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "integer"
+          },
+          "too_long": {
+            "title": "Too Long",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch",
+          "op",
+          "at",
+          "by",
+          "name",
+          "total",
+          "too_long",
+          "pending",
+          "done",
+          "failed",
+          "kept",
+          "errors"
+        ],
+        "title": "RunOut",
         "type": "object"
       },
       "carborewind_api__api__standby_api__SettingsIn": {
@@ -20784,6 +21244,150 @@
         "summary": "Test Telegram",
         "tags": [
           "settings"
+        ]
+      }
+    },
+    "/api/signatures": {
+      "get": {
+        "operationId": "view_api_signatures_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignatureView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "View",
+        "tags": [
+          "signatures"
+        ]
+      }
+    },
+    "/api/signatures/apply": {
+      "post": {
+        "operationId": "apply_api_signatures_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/carborewind_api__api__signatures_api__ApplyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply",
+        "tags": [
+          "signatures"
+        ]
+      }
+    },
+    "/api/signatures/preview": {
+      "post": {
+        "operationId": "preview_api_signatures_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview",
+        "tags": [
+          "signatures"
+        ]
+      }
+    },
+    "/api/signatures/template": {
+      "put": {
+        "operationId": "save_template_api_signatures_template_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Template",
+        "tags": [
+          "signatures"
         ]
       }
     },

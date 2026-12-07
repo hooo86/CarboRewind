@@ -24,6 +24,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { BlockingPage } from "./pages/BlockingPage";
 import { ContactsExportPage } from "./pages/ContactsExportPage";
 import { ListsPage } from "./pages/ListsPage";
+import { SignaturesPage } from "./pages/SignaturesPage";
 import { DocumentationPage } from "./pages/DocumentationPage";
 import { OrgUnitsPage } from "./pages/OrgUnitsPage";
 import { UsersPage } from "./pages/UsersPage";
@@ -63,6 +64,7 @@ export function AppRoutes() {
         />
         <Route path="contacts-export" element={<ContactsExportPage />} />
         <Route path="lists" element={<ListsPage />} />
+        <Route path="signatures" element={<SignaturesPage />} />
         <Route path="documentation" element={<DocumentationPage />} />
         <Route path="structures" element={<OrgUnitsPage />} />
         <Route path="blocking" element={<BlockingPage />} />

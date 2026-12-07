@@ -1,5 +1,9 @@
 import { downloadFile, request } from "./client";
 import type {
+  SignaturePreview,
+  SignatureTarget,
+  SignatureTemplate,
+  SignatureView,
   AccountListInfo,
   AccountExportRequest,
   BulkRestoreRequest,
@@ -95,6 +99,20 @@ import type {
   TwoFactorPolicy,
   User,
 } from "./types";
+
+/** The template without what the server added (the list of removed elements). */
+function signatureBody(
+  t: SignatureTemplate,
+): Omit<SignatureTemplate, "removed"> {
+  return {
+    name: t.name,
+    html: t.html,
+    set_new: t.set_new,
+    set_reply: t.set_reply,
+    keep_personal: t.keep_personal,
+    max_length: t.max_length,
+  };
+}
 
 export const api = {
   health: () => request<Health>("GET", "/healthz"),
@@ -561,6 +579,37 @@ export const api = {
     body: { account_ids?: string[]; all?: boolean },
   ) =>
     request<ListMembersResult>("POST", `/api/lists/${id}/members/remove`, body),
+  signatures: () => request<SignatureView>("GET", "/api/signatures"),
+  saveSignatureTemplate: (body: SignatureTemplate) => {
+    const template = signatureBody(body);
+    return request<SignatureTemplate>(
+      "PUT",
+      "/api/signatures/template",
+      template,
+    );
+  },
+  previewSignature: (
+    template: SignatureTemplate,
+    target: SignatureTarget,
+    email?: string,
+  ) => {
+    const tpl = signatureBody(template);
+    return request<SignaturePreview>("POST", "/api/signatures/preview", {
+      template: tpl,
+      target,
+      email: email || null,
+    });
+  },
+  applySignature: (
+    target: SignatureTarget,
+    op: "set" | "remove",
+    expected: number,
+  ) =>
+    request<{ queued: number; too_long: number; batch: string }>(
+      "POST",
+      "/api/signatures/apply",
+      { target, op, expected },
+    ),
   orgUnits: () => request<OrgTree>("GET", "/api/org-units"),
   createOrgUnit: (body: {
     code: string;

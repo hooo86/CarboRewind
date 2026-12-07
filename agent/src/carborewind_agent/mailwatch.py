@@ -23,6 +23,57 @@ from .ops import Ops, OpsError
 
 log = logging.getLogger(__name__)
 STATUSES = {"lock": "locked", "unlock": "active"}
+DEFAULT_NEW = "zimbraPrefDefaultSignatureId"
+DEFAULT_REPLY = "zimbraPrefForwardReplySignatureId"
+MAX_SIGNATURE = 1_000_000
+
+
+def apply_signature(carbonio: CarbonioClient, account_id: str, spec: dict[str, Any]) -> str:
+    """Set (create or replace) or remove the signature of that name in the mailbox; returns
+    what was done. With ``keep_personal``, a default the user set on a signature of their own
+    is left alone ("kept personal default")."""
+    name = str(spec["name"]).strip()
+    if not 1 <= len(name) <= 100:
+        raise ValueError("bad signature name")
+    op = spec.get("op")
+    if op not in ("set", "remove"):
+        raise ValueError(f"unknown signature operation {op!r}")
+    signatures = carbonio.get_signatures(account_id)
+    mine = next(
+        (x for x in signatures if str(x.get("name", "")).strip().lower() == name.lower()), None
+    )
+    prefs = carbonio.get_prefs(account_id, [DEFAULT_NEW, DEFAULT_REPLY])
+    if op == "remove":
+        if mine is None:
+            return "no signature of that name"
+        clear = {p: "" for p in (DEFAULT_NEW, DEFAULT_REPLY) if prefs.get(p) == mine["id"]}
+        if clear:
+            carbonio.modify_prefs(account_id, clear)
+        carbonio.delete_signature(account_id, str(mine["id"]))
+        return "removed"
+    body, text = str(spec["html"]), str(spec["text"])
+    if len(body) > MAX_SIGNATURE or len(text) > MAX_SIGNATURE:
+        raise ValueError("signature too long")
+    sig_id = carbonio.save_signature(
+        account_id, name, body, text, str(mine["id"]) if mine else None
+    )
+    others = {str(x["id"]) for x in signatures} - {sig_id}
+    change: dict[str, str] = {}
+    kept: list[str] = []
+    for pref, label in ((DEFAULT_NEW, "new"), (DEFAULT_REPLY, "reply")):
+        if not spec.get(label):
+            continue
+        current = prefs.get(pref, "")
+        if current == sig_id:
+            continue
+        if spec.get("keep_personal", True) and current in others:
+            kept.append(label)
+            continue
+        change[pref] = sig_id
+    if change:
+        carbonio.modify_prefs(account_id, change)
+    done = "updated" if mine else "created"
+    return f"kept personal default ({', '.join(kept)}); {done}" if kept else done
 
 
 class MailMonitor:
@@ -218,6 +269,19 @@ class MailMonitor:
         status = STATUSES.get(kind)
         error = None
         protected = str(action.get("email", "")).lower() in self._protected
+        if kind == "signature":
+            note = None
+            try:
+                note = apply_signature(
+                    self._carbonio, str(action["carbonio_id"]), dict(action["signature"])
+                )
+                log.info("account %s: signature %s", action.get("email"), note)
+            except (KeyError, TypeError, ValueError) as exc:
+                error = f"invalid signature request: {exc}"[:500]
+            except SoapFaultError as exc:
+                error = f"{exc.code}: {exc.reason}"[:500]
+            self._api.mail_action_done(str(action["id"]), error, note)
+            return
         if kind == "quota":
             try:
                 value = int(action["value"])

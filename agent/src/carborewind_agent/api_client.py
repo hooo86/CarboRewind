@@ -217,8 +217,11 @@ class AgentApi:
     def ip_action_done(self, action_id: str, error: str | None) -> None:
         self._post(f"/ip-actions/{action_id}/done", {"error": error})
 
-    def mail_action_done(self, action_id: str, error: str | None) -> None:
-        self._post(f"/account-actions/{action_id}/done", {"error": error})
+    def mail_action_done(self, action_id: str, error: str | None, note: str | None = None) -> None:
+        body: dict[str, Any] = {"error": error}
+        if note:  # what was done (signatures); only servers that send signatures read it
+            body["note"] = note[:500]
+        self._post(f"/account-actions/{action_id}/done", body)
 
     def verify_complete(self, job_id: str, payload: dict[str, Any]) -> None:
         self._post(f"/jobs/{job_id}/verify-complete", payload)

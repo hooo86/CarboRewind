@@ -447,3 +447,75 @@ def test_client_ip_of_authenticated_submissions() -> None:
     bucket = agg.payload()[0]
     assert bucket["sent"]["ana@lnhc.dz"] == [3, 42]
     assert bucket["sent_ips"] == {"ana@lnhc.dz": {"203.0.113.9": 1, "198.51.100.4": 1}}
+
+
+def test_monitor_sets_and_removes_signatures(setup: tuple[Any, ...]) -> None:
+    monitor, server, fake, _log = setup
+    ana = next(m for m in fake.mailboxes.values() if m.name == "ana@lnhc.dz")
+    ben = next(m for m in fake.mailboxes.values() if m.name == "ben@lnhc.dz")
+    ben.signatures["own"] = {"name": "Perso", "html": "<p>Ben</p>", "text": "Ben"}
+    ben.prefs["zimbraPrefDefaultSignatureId"] = "own"
+    spec = {
+        "op": "set",
+        "name": "Signature LNHC",
+        "html": "<p><b>X</b></p>",
+        "text": "X",
+        "new": True,
+        "reply": True,
+        "keep_personal": True,
+    }
+
+    def run(*actions: dict[str, Any]) -> dict[str, Any]:
+        server.actions = list(actions)
+        monitor.tick(NOW)
+        server.actions = []
+        return {p: b for p, b in server.calls if p.startswith("/account-actions/s")}
+
+    done = run(
+        {"id": "s1", "action": "signature", "carbonio_id": ana.id, "email": ana.name,
+         "signature": spec},
+        {"id": "s2", "action": "signature", "carbonio_id": ben.id, "email": ben.name,
+         "signature": spec},
+        {"id": "s3", "action": "signature", "carbonio_id": ben.id, "email": ben.name,
+         "signature": {**spec, "op": "explode"}},
+        {"id": "s4", "action": "signature", "carbonio_id": "nope", "email": "?",
+         "signature": spec},
+    )  # fmt: skip
+    assert done["/account-actions/s1/done"] == {"error": None, "note": "created"}
+    ((sid, sig),) = ana.signatures.items()
+    assert sig == {"name": "Signature LNHC", "html": "<p><b>X</b></p>", "text": "X"}
+    assert ana.prefs == {
+        "zimbraPrefDefaultSignatureId": sid,
+        "zimbraPrefForwardReplySignatureId": sid,
+    }
+    # Ben chose his own signature for new messages: kept, replies get the new one.
+    assert done["/account-actions/s2/done"]["note"] == "kept personal default (new); created"
+    ben_sig = next(k for k, v in ben.signatures.items() if v["name"] == "Signature LNHC")
+    assert ben.prefs == {
+        "zimbraPrefDefaultSignatureId": "own",
+        "zimbraPrefForwardReplySignatureId": ben_sig,
+    }
+    assert "unknown signature operation" in done["/account-actions/s3/done"]["error"]
+    assert "NO_SUCH_ACCOUNT" in done["/account-actions/s4/done"]["error"]
+
+    # Again with new content and without keeping personal choices: replaced in place.
+    server.calls.clear()
+    done = run(
+        {"id": "s5", "action": "signature", "carbonio_id": ben.id, "email": ben.name,
+         "signature": {**spec, "name": "signature lnhc", "html": "<p>Y</p>", "text": "Y",
+                       "keep_personal": False}},
+    )  # fmt: skip
+    assert done["/account-actions/s5/done"] == {"error": None, "note": "updated"}
+    assert ben.signatures[ben_sig]["html"] == "<p>Y</p>"
+    assert ben.prefs["zimbraPrefDefaultSignatureId"] == ben_sig
+
+    server.calls.clear()
+    done = run(
+        {"id": "s6", "action": "signature", "carbonio_id": ben.id, "email": ben.name,
+         "signature": {"op": "remove", "name": "Signature LNHC"}},
+        {"id": "s7", "action": "signature", "carbonio_id": ana.id, "email": ana.name,
+         "signature": {"op": "remove", "name": "Autre"}},
+    )  # fmt: skip
+    assert done["/account-actions/s6/done"] == {"error": None, "note": "removed"}
+    assert list(ben.signatures) == ["own"] and ben.prefs == {}
+    assert done["/account-actions/s7/done"]["note"] == "no signature of that name"
