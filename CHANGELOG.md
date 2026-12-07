@@ -25,6 +25,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
+- Limites d'envoi : option « Bloquer aussi l'adresse IP d'où part l'envoi ». Au dépassement, les adresses publiques des envois SMTP authentifiés de la boîte (relevées par l'agent dans le journal Postfix, `sasl_username`) sont ajoutées au pare-feu pfBlockerNG pour N jours (7 par défaut). Jamais le réseau local, le VPN ni la liste blanche. Les adresses bloquées apparaissent dans l'alerte et dans l'e-mail.
+
 - Mise à jour des agents depuis l'interface (page Serveur de secours, carte « Mise à jour des agents ») : le serveur signe le paquet de l'agent avec sa propre clé Ed25519 ; l'agent le télécharge en mTLS quand il est inactif, et root vérifie empreinte, signature, nom et version avant `dpkg -i`. Option « Mettre à jour automatiquement ». Un agent installé avant cette version doit être mis à jour une fois à la main.
 
 - Enrôlement depuis l'interface : page Serveur de secours → **Ajouter un agent** (nom, serveur, rôle) affiche le jeton à usage unique et la commande `echo '<jeton>' | sudo carborewind-agent enroll` à copier ; bouton **Nouveau jeton** par agent pour réenrôler une VM sous le même nom (historique conservé, `POST /api/agents/{id}/token`). Le nom d'un agent supprimé ou jamais enrôlé peut être repris (interface et `agent-create`) ; un agent enrôlé est refusé.

@@ -167,6 +167,30 @@ export function LimitsForm({
           />
           {t("mail.actionLock")}
         </label>
+        <label className="inline">
+          <input
+            type="checkbox"
+            checked={!!form.block_ips}
+            onChange={(e) => setForm({ ...form, block_ips: e.target.checked })}
+          />
+          {t("mail.blockIps")}
+        </label>
+        {form.block_ips && (
+          <label className="inline">
+            {t("mail.blockDays")}
+            <input
+              type="number"
+              min={1}
+              max={365}
+              value={form.block_days ?? 7}
+              style={{ width: "5rem" }}
+              onChange={(e) =>
+                setForm({ ...form, block_days: Number(e.target.value) || 7 })
+              }
+            />
+          </label>
+        )}
+        <p className="muted small">{t("mail.blockIpsHelp")}</p>
       </fieldset>
       <label>
         {t("mail.exempt")}
@@ -343,7 +367,19 @@ export function MailTrafficPage() {
                             {a.value.toLocaleString()} /{" "}
                             {a.threshold.toLocaleString()}
                           </td>
-                          <td>{t(`mail.do.${a.action}`)}</td>
+                          <td>
+                            {t(`mail.do.${a.action}`)}
+                            {!!a.blocked_ips?.length && (
+                              <>
+                                <br />
+                                <span className="small">
+                                  {t("mail.ipsBlocked", {
+                                    list: a.blocked_ips.join(", "),
+                                  })}
+                                </span>
+                              </>
+                            )}
+                          </td>
                           <td>
                             <StatusBadge status={a.account_status} />
                           </td>

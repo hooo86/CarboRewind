@@ -721,6 +721,8 @@ export interface MailLimits {
   spam_sent_day: number;
   action: "alert" | "lock";
   exempt: string[];
+  block_ips?: boolean;
+  block_days?: number;
 }
 
 export interface MailAlert {
@@ -735,6 +737,7 @@ export interface MailAlert {
   created_at: string;
   acknowledged_at: string | null;
   account_status: string | null;
+  blocked_ips?: string[];
 }
 
 export interface MailOverview {

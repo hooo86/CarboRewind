@@ -34,6 +34,18 @@ déverrouillée à la main ; le déverrouillage n'est jamais automatique : chang
 passe si la boîte a été piratée. Les messages déjà en file d'attente avant le verrouillage peuvent
 encore partir (`postqueue -p` / `postsuper` sur le serveur Carbonio pour les retirer).
 
+**Bloquer aussi l'adresse IP** (option, désactivée par défaut) : au dépassement, les adresses
+publiques depuis lesquelles la boîte a envoyé en SMTP authentifié pendant la période (Outlook,
+téléphone, robot qui a volé le mot de passe) sont ajoutées à **Blocages → Pare-feu** pour le nombre
+de jours choisi (7 par défaut), avec le motif « Envoi massif : <boîte> (<mesure>) ». pfSense les
+bloque au prochain téléchargement de la liste par pfBlockerNG (voir [security-logins.md](security-logins.md)).
+Ne sont jamais bloquées : les adresses privées (réseau local, VPN) et celles couvertes par la
+**liste blanche** du pare-feu. Ajoutez-y l'adresse publique de vos sites (sortie NAT) : sinon, une
+boîte piratée qui envoie depuis le bureau ferait bloquer tout le site. Le webmail n'a pas
+d'adresse IP à bloquer (le message part du serveur lui-même) ; seul le verrouillage l'arrête. Les
+adresses bloquées s'affichent dans l'alerte et dans l'e-mail « Limite d'envoi atteinte ». Il faut
+un agent à jour : les anciens n'envoient pas l'adresse des clients.
+
 Les compteurs sont conservés 90 jours. Chaque verrouillage, déverrouillage et dépassement est tracé
 dans le journal d'audit.
 

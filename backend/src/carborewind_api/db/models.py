@@ -919,6 +919,8 @@ class MailStat(Base):
     sent_recipients: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     spam_received: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     spam_sent: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    # Client IP addresses of the authenticated submissions of this hour: {ip: messages}.
+    client_ips: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
 
     __table_args__ = (
         Index("ix_mail_stats_hour", "hour"),
@@ -976,6 +978,8 @@ class MailAlert(Base):
     threshold: Mapped[int] = mapped_column(Integer)
     window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     action: Mapped[str] = mapped_column(String(16))  # alert | lock
+    # Addresses the sending came from, put on the firewall list (option of the limits).
+    blocked_ips: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     created_at: Mapped[datetime] = _created_at()
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     acknowledged_by: Mapped[uuid.UUID | None] = mapped_column(

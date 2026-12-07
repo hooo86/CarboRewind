@@ -507,3 +507,53 @@ def test_password_expiry_and_reset(api: TestClient, engine: Engine) -> None:
             )
         ).one()
         assert late.secret is None
+
+
+def test_limit_blocks_the_sending_ips(api: TestClient, engine: Engine) -> None:
+    from carborewind_api.db.models import FirewallBlock
+
+    h = login(api, engine)
+    agent = enroll(api, h)
+    tag = uuid.uuid4().hex[:6]
+    e = accounts(agent, tag)
+    with Session(engine) as s, s.begin():
+        s.execute(delete(FirewallBlock))
+    api.put(
+        "/api/firewall/settings",
+        json={"include_suspended": False, "exclude": ["41.200.0.0/16"]},
+        headers=h,
+    )
+    limits = {
+        "enabled": True,
+        "sent_messages_hour": 10,
+        "action": "alert",
+        "block_ips": True,
+        "block_days": 3,
+    }
+    assert api.put("/api/mail/limits", json=limits, headers=h).json()["block_ips"] is True
+    report = {
+        "hours": [
+            {
+                "hour": hour(),
+                "sent": {e["ana"]: [50, 2000]},
+                # A public address (blocked), the office (private), the whitelist.
+                "sent_ips": {e["ana"]: {"45.10.20.30": 45, "192.168.3.15": 4, "41.200.1.9": 1}},
+            }
+        ]
+    }
+    assert agent.post("/mail-stats", report).status_code == 200
+    with Session(engine) as s:
+        blocks = {b.network: b for b in s.scalars(select(FirewallBlock))}
+        assert set(blocks) == {"45.10.20.30"}
+        assert blocks["45.10.20.30"].reason == f"Envoi massif : {e['ana']} (sent_messages_hour)"
+        assert blocks["45.10.20.30"].expires_at is not None
+        alert = s.scalar(select(MailAlert).where(MailAlert.email == e["ana"]))
+        assert alert is not None and alert.blocked_ips == ["45.10.20.30"]
+        note = s.scalars(
+            select(Notification).where(
+                Notification.event == "mail_limit", Notification.subject.contains(e["ana"])
+            )
+        ).first()
+        assert note is not None and "45.10.20.30" in note.body
+    ov = api.get("/api/mail/overview", params={"period": "24h"}, headers=h).json()
+    assert next(a for a in ov["alerts"] if a["email"] == e["ana"])["blocked_ips"] == ["45.10.20.30"]

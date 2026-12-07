@@ -1482,6 +1482,13 @@
             "title": "Action",
             "type": "string"
           },
+          "blocked_ips": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocked Ips",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4860,6 +4867,18 @@
             "title": "Action",
             "type": "string"
           },
+          "block_days": {
+            "default": 7,
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Block Days",
+            "type": "integer"
+          },
+          "block_ips": {
+            "default": false,
+            "title": "Block Ips",
+            "type": "boolean"
+          },
           "enabled": {
             "default": false,
             "title": "Enabled",
@@ -5427,6 +5446,17 @@
             },
             "maxProperties": 100000,
             "title": "Sent",
+            "type": "object"
+          },
+          "sent_ips": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "maxProperties": 100000,
+            "title": "Sent Ips",
             "type": "object"
           },
           "spam_in": {

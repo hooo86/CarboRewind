@@ -2445,6 +2445,17 @@ de diffusion, comptes applicatifs) ne sont jamais limitées. Une boîte peut aus
 déverrouillée à la main ; le déverrouillage n&#39;est jamais automatique : changez d&#39;abord le mot de
 passe si la boîte a été piratée. Les messages déjà en file d&#39;attente avant le verrouillage peuvent
 encore partir (<code>postqueue -p</code> / <code>postsuper</code> sur le serveur Carbonio pour les retirer).</p>
+<p><strong>Bloquer aussi l&#39;adresse IP</strong> (option, désactivée par défaut) : au dépassement, les adresses
+publiques depuis lesquelles la boîte a envoyé en SMTP authentifié pendant la période (Outlook,
+téléphone, robot qui a volé le mot de passe) sont ajoutées à <strong>Blocages → Pare-feu</strong> pour le nombre
+de jours choisi (7 par défaut), avec le motif « Envoi massif : &lt;boîte&gt; (<mesure>) ». pfSense les
+bloque au prochain téléchargement de la liste par pfBlockerNG (voir <a href="#security-logins">security-logins.md</a>).
+Ne sont jamais bloquées : les adresses privées (réseau local, VPN) et celles couvertes par la
+<strong>liste blanche</strong> du pare-feu. Ajoutez-y l&#39;adresse publique de vos sites (sortie NAT) : sinon, une
+boîte piratée qui envoie depuis le bureau ferait bloquer tout le site. Le webmail n&#39;a pas
+d&#39;adresse IP à bloquer (le message part du serveur lui-même) ; seul le verrouillage l&#39;arrête. Les
+adresses bloquées s&#39;affichent dans l&#39;alerte et dans l&#39;e-mail « Limite d&#39;envoi atteinte ». Il faut
+un agent à jour : les anciens n&#39;envoient pas l&#39;adresse des clients.</p>
 <p>Les compteurs sont conservés 90 jours. Chaque verrouillage, déverrouillage et dépassement est tracé
 dans le journal d&#39;audit.</p>
 <h3 id="mail-traffic--verifier">Vérifier</h3>
@@ -4221,7 +4232,7 @@ Les autres routes <code>/api/agent/*</code> exigent <code>X-Client-Verify: SUCCE
 </thead>
 <tbody><tr>
 <td><code>POST /mail-stats</code></td>
-<td><code>{hours: [{hour, sent: {email: [messages, destinataires]}, spam_in, spam_out, spam_senders}], log}</code> : compteurs absolus (renvoyer la même heure la remplace) ; la réponse liste les actions de compte en attente</td>
+<td><code>{hours: [{hour, sent: {email: [messages, destinataires]}, spam_in, spam_out, spam_senders, sent_ips: {email: {ip: messages}}}], log}</code> (<code>sent_ips</code> : adresse du client des envois SMTP authentifiés, 20 au plus par boîte) : compteurs absolus (renvoyer la même heure la remplace) ; la réponse liste les actions de compte en attente</td>
 </tr>
 <tr>
 <td><code>POST /account-actions/{id}/done</code></td>

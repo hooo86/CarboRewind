@@ -85,6 +85,7 @@ const overview: MailOverview = {
       created_at: now,
       acknowledged_at: null,
       account_status: "locked",
+      blocked_ips: ["45.10.20.30"],
     },
   ],
   pending_actions: [
@@ -156,6 +157,9 @@ describe("mail traffic page", () => {
     expect(
       within(alertRow as HTMLElement).getByText("900 / 200"),
     ).toBeInTheDocument();
+    expect(
+      within(alertRow as HTMLElement).getByText("IPs blocked: 45.10.20.30"),
+    ).toBeInTheDocument();
     expect(screen.getByText("promo@spam.example")).toBeInTheDocument();
     expect(screen.getByText("203.0.113.9")).toBeInTheDocument();
     expect(
@@ -193,6 +197,11 @@ describe("mail traffic page", () => {
     fireEvent.change(screen.getByLabelText(/Exempted mailboxes/), {
       target: { value: "news@lnhc.dz\napp@lnhc.dz" },
     });
+    expect(screen.queryByLabelText("for (days)")).toBeNull();
+    fireEvent.click(screen.getByLabelText(/Also block the IP address/));
+    fireEvent.change(screen.getByLabelText("for (days)"), {
+      target: { value: "3" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
@@ -200,6 +209,8 @@ describe("mail traffic page", () => {
         sent_recipients_hour: 500,
         action: "alert",
         exempt: ["news@lnhc.dz", "app@lnhc.dz"],
+        block_ips: true,
+        block_days: 3,
       }),
     );
   });

@@ -36,6 +36,10 @@ _MONTHS = {
 _RFC3164 = re.compile(r"^([A-Z][a-z]{2}) +(\d{1,2}) (\d{2}):(\d{2}):(\d{2}) ")
 _RFC3339 = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))\s")
 _CLEANUP = re.compile(r"postfix/cleanup\[\d+\]: ([0-9A-Za-z]+): message-id=<?([^>\s]*)>?")
+# Authenticated submission (port 587/465 or 25): who sent it from which address.
+_SMTPD_AUTH = re.compile(
+    r"postfix/(?:[\w-]+/)?smtpd\[\d+\]: ([0-9A-Za-z]+): client=(\S+?),.*\bsasl_username=([^,\s]+)"
+)
 _QMGR = re.compile(r"postfix/qmgr\[\d+\]: ([0-9A-Za-z]+): from=<([^>]*)>, size=\d+, nrcpt=(\d+)")
 _AMAVIS = re.compile(
     r"amavis\[\d+\]: \([^)]*\) (?:Passed|Blocked) (SPAM|SPAMMY)\b[^{]*\{([^}]*)\},?(?P<rest>.*)"
@@ -45,6 +49,9 @@ _ARROW = re.compile(
     r"<(?P<sender>[^<>]*)>(?: \([^)]*\))?\s*->\s*(?P<rcpts><[^<>]*>(?:,\s*<[^<>]*>)*)"
 )
 _BRACKET_IP = re.compile(r"\[(?:IPv6:)?([0-9A-Fa-f.:]*[0-9A-Fa-f])\]")
+
+
+MAX_SENDER_IPS = 20
 
 
 def _client_ip(text: str) -> str | None:
@@ -93,6 +100,8 @@ class Bucket:
     spam_in: dict[str, int] = field(default_factory=dict)  # local recipient -> count
     spam_out: dict[str, int] = field(default_factory=dict)  # local sender -> count
     spam_senders: dict[str, dict[str, Any]] = field(default_factory=dict)  # -> {count, ips}
+    # Local sender -> {client IP of its authenticated submissions: messages}.
+    sent_ips: dict[str, dict[str, int]] = field(default_factory=dict)
     seen: set[str] = field(default_factory=set)  # sender\0message-id already counted
 
     def to_json(self) -> dict[str, Any]:
@@ -101,6 +110,7 @@ class Bucket:
             "spam_in": self.spam_in,
             "spam_out": self.spam_out,
             "spam_senders": self.spam_senders,
+            "sent_ips": self.sent_ips,
         }
 
     @classmethod
@@ -110,6 +120,7 @@ class Bucket:
             spam_in=dict(data.get("spam_in", {})),
             spam_out=dict(data.get("spam_out", {})),
             spam_senders=dict(data.get("spam_senders", {})),
+            sent_ips={k: dict(v) for k, v in data.get("sent_ips", {}).items()},
         )
 
 
@@ -123,6 +134,7 @@ class Aggregator:
         self.buckets: dict[str, Bucket] = {}
         self.dirty: set[str] = set()
         self._message_ids: OrderedDict[str, str] = OrderedDict()
+        self._client_ips: OrderedDict[str, str] = OrderedDict()  # queue id -> client IP
 
     def _bucket(self, hour: str) -> Bucket:
         self.dirty.add(hour)
@@ -130,6 +142,13 @@ class Aggregator:
 
     def feed(self, line: str, now: datetime | None = None) -> None:
         if "postfix/" not in line and "amavis[" not in line:
+            return
+        if (m_s := _SMTPD_AUTH.search(line)) is not None:
+            ip = _client_ip(m_s.group(2))
+            if ip:
+                self._client_ips[m_s.group(1)] = ip
+                if len(self._client_ips) > MAX_QUEUE_IDS:
+                    self._client_ips.popitem(last=False)
             return
         if (m := _CLEANUP.search(line)) is not None:
             self._message_ids[m.group(1)] = m.group(2)
@@ -157,6 +176,11 @@ class Aggregator:
             counts = bucket.sent.setdefault(sender, [0, 0])
             counts[0] += 1
             counts[1] += int(m_q.group(3))
+            ip = self._client_ips.pop(m_q.group(1), None)
+            if ip:
+                per_ip = bucket.sent_ips.setdefault(sender, {})
+                if ip in per_ip or len(per_ip) < MAX_SENDER_IPS:
+                    per_ip[ip] = per_ip.get(ip, 0) + 1
             return
         assert m_a is not None  # noqa: S101
         flags = m_a.group(2)

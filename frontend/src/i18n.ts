@@ -1768,6 +1768,12 @@ export const resources = {
         actionAlert: "Alerter seulement (e-mail aux administrateurs)",
         actionLock:
           "Alerter et verrouiller la boîte (plus d'envoi ni de connexion)",
+        blockIps:
+          "Bloquer aussi l'adresse IP d'où part l'envoi (pare-feu pfSense)",
+        blockDays: "pendant (jours)",
+        blockIpsHelp:
+          "Les adresses publiques depuis lesquelles la boîte a envoyé en SMTP authentifié (Outlook, robot qui a volé le mot de passe) sont ajoutées à Blocages → Pare-feu. Jamais le réseau local, le VPN ni la liste blanche. Le webmail n'a pas d'adresse IP à bloquer. Effet au prochain téléchargement de pfBlockerNG.",
+        ipsBlocked: "IP bloquées : {{list}}",
         exempt:
           "Boîtes exemptées (une par ligne : listes de diffusion, applications…)",
         limitsSaved: "Limites enregistrées.",
@@ -4219,6 +4225,12 @@ export const resources = {
         action: "When a limit is reached",
         actionAlert: "Alert only (e-mail to the administrators)",
         actionLock: "Alert and lock the mailbox (no more sending or login)",
+        blockIps:
+          "Also block the IP address the sending comes from (pfSense firewall)",
+        blockDays: "for (days)",
+        blockIpsHelp:
+          "The public addresses the mailbox sent from with authenticated SMTP (Outlook, a robot that stole the password) are added to Blocking → Firewall. Never the local network, the VPN or the whitelist. Webmail has no IP address to block. Effective at pfBlockerNG's next download.",
+        ipsBlocked: "IPs blocked: {{list}}",
         exempt:
           "Exempted mailboxes (one per line: mailing lists, applications…)",
         limitsSaved: "Limits saved.",

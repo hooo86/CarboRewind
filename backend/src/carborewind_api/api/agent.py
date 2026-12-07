@@ -554,6 +554,13 @@ class MailHourIn(BaseModel):
     spam_in: dict[str, int] = Field(default_factory=dict, max_length=100_000)
     spam_out: dict[str, int] = Field(default_factory=dict, max_length=100_000)
     spam_senders: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=1000)
+    # Sender -> {client IP of its authenticated submissions: messages} (newer agents).
+    sent_ips: dict[str, dict[str, int]] = Field(default_factory=dict, max_length=100_000)
+
+    @field_validator("sent_ips")
+    @classmethod
+    def _ip_keys(cls, value: dict[str, dict[str, int]]) -> dict[str, dict[str, int]]:
+        return {k.lower()[:320]: dict(list(v.items())[:20]) for k, v in value.items()}
 
     @field_validator("sent")
     @classmethod

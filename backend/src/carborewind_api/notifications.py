@@ -314,7 +314,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "mail_limit": "[CarboRewind] Limite d'envoi atteinte : {account}",
         "mail_limit_body": (
             "Le compte {account} a atteint une limite d'envoi.\n\n"
-            "Mesure : {metric}\nValeur : {value} (seuil {threshold})\nAction : {action}\n\n"
+            "Mesure : {metric}\nValeur : {value} (seuil {threshold})\nAction : {action}\n"
+            "Adresses IP bloquées sur le pare-feu : {ips}\n\n"
             "Si le compte est verrouillé, réactivez-le depuis CarboRewind (Trafic mail) après "
             "avoir changé son mot de passe.\n"
         ),
@@ -534,7 +535,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "mail_limit": "[CarboRewind] Sending limit reached: {account}",
         "mail_limit_body": (
             "Account {account} reached a sending limit.\n\n"
-            "Metric: {metric}\nValue: {value} (limit {threshold})\nAction: {action}\n\n"
+            "Metric: {metric}\nValue: {value} (limit {threshold})\nAction: {action}\n"
+            "IP addresses blocked on the firewall: {ips}\n\n"
             "If the account is locked, unlock it from CarboRewind (Mail traffic) after "
             "changing its password.\n"
         ),

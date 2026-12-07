@@ -17,6 +17,7 @@ administrator.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import uuid
 from dataclasses import asdict, dataclass, field
@@ -71,6 +72,10 @@ class MailLimits:
     # Safety: never more automatic locks than this per hour (beyond: alert only), and
     # administrator accounts are never locked automatically.
     max_auto_locks_per_hour: int = 3
+    # Put the public addresses the excess came from (authenticated SMTP) on the firewall
+    # list (pfBlockerNG), for this many days. Never the whitelist nor private addresses.
+    block_ips: bool = False
+    block_days: int = 7
 
     @classmethod
     def from_json(cls, data: dict[str, Any] | None) -> MailLimits:
@@ -101,6 +106,19 @@ def hour_start(moment: datetime) -> datetime:
     return moment.astimezone(UTC).replace(minute=0, second=0, microsecond=0)
 
 
+def _ips(value: Any) -> dict[str, int]:
+    """{ip: messages} from the agent, validated (at most 20 addresses)."""
+    out: dict[str, int] = {}
+    for ip, count in (value or {}).items() if isinstance(value, dict) else []:
+        try:
+            out[str(ipaddress.ip_address(str(ip)))] = int(count)
+        except (ValueError, TypeError):
+            continue
+        if len(out) >= 20:
+            break
+    return out
+
+
 async def record(db: AsyncSession, hours: list[dict[str, Any]]) -> set[str]:
     """Upsert the counters; returns the senders whose sending counters changed."""
     emails: set[str] = set()
@@ -122,6 +140,7 @@ async def record(db: AsyncSession, hours: list[dict[str, Any]]) -> set[str]:
     for h in hours:
         hour = hour_start(datetime.fromisoformat(h["hour"]))
         sent, spam_in, spam_out = h.get("sent", {}), h.get("spam_in", {}), h.get("spam_out", {})
+        sent_ips = h.get("sent_ips", {})
         rows = [
             {
                 "hour": hour,
@@ -131,6 +150,7 @@ async def record(db: AsyncSession, hours: list[dict[str, Any]]) -> set[str]:
                 "sent_recipients": int((sent.get(email) or [0, 0])[1]),
                 "spam_received": int(spam_in.get(email, 0)),
                 "spam_sent": int(spam_out.get(email, 0)),
+                "client_ips": _ips(sent_ips.get(email)),
             }
             for email in set(sent) | set(spam_in) | set(spam_out)
         ]
@@ -146,6 +166,7 @@ async def record(db: AsyncSession, hours: list[dict[str, Any]]) -> set[str]:
                         "sent_recipients": stmt.excluded.sent_recipients,
                         "spam_received": stmt.excluded.spam_received,
                         "spam_sent": stmt.excluded.spam_sent,
+                        "client_ips": stmt.excluded.client_ips,
                     },
                 )
             )
@@ -279,6 +300,9 @@ async def _raise(
                 db, account_id, "lock", f"{metric}: {value} >= {threshold}", alert_id=alert_id
             )
             locked = queued is not None
+    limits = await load_limits(db)
+    blocked = await _block_ips(db, email, window, metric, limits) if limits.block_ips else []
+    alert.blocked_ips = blocked
     await notify(
         db,
         "mail_limit",
@@ -287,6 +311,7 @@ async def _raise(
         value=value,
         threshold=threshold,
         action="lock" if locked else alert.action,
+        ips=", ".join(blocked) or "-",
     )
     await audit.record(
         db,
@@ -296,9 +321,52 @@ async def _raise(
         actor_name="mail-traffic",
         target_type="account",
         target_id=email,
-        details={"metric": metric, "value": value, "threshold": threshold, "lock": locked},
+        details={
+            "metric": metric,
+            "value": value,
+            "threshold": threshold,
+            "lock": locked,
+            "blocked_ips": blocked,
+        },
     )
     return alert
+
+
+async def _block_ips(
+    db: AsyncSession, email: str, window: datetime, metric: str, limits: MailLimits
+) -> list[str]:
+    """Put on the firewall list the public addresses this account sent from in the window."""
+    from . import firewall
+
+    seen: dict[str, int] = {}
+    for ips in await db.scalars(
+        select(MailStat.client_ips).where(
+            MailStat.email == email, MailStat.hour >= hour_start(window)
+        )
+    ):
+        for ip, count in (ips or {}).items():
+            seen[ip] = seen.get(ip, 0) + int(count)
+    allow = await firewall.whitelist(db)
+    blocked: list[str] = []
+    now = datetime.now(UTC)
+    for ip in sorted(seen, key=lambda i: -seen[i]):
+        net = ipaddress.ip_network(ip)
+        if not firewall.is_public(net) or firewall.covering(net, allow) is not None:
+            continue  # the office network, a VPN, the whitelist: never blocked
+        try:
+            await firewall.add(
+                db,
+                ip,
+                reason=f"Envoi massif : {email} ({metric})",
+                days=max(1, int(limits.block_days)),
+                by_id=None,
+                by_name="limites d'envoi",
+                now=now,
+            )
+        except firewall.FirewallError:
+            continue
+        blocked.append(ip)
+    return blocked
 
 
 async def queue_action(

@@ -933,4 +933,12 @@ ALTER TABLE ip_actions ADD COLUMN restart_mailbox BOOLEAN DEFAULT false NOT NULL
 
 UPDATE alembic_version SET version_num='0030' WHERE alembic_version.version_num = '0029';
 
+-- Running upgrade 0030 -> 0031
+
+ALTER TABLE mail_stats ADD COLUMN client_ips JSONB DEFAULT '{}'::jsonb NOT NULL;
+
+ALTER TABLE mail_alerts ADD COLUMN blocked_ips JSONB DEFAULT '[]'::jsonb NOT NULL;
+
+UPDATE alembic_version SET version_num='0031' WHERE alembic_version.version_num = '0030';
+
 COMMIT;

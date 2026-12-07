@@ -417,3 +417,33 @@ def test_amavis_variants() -> None:
     entry = bucket.spam_senders["news@shop.example"]
     assert entry["ips"] == ["2a01:111:f400::5"]
     assert entry["rcpts"] == ["ana@lnhc.dz", "ben@lnhc.dz"]
+
+
+def test_client_ip_of_authenticated_submissions() -> None:
+    agg = Aggregator(LOCAL, UTC)
+    lines = [
+        "Nov 19 10:20:00 mail postfix/submission/smtpd[50]: S1: client=unknown[203.0.113.9],"
+        " sasl_method=LOGIN, sasl_username=ana@lnhc.dz",
+        "Nov 19 10:20:00 mail postfix/cleanup[51]: S1: message-id=<s1@x>",
+        "Nov 19 10:20:01 mail postfix/qmgr[13]: S1: from=<ana@lnhc.dz>, size=900, nrcpt=40 "
+        "(queue active)",
+        # Re-injected by the content filter: same message, no new count, no IP.
+        "Nov 19 10:20:02 mail postfix/cleanup[51]: S2: message-id=<s1@x>",
+        "Nov 19 10:20:02 mail postfix/qmgr[13]: S2: from=<ana@lnhc.dz>, size=950, nrcpt=40 "
+        "(queue active)",
+        "Nov 19 10:21:00 mail postfix/smtpd[52]: S3: client=mail.example[198.51.100.4],"
+        " sasl_method=PLAIN, sasl_username=ana@lnhc.dz",
+        "Nov 19 10:21:00 mail postfix/cleanup[51]: S3: message-id=<s3@x>",
+        "Nov 19 10:21:01 mail postfix/qmgr[13]: S3: from=<ana@lnhc.dz>, size=900, nrcpt=1 "
+        "(queue active)",
+        # Webmail: submitted without authentication, no IP to report.
+        "Nov 19 10:22:00 mail postfix/cleanup[51]: S4: message-id=<s4@x>",
+        "Nov 19 10:22:01 mail postfix/qmgr[13]: S4: from=<ana@lnhc.dz>, size=900, nrcpt=1 "
+        "(queue active)",
+    ]
+    now = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
+    for line in lines:
+        agg.feed(line, now)
+    bucket = agg.payload()[0]
+    assert bucket["sent"]["ana@lnhc.dz"] == [3, 42]
+    assert bucket["sent_ips"] == {"ana@lnhc.dz": {"203.0.113.9": 1, "198.51.100.4": 1}}

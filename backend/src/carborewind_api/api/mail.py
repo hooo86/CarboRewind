@@ -58,6 +58,9 @@ class LimitsIn(BaseModel):
     action: Literal["alert", "lock"] = "alert"
     exempt: list[EmailStr] = Field(default_factory=list, max_length=1000)
     max_auto_locks_per_hour: int = Field(default=3, ge=0, le=1000)
+    # Also block, on the firewall list, the public addresses the excess came from.
+    block_ips: bool = False
+    block_days: int = Field(default=7, ge=1, le=365)
 
 
 @router.get("/limits", response_model=LimitsIn)
@@ -96,6 +99,7 @@ class AlertOut(BaseModel):
     created_at: datetime
     acknowledged_at: datetime | None
     account_status: str | None
+    blocked_ips: list[str] = Field(default_factory=list)
 
 
 class Overview(BaseModel):
@@ -244,6 +248,7 @@ async def overview(
                 created_at=a.created_at,
                 acknowledged_at=a.acknowledged_at,
                 account_status=st.value if st else None,
+                blocked_ips=list(a.blocked_ips or []),
             )
             for a, st in alerts
         ],
