@@ -849,7 +849,7 @@ vient la liste). Un compte appartient à <strong>une structure au plus</strong> 
 laisse ses comptes « sans structure » (les comptes ne sont pas touchés). Une structure qui a des
 sous-structures ne peut pas être supprimée, et une structure ne peut pas être placée sous
 elle-même ou sous une de ses sous-structures.</p>
-<p>Une <strong>antenne dont le parent n&#39;est pas une unité</strong> est signalée « à rattacher ».</p>
+<p>Une <strong>antenne rattachée ni à une unité ni à une DR</strong> est signalée « à rattacher ».</p>
 <h3 id="org-units--importer">Importer</h3>
 <p>Fichier <code>.xlsx</code> (première feuille) ou <code>.csv</code> (<code>,</code> ou <code>;</code>), 5 Mo au plus, une structure par
 ligne :</p>
@@ -955,8 +955,8 @@ apparaîtront.</li>
 <strong>Déplacer</strong> change seulement le parent.</p>
 <h3 id="org-units--mettre-a-jour-les-structures-depuis-un-export-script">Mettre à jour les structures depuis un export (script)</h3>
 <p>Pour appliquer en une fois un fichier exporté du logiciel de gestion (par exemple « Unité
-opérationnelle » avec les colonnes Code, Nom, ID, Parent DG, DR?, Unité?, DG?, Antenne?,
-Téléphone, Fax, Adresse, Wilaya), sur le serveur CarboRewind :</p>
+opérationnelle » avec les colonnes Code, Nom, Parent Unité, Parent DR, Parent DG, DR?, Unité?,
+Antenne?, Téléphone, Fax, Adresse, Wilaya), sur le serveur CarboRewind :</p>
 <pre><code class="language-bash">sudo /opt/carborewind/deploy/org-units-update.sh structures.xlsx
 </code></pre>
 <p>C&#39;est une <strong>simulation</strong> : la liste des changements s&#39;affiche, structure par structure
@@ -968,20 +968,24 @@ Téléphone, Fax, Adresse, Wilaya), sur le serveur CarboRewind :</p>
 <li>une ligne est reconnue par son <strong>Code</strong>, sinon par son <strong>ID</strong> (identifiant externe) ;</li>
 <li>le nom, le type, l&#39;ID externe et les coordonnées sont mis à jour ; une cellule vide garde la
 valeur enregistrée ; rien n&#39;est supprimé ;</li>
-<li>l&#39;<strong>arbre n&#39;est pas modifié</strong> (la colonne « Parent DG » de l&#39;export, toujours « [0] LNHC »,
-n&#39;est pas un rattachement) ;</li>
+<li><strong>rattachements</strong> : colonne Parent si elle existe ; sinon, comme dans l&#39;export, la première
+des colonnes « Parent Unité », « Parent DR », « Parent DG » qui ne désigne pas la ligne
+elle-même (<code>[31] Unité Koléa</code> sur la ligne de l&#39;unité Koléa est ignoré). « Parent DG » ne
+sert que pour la DG et les DR : l&#39;export la remplit avec « [0] LNHC » pour toutes les lignes.
+Ainsi une antenne va sous son unité (ou directement sous sa DR), une unité sous sa DR, une DR
+sous LNHC. <code>--keep-tree</code> laisse tous les rattachements tels quels ;</li>
 <li>type : la colonne Type si elle existe, sinon le nom (« Direction Régionale … », « Unité … »,
 « Antenne … »), sinon les colonnes DG? / DR? / Unité? / Antenne? ;</li>
 <li>nettoyage : espaces, tabulations et retours à la ligne réduits, préfixe « Adresse : » retiré,
-« ALGER (DZ) » → « Alger » ; une adresse qui ne fait que répéter la wilaya (« BLIDA ») est
-laissée vide ;</li>
+« ALGER (DZ) » → « Alger » ; une adresse qui n&#39;est qu&#39;un nom de lieu en capitales
+(« BLIDA », « BOUMERDES (DZ) ») devient la wilaya ;</li>
 <li>un code inconnu est seulement signalé (<code>?</code>) ; <code>--create</code> le crée au sommet de l&#39;arbre (à
 déplacer ensuite) ;</li>
 <li>l&#39;opération est tracée dans le journal d&#39;audit (<code>org_unit.import</code>, acteur <code>cli</code>).</li>
 </ul>
 <p>Le même fichier peut aussi être importé depuis la page (cadre « Importer »), avec les mêmes
-règles de lecture, mais la page tient compte d&#39;une colonne Parent si elle existe.</p>
-<p>Commande sous-jacente : <code>docker compose -f docker-compose.prod.yml run --rm -T api carborewind-api org-units-update - [--apply] [--create] &lt; fichier.xlsx</code>.</p>
+règles de lecture.</p>
+<p>Commande sous-jacente : <code>docker compose -f docker-compose.prod.yml run --rm -T api carborewind-api org-units-update - [--apply] [--create] [--keep-tree] &lt; fichier.xlsx</code>.</p>
 <h3 id="org-units--filtrer">Filtrer</h3>
 <ul>
 <li>Menu <strong>Comptes</strong> : une entrée par DG / DR ; elle ouvre les comptes de la direction et de

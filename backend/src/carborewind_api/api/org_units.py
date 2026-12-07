@@ -8,7 +8,7 @@ everything below it) and the Comptes menu has one entry per DG/DR.
 The tree is imported from a spreadsheet (``.xlsx`` / ``.csv``, columns Code, Nom, ID
 externe, Parent, optionally Type) or edited by hand. Without a Type column the kind comes
 from the name (« Direction Générale », « Direction Régionale … », « Unité … »,
-« Antenne … »). An antenna whose parent is not a unit is flagged ``needs_parent``
+« Antenne … »). An antenna whose parent is neither a unit nor a DR is flagged ``needs_parent``
 (« à rattacher »).
 
 Accounts are assigned in bulk like the members of a list: a selection, pasted addresses
@@ -70,7 +70,7 @@ class OrgUnitOut(BaseModel):
     # Accounts in this structure itself, and in it and everything below it.
     direct: int
     total: int
-    # An antenna that is not under a unit yet (« à rattacher »).
+    # An antenna that is under neither a unit nor a DR (« à rattacher »).
     needs_parent: bool
 
 
@@ -137,7 +137,8 @@ async def _tree(db: DbSession, principal: Principal) -> OrgTree:
                 path=path,
                 direct=direct.get(u.id, 0),
                 total=total[u.id],
-                needs_parent=u.kind == "antenna" and (parent is None or parent.kind != "unit"),
+                needs_parent=u.kind == "antenna"
+                and (parent is None or parent.kind not in ("unit", "dr")),
             )
         )
     return OrgTree(units=out, unassigned=direct.get(None, 0), accounts=sum(direct.values()))

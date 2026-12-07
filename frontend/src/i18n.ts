@@ -809,8 +809,8 @@ export const resources = {
         summary: "{{units}} structure(s), {{accounts}} compte(s).",
         unassigned_one: "{{count}} compte sans structure",
         unassigned_other: "{{count}} comptes sans structure",
-        pending_one: "{{count}} antenne à rattacher à une unité",
-        pending_other: "{{count}} antennes à rattacher à une unité",
+        pending_one: "{{count}} antenne à rattacher à une unité ou une DR",
+        pending_other: "{{count}} antennes à rattacher à une unité ou une DR",
         needsParent: "à rattacher",
         empty:
           "Aucune structure pour l'instant : importez le fichier des structures ou ajoutez-les une à une.",
@@ -3449,8 +3449,8 @@ export const resources = {
         summary: "{{units}} structure(s), {{accounts}} account(s).",
         unassigned_one: "{{count}} account without a structure",
         unassigned_other: "{{count}} accounts without a structure",
-        pending_one: "{{count}} antenna to place under a unit",
-        pending_other: "{{count}} antennas to place under a unit",
+        pending_one: "{{count}} antenna to place under a unit or a DR",
+        pending_other: "{{count}} antennas to place under a unit or a DR",
         needsParent: "to place",
         empty:
           "No structure yet: import the structures file or add them one by one.",

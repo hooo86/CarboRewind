@@ -21,7 +21,7 @@ laisse ses comptes « sans structure » (les comptes ne sont pas touchés). Une 
 sous-structures ne peut pas être supprimée, et une structure ne peut pas être placée sous
 elle-même ou sous une de ses sous-structures.
 
-Une **antenne dont le parent n'est pas une unité** est signalée « à rattacher ».
+Une **antenne rattachée ni à une unité ni à une DR** est signalée « à rattacher ».
 
 ## Importer
 
@@ -81,8 +81,8 @@ Les coordonnées s'affichent sous le nom de la structure et alimentent les champ
 ## Mettre à jour les structures depuis un export (script)
 
 Pour appliquer en une fois un fichier exporté du logiciel de gestion (par exemple « Unité
-opérationnelle » avec les colonnes Code, Nom, ID, Parent DG, DR?, Unité?, DG?, Antenne?,
-Téléphone, Fax, Adresse, Wilaya), sur le serveur CarboRewind :
+opérationnelle » avec les colonnes Code, Nom, Parent Unité, Parent DR, Parent DG, DR?, Unité?,
+Antenne?, Téléphone, Fax, Adresse, Wilaya), sur le serveur CarboRewind :
 
 ```bash
 sudo /opt/carborewind/deploy/org-units-update.sh structures.xlsx
@@ -100,22 +100,26 @@ Règles :
 - une ligne est reconnue par son **Code**, sinon par son **ID** (identifiant externe) ;
 - le nom, le type, l'ID externe et les coordonnées sont mis à jour ; une cellule vide garde la
   valeur enregistrée ; rien n'est supprimé ;
-- l'**arbre n'est pas modifié** (la colonne « Parent DG » de l'export, toujours « [0] LNHC »,
-  n'est pas un rattachement) ;
+- **rattachements** : colonne Parent si elle existe ; sinon, comme dans l'export, la première
+  des colonnes « Parent Unité », « Parent DR », « Parent DG » qui ne désigne pas la ligne
+  elle-même (`[31] Unité Koléa` sur la ligne de l'unité Koléa est ignoré). « Parent DG » ne
+  sert que pour la DG et les DR : l'export la remplit avec « [0] LNHC » pour toutes les lignes.
+  Ainsi une antenne va sous son unité (ou directement sous sa DR), une unité sous sa DR, une DR
+  sous LNHC. `--keep-tree` laisse tous les rattachements tels quels ;
 - type : la colonne Type si elle existe, sinon le nom (« Direction Régionale … », « Unité … »,
   « Antenne … »), sinon les colonnes DG? / DR? / Unité? / Antenne? ;
 - nettoyage : espaces, tabulations et retours à la ligne réduits, préfixe « Adresse : » retiré,
-  « ALGER (DZ) » → « Alger » ; une adresse qui ne fait que répéter la wilaya (« BLIDA ») est
-  laissée vide ;
+  « ALGER (DZ) » → « Alger » ; une adresse qui n'est qu'un nom de lieu en capitales
+  (« BLIDA », « BOUMERDES (DZ) ») devient la wilaya ;
 - un code inconnu est seulement signalé (`?`) ; `--create` le crée au sommet de l'arbre (à
   déplacer ensuite) ;
 - l'opération est tracée dans le journal d'audit (`org_unit.import`, acteur `cli`).
 
 Le même fichier peut aussi être importé depuis la page (cadre « Importer »), avec les mêmes
-règles de lecture, mais la page tient compte d'une colonne Parent si elle existe.
+règles de lecture.
 
 Commande sous-jacente : `docker compose -f docker-compose.prod.yml run --rm -T api
-carborewind-api org-units-update - [--apply] [--create] < fichier.xlsx`.
+carborewind-api org-units-update - [--apply] [--create] [--keep-tree] < fichier.xlsx`.
 
 ## Filtrer
 

@@ -64,7 +64,7 @@ def test_org_units(
             [f"{p}1", f"Direction Générale {p}", "x.1", f"{p}0"],
             [f"{p}4", f"Direction Régionale Centre {p}", "x.64", f"{p}0"],
             [f"{p}31", f"Unité Koléa {p}", "x.69", f"{p}4"],
-            [f"{p}36", f"Antenne Blida {p}", "x.74", f"{p}4"],
+            [f"{p}36", f"Antenne Blida {p}", "x.74", f"{p}0"],
             [f"{p}99", "Sans parent", "", "inconnu"],
             ["", "Pas de code", "", ""],
         ]
@@ -83,6 +83,7 @@ def test_org_units(
         "antenna",
     )
     assert unit["path"] == ["LNHC", f"Direction Régionale Centre {p}"]
+    # an antenna goes under a unit or a direction
     assert antenna["needs_parent"] and not unit["needs_parent"]
 
     # Re-importing the same file changes nothing; the parent by name works too.
@@ -308,5 +309,23 @@ def test_org_units_update_command(
         # the tree is kept (the « Parent DG » column is not a parent)
         assert units[f"{p}36"]["parent_id"] == units[f"{p}4"]["id"]
         assert f"{p}77" not in units
+
+        # Parent Unité / Parent DR of the export: the antenna goes under its unit.
+        tree = tmp_path / "tree.xlsx"
+        tree.write_bytes(
+            _xlsx(
+                [
+                    ["Code", "Nom", "Parent Unité", "Parent DG", "Parent DR"],
+                    [f"{p}31", f"Unité Koléa {p}", f"[{p}31] x", "[0] LNHC", f"[{p}4] y"],
+                    [f"{p}36", f"Antenne Blida {p}", f"[{p}31] x", "[0] LNHC", f"[{p}4] y"],
+                ]
+            )
+        )
+        assert cli.main(["org-units-update", str(tree), "--apply", "--create"]) == 0
+        out = capsys.readouterr().out
+        assert f"+ {p}31" in out and f"parent : Direction Régionale Centre {p} → Unité" in out
+        units = {u["code"]: u for u in admin.get("/api/org-units", headers=h).json()["units"]}
+        assert units[f"{p}31"]["parent_id"] == units[f"{p}4"]["id"]
+        assert units[f"{p}36"]["parent_id"] == units[f"{p}31"]["id"]
     finally:
         get_settings.cache_clear()

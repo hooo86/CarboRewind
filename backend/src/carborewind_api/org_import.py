@@ -8,6 +8,8 @@ compared without accents, case or punctuation:
 
 - Code, Nom (Name, Libellé), ID externe (ID, External ID);
 - Parent (Code parent, Rattachement): code or name of the parent, ``[0] LNHC`` accepted;
+  or, as in the ERP export, Parent Unité / Parent DR / Parent DG: the first one that is not
+  the line itself (« Parent DG » only for a DG or a DR, since the export gives LNHC to all);
 - Type (Niveau), or the yes/no columns DG? / DR? / Unité? / Antenne? (ERP export);
 - Téléphone (Tél, Phone), Fax, Adresse (Address), Wilaya, Site web (Site, Web, Website).
 
@@ -57,6 +59,9 @@ HEADERS = {
     "codeparent": "parent",
     "parentcode": "parent",
     "rattachement": "parent",
+    "parentunite": "parent_unit",
+    "parentdr": "parent_dr",
+    "parentdg": "parent_dg",
     "type": "kind",
     "niveau": "kind",
     "kind": "kind",
@@ -96,6 +101,8 @@ _SPACES = re.compile(r"\s+")
 _ADDRESS_PREFIX = re.compile(r"^(adresse|address)\s*:?\s*", re.IGNORECASE)
 _COUNTRY = re.compile(r"\s*\((dz|algerie|algérie)\)\s*$", re.IGNORECASE)
 _REF = re.compile(r"^\[([^\]]+)\]\s*(.*)$")
+# A place name alone: letters, spaces, apostrophes and dashes, at most three words.
+_PLACE = re.compile(r"^[^\W\d_]+(?:['\u2019 -][^\W\d_]+){0,2}(?:\s*\([A-Za-z]+\))?$")
 
 
 def infer_kind(name: str) -> str:
@@ -127,12 +134,43 @@ def clean_contact(fields: dict[str, str]) -> dict[str, str]:
     out = {k: clean(fields.get(k, "")) for k in CONTACT_KEYS}
     out["address"] = _ADDRESS_PREFIX.sub("", out["address"]).strip(" ,;")
     out["wilaya"] = clean_wilaya(out["wilaya"])
+    if (
+        out["address"]
+        and not out["wilaya"]
+        and _PLACE.match(out["address"])
+        and (out["address"].isupper() or _COUNTRY.search(out["address"]))
+    ):
+        out["wilaya"] = clean_wilaya(out["address"])  # « BLIDA », « BOUMERDES (DZ) »
     if out["address"] and norm_header(clean_wilaya(out["address"])) in (
         norm_header(out["wilaya"]),
         "",
     ):
         out["address"] = ""  # « BLIDA » / « ALGER (DZ) »: the wilaya alone, not an address
     return {k: v[: CONTACT_MAX[k]] for k, v in out.items() if v}
+
+
+def _ref_code(ref: str) -> str:
+    bracket = _REF.match(ref)
+    return bracket.group(1).strip() if bracket else ref
+
+
+def parent_ref(fields: dict[str, str], kind: str) -> str:
+    """Parent of a line: the Parent column, else Parent Unité, Parent DR, Parent DG (the
+    first that is not the line itself; Parent DG only for a DG or a DR)."""
+    if clean(fields.get("parent", "")):
+        return clean(fields["parent"])
+    code, name = fields.get("code", ""), norm_header(fields.get("name", ""))
+    for col in ("parent_unit", "parent_dr", "parent_dg"):
+        if col == "parent_dg" and kind not in ("dg", "dr"):
+            continue
+        ref = clean(fields.get(col, ""))
+        if not ref:
+            continue
+        bracket = _REF.match(ref)
+        if _ref_code(ref) == code or norm_header(bracket.group(2) if bracket else ref) == name:
+            continue  # « [31] Unité Koléa » on the line of Unité Koléa
+        return ref
+    return ""
 
 
 def line_kind(fields: dict[str, str]) -> str | None:
@@ -263,8 +301,8 @@ async def apply_rows(
         everything = list(by_code.values())
         names = {norm_header(u.name): u for u in everything}
         tree: dict[uuid.UUID, uuid.UUID | None] = {u.id: u.parent_id for u in everything}
-        for number, fields, _ in lines:
-            ref = clean(fields.get("parent", ""))
+        for number, fields, kind in lines:
+            ref = parent_ref(fields, kind)
             unit = matched.get(fields["code"])
             if not ref or unit is None:
                 continue

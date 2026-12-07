@@ -109,7 +109,7 @@ it("shows the tree, imports a file and moves an antenna under a unit", async () 
   expect(within(table).getByText("Antenne Blida")).toBeInTheDocument();
   expect(within(table).getByText("to place")).toBeInTheDocument();
   expect(
-    screen.getByText("1 antenna to place under a unit"),
+    screen.getByText("1 antenna to place under a unit or a DR"),
   ).toBeInTheDocument();
   expect(
     screen.getByRole("link", { name: "5 accounts without a structure" }),

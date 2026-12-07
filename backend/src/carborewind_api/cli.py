@@ -329,15 +329,18 @@ def _server_restore(step: str, path: Path, dest: Path | None) -> int:
         return 1
 
 
-async def org_units_update(rows: list[list[str]], *, apply: bool, create: bool) -> Report:
+async def org_units_update(
+    rows: list[list[str]], *, apply: bool, create: bool, keep_tree: bool = False
+) -> Report:
     """Update the structures from a spreadsheet; rolled back unless ``apply``.
 
-    The Parent column is ignored: the tree (DR → units → antennas) is kept as it is."""
+    Parents come from Parent, or Parent Unité / Parent DR / Parent DG (see org_import);
+    ``keep_tree`` leaves every structure where it is."""
     engine, factory = _sessionmaker()
     try:
         async with factory() as db:
             await db.begin()
-            report = await apply_rows(db, rows, create=create, parents=False)
+            report = await apply_rows(db, rows, create=create, parents=not keep_tree)
             if apply:
                 await audit.record(
                     db,
@@ -361,11 +364,13 @@ async def org_units_update(rows: list[list[str]], *, apply: bool, create: bool) 
         await engine.dispose()
 
 
-def _org_units_update(path: Path, apply: bool, create: bool) -> int:
+def _org_units_update(path: Path, apply: bool, create: bool, keep_tree: bool) -> int:
     try:
         data = sys.stdin.buffer.read() if str(path) == "-" else path.read_bytes()
         rows = read_table(data)
-        report = asyncio.run(org_units_update(rows, apply=apply, create=create))
+        report = asyncio.run(
+            org_units_update(rows, apply=apply, create=create, keep_tree=keep_tree)
+        )
     except (OSError, ImportFileError, FileShapeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
@@ -374,7 +379,7 @@ def _org_units_update(path: Path, apply: bool, create: bool) -> int:
         for change in changes:
             print(f"    {change}")
     for code in report.created:
-        print(f"+ {code} (new structure, at the top of the tree)")
+        print(f"+ {code} (new structure)")
     for line in report.skipped:
         print(f"? {line}: unknown code, not created (add --create)")
     for error in report.errors:
@@ -430,9 +435,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     org.add_argument("path", help="file with the columns Code, Nom, … (- = standard input)")
     org.add_argument("--apply", action="store_true", help="save (default: dry run)")
     org.add_argument("--create", action="store_true", help="also create the unknown codes")
+    org.add_argument(
+        "--keep-tree", action="store_true", help="do not change the parents (only names, contacts)"
+    )
     args = parser.parse_args(argv)
     if args.command == "org-units-update":
-        return _org_units_update(Path(args.path), args.apply, args.create)
+        return _org_units_update(Path(args.path), args.apply, args.create, args.keep_tree)
     if args.command == "agent-create":
         agent_id, token = asyncio.run(agent_create(args.name, args.hostname, args.role))
         print(
