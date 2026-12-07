@@ -33,6 +33,8 @@ class TemplateIn(BaseModel):
 
     name: str = Field(min_length=1, max_length=100)
     html: str = Field(min_length=1, max_length=100_000)
+    logo: str = Field(default="", max_length=signatures.MAX_LOGO)
+    logo_width: int = Field(default=110, ge=16, le=600)
     set_new: bool = True
     set_reply: bool = True
     keep_personal: bool = True
@@ -40,6 +42,7 @@ class TemplateIn(BaseModel):
 
 
 class TemplateOut(TemplateIn):
+    id: str
     removed: list[str] = Field(default_factory=list)  # cleaned out on save
 
 
@@ -69,7 +72,7 @@ class RunOut(BaseModel):
 
 
 class SignatureView(BaseModel):
-    template: TemplateOut
+    templates: list[TemplateOut]
     fields: list[FieldOut]
     last: RunOut | None
 
@@ -109,6 +112,7 @@ class PreviewOut(BaseModel):
 class ApplyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    template_id: str = Field(min_length=1, max_length=64)
     target: Target
     op: Literal["set", "remove"] = "set"
     expected: int = Field(ge=0)  # the count shown by the preview
@@ -120,7 +124,14 @@ class ApplyOut(BaseModel):
     batch: str
 
 
-def _template(body: TemplateIn) -> tuple[signatures.Template, list[str]]:
+def _template(
+    body: TemplateIn, template_id: str | None = None
+) -> tuple[signatures.Template, list[str]]:
+    if not signatures.valid_logo(body.logo):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "the logo must be an https:// address or an embedded PNG, JPEG or GIF image",
+        )
     cleaned, removed = signatures.clean(body.html)
     unknown = signatures.unknown_fields(cleaned)
     if unknown:
@@ -130,6 +141,8 @@ def _template(body: TemplateIn) -> tuple[signatures.Template, list[str]]:
         )
     data = body.model_dump()
     data["html"] = cleaned
+    data["logo"] = body.logo.strip()
+    data["id"] = template_id or uuid.uuid4().hex
     return signatures.Template.from_json(data), removed
 
 
@@ -210,32 +223,78 @@ async def _run(db: DbSession) -> RunOut | None:
 
 @router.get("", response_model=SignatureView)
 async def view(principal: Admin, db: DbSession) -> SignatureView:
-    tpl = await signatures.load(db)
     return SignatureView(
-        template=TemplateOut(**asdict(tpl)),
+        templates=[TemplateOut(**asdict(t)) for t in await signatures.load_all(db)],
         fields=[FieldOut(key=k, label=v) for k, v in signatures.FIELDS.items()],
         last=await _run(db),
     )
 
 
-@router.put("/template", response_model=TemplateOut)
-async def save_template(
-    body: TemplateIn, principal: Admin, db: DbSession, request: Request
-) -> TemplateOut:
-    tpl, removed = _template(body)
-    await signatures.save(db, tpl)
+async def _audit_template(
+    db: DbSession, principal: Principal, request: Request, action: str, tpl: Any, **d: Any
+) -> None:
     await audit.record(
         db,
-        action="signature.template",
+        action=action,
         outcome=Outcome.SUCCESS,
         actor_id=str(principal.user.id),
         actor_name=principal.user.username,
         target_type="signature",
         target_id=tpl.name,
         source_ip=client_ip(request),
-        details={"removed": removed, "length": len(tpl.html)},
+        details={"id": tpl.id, **d},
+    )
+
+
+def _unique_name(templates: list[signatures.Template], tpl: signatures.Template) -> None:
+    if any(
+        t.name.strip().lower() == tpl.name.strip().lower() and t.id != tpl.id for t in templates
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"a signature is already named {tpl.name!r}")
+
+
+@router.post("/templates", response_model=TemplateOut, status_code=status.HTTP_201_CREATED)
+async def create_template(
+    body: TemplateIn, principal: Admin, db: DbSession, request: Request
+) -> TemplateOut:
+    templates = await signatures.load_all(db)
+    if len(templates) >= signatures.MAX_TEMPLATES:
+        raise HTTPException(status.HTTP_409_CONFLICT, "too many signatures")
+    tpl, removed = _template(body)
+    _unique_name(templates, tpl)
+    await signatures.save_all(db, [*templates, tpl])
+    await _audit_template(db, principal, request, "signature.template", tpl, removed=removed)
+    return TemplateOut(**asdict(tpl), removed=removed)
+
+
+@router.put("/templates/{template_id}", response_model=TemplateOut)
+async def save_template(
+    template_id: str, body: TemplateIn, principal: Admin, db: DbSession, request: Request
+) -> TemplateOut:
+    templates = await signatures.load_all(db)
+    if not any(t.id == template_id for t in templates):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "signature not found")
+    tpl, removed = _template(body, template_id)
+    _unique_name(templates, tpl)
+    await signatures.save_all(db, [tpl if t.id == template_id else t for t in templates])
+    await _audit_template(
+        db, principal, request, "signature.template", tpl, removed=removed, length=len(tpl.html)
     )
     return TemplateOut(**asdict(tpl), removed=removed)
+
+
+@router.delete("/templates/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_template(
+    template_id: str, principal: Admin, db: DbSession, request: Request
+) -> None:
+    """Forget the template; the signatures already set in the mailboxes stay (use « Retirer »
+    first to take them out)."""
+    templates = await signatures.load_all(db)
+    tpl = next((t for t in templates if t.id == template_id), None)
+    if tpl is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "signature not found")
+    await signatures.save_all(db, [t for t in templates if t.id != template_id])
+    await _audit_template(db, principal, request, "signature.template_delete", tpl)
 
 
 @router.post("/preview", response_model=PreviewOut)
@@ -272,7 +331,11 @@ async def preview(body: PreviewIn, principal: Admin, db: DbSession) -> PreviewOu
 
 @router.post("/apply", response_model=ApplyOut, status_code=status.HTTP_202_ACCEPTED)
 async def apply(body: ApplyIn, principal: Admin, db: DbSession, request: Request) -> ApplyOut:
-    tpl = await signatures.load(db)
+    templates = await signatures.load_all(db)
+    tpl = next((t for t in templates if t.id == body.template_id), None)
+    if tpl is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "signature not found: save it first")
+    managed = sorted({t.name.strip() for t in templates})
     accounts, _ = await _targets(db, principal, body.target)
     if len(accounts) != body.expected:
         raise HTTPException(
@@ -310,6 +373,7 @@ async def apply(body: ApplyIn, principal: Admin, db: DbSession, request: Request
                 new=tpl.set_new,
                 reply=tpl.set_reply,
                 keep_personal=tpl.keep_personal,
+                managed=managed,  # set from here: never « a choice of the user »
             )
         row["payload"] = payload
         row["created_by"] = principal.user.id
@@ -322,6 +386,7 @@ async def apply(body: ApplyIn, principal: Admin, db: DbSession, request: Request
             .where(
                 AccountAction.action == "signature",
                 AccountAction.status == "pending",
+                AccountAction.payload["name"].astext == tpl.name,
                 AccountAction.account_id.in_(ids[start : start + 5000]),
             )
             .values(status="failed", error="superseded", done_at=now)

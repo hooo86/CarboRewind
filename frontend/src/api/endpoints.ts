@@ -9,6 +9,7 @@ import type {
   BulkRestoreRequest,
   BulkRestoreResult,
   OrgAssignResult,
+  OrgContact,
   OrgImportResult,
   OrgKind,
   OrgTree,
@@ -100,13 +101,15 @@ import type {
   User,
 } from "./types";
 
-/** The template without what the server added (the list of removed elements). */
+/** The template as the server takes it (no id, no list of removed elements). */
 function signatureBody(
   t: SignatureTemplate,
-): Omit<SignatureTemplate, "removed"> {
+): Omit<SignatureTemplate, "removed" | "id"> {
   return {
     name: t.name,
     html: t.html,
+    logo: t.logo,
+    logo_width: t.logo_width,
     set_new: t.set_new,
     set_reply: t.set_reply,
     keep_personal: t.keep_personal,
@@ -580,14 +583,20 @@ export const api = {
   ) =>
     request<ListMembersResult>("POST", `/api/lists/${id}/members/remove`, body),
   signatures: () => request<SignatureView>("GET", "/api/signatures"),
-  saveSignatureTemplate: (body: SignatureTemplate) => {
-    const template = signatureBody(body);
-    return request<SignatureTemplate>(
+  createSignatureTemplate: (body: SignatureTemplate) =>
+    request<SignatureTemplate>(
+      "POST",
+      "/api/signatures/templates",
+      signatureBody(body),
+    ),
+  saveSignatureTemplate: (body: SignatureTemplate) =>
+    request<SignatureTemplate>(
       "PUT",
-      "/api/signatures/template",
-      template,
-    );
-  },
+      `/api/signatures/templates/${body.id}`,
+      signatureBody(body),
+    ),
+  deleteSignatureTemplate: (id: string) =>
+    request<undefined>("DELETE", `/api/signatures/templates/${id}`),
   previewSignature: (
     template: SignatureTemplate,
     target: SignatureTarget,
@@ -601,6 +610,7 @@ export const api = {
     });
   },
   applySignature: (
+    templateId: string,
     target: SignatureTarget,
     op: "set" | "remove",
     expected: number,
@@ -608,7 +618,7 @@ export const api = {
     request<{ queued: number; too_long: number; batch: string }>(
       "POST",
       "/api/signatures/apply",
-      { target, op, expected },
+      { template_id: templateId, target, op, expected },
     ),
   orgUnits: () => request<OrgTree>("GET", "/api/org-units"),
   createOrgUnit: (body: {
@@ -624,6 +634,7 @@ export const api = {
       name?: string;
       kind?: OrgKind;
       parent_id?: string | null;
+      contact?: OrgContact;
     },
   ) => request<OrgUnit>("PATCH", `/api/org-units/${id}`, body),
   deleteOrgUnit: (id: string) =>

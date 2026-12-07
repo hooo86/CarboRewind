@@ -1507,6 +1507,13 @@ export interface ListMembersResult {
 export type OrgKind = "dg" | "dr" | "unit" | "antenna" | "other";
 
 /** A structure of the organisation (menu Structures). */
+export interface OrgContact {
+  phone: string;
+  fax: string;
+  address: string;
+  website: string;
+}
+
 export interface OrgUnit {
   id: string;
   code: string;
@@ -1514,6 +1521,8 @@ export interface OrgUnit {
   kind: OrgKind;
   parent_id: string | null;
   external_id: string | null;
+  /** Phone, fax, address, website (signatures); empty ones come from above. */
+  contact?: Partial<OrgContact>;
   /** Names of the structures above it, from the top. */
   path: string[];
   direct: number;
@@ -1544,8 +1553,13 @@ export interface OrgAssignResult {
 }
 
 export interface SignatureTemplate {
+  /** Empty for a template not saved yet. */
+  id: string;
   name: string;
   html: string;
+  /** https:// address or embedded data:image/…;base64,… */
+  logo: string;
+  logo_width: number;
   set_new: boolean;
   set_reply: boolean;
   keep_personal: boolean;
@@ -1570,7 +1584,7 @@ export interface SignatureRun {
 }
 
 export interface SignatureView {
-  template: SignatureTemplate;
+  templates: SignatureTemplate[];
   fields: { key: string; label: string }[];
   last: SignatureRun | null;
 }

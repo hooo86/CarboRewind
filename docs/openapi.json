@@ -3248,6 +3248,38 @@
         "title": "CodeIn",
         "type": "object"
       },
+      "Contact": {
+        "additionalProperties": false,
+        "description": "Contact details of a structure (signatures). Empty: taken from the structure above.",
+        "properties": {
+          "address": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Address",
+            "type": "string"
+          },
+          "fax": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Fax",
+            "type": "string"
+          },
+          "phone": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Phone",
+            "type": "string"
+          },
+          "website": {
+            "default": "",
+            "maxLength": 255,
+            "title": "Website",
+            "type": "string"
+          }
+        },
+        "title": "Contact",
+        "type": "object"
+      },
       "Dashboard": {
         "properties": {
           "accounts": {
@@ -6809,6 +6841,16 @@
             "title": "Code",
             "type": "string"
           },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "external_id": {
             "anyOf": [
               {
@@ -6864,6 +6906,13 @@
           "code": {
             "title": "Code",
             "type": "string"
+          },
+          "contact": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Contact",
+            "type": "object"
           },
           "direct": {
             "title": "Direct",
@@ -6951,6 +7000,16 @@
               }
             ],
             "title": "Code"
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contact"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "external_id": {
             "anyOf": [
@@ -9730,12 +9789,16 @@
               }
             ]
           },
-          "template": {
-            "$ref": "#/components/schemas/TemplateOut"
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/TemplateOut"
+            },
+            "title": "Templates",
+            "type": "array"
           }
         },
         "required": [
-          "template",
+          "templates",
           "fields",
           "last"
         ],
@@ -10757,6 +10820,19 @@
             "title": "Keep Personal",
             "type": "boolean"
           },
+          "logo": {
+            "default": "",
+            "maxLength": 400000,
+            "title": "Logo",
+            "type": "string"
+          },
+          "logo_width": {
+            "default": 110,
+            "maximum": 600.0,
+            "minimum": 16.0,
+            "title": "Logo Width",
+            "type": "integer"
+          },
           "max_length": {
             "default": 10240,
             "maximum": 1000000.0,
@@ -10797,10 +10873,27 @@
             "title": "Html",
             "type": "string"
           },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
           "keep_personal": {
             "default": true,
             "title": "Keep Personal",
             "type": "boolean"
+          },
+          "logo": {
+            "default": "",
+            "maxLength": 400000,
+            "title": "Logo",
+            "type": "string"
+          },
+          "logo_width": {
+            "default": 110,
+            "maximum": 600.0,
+            "minimum": 16.0,
+            "title": "Logo Width",
+            "type": "integer"
           },
           "max_length": {
             "default": 10240,
@@ -10835,7 +10928,8 @@
         },
         "required": [
           "name",
-          "html"
+          "html",
+          "id"
         ],
         "title": "TemplateOut",
         "type": "object"
@@ -12840,9 +12934,16 @@
           },
           "target": {
             "$ref": "#/components/schemas/Target"
+          },
+          "template_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Template Id",
+            "type": "string"
           }
         },
         "required": [
+          "template_id",
           "target",
           "expected"
         ],
@@ -21350,9 +21451,95 @@
         ]
       }
     },
-    "/api/signatures/template": {
+    "/api/signatures/templates": {
+      "post": {
+        "operationId": "create_template_api_signatures_templates_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Template",
+        "tags": [
+          "signatures"
+        ]
+      }
+    },
+    "/api/signatures/templates/{template_id}": {
+      "delete": {
+        "description": "Forget the template; the signatures already set in the mailboxes stay (use « Retirer »\nfirst to take them out).",
+        "operationId": "delete_template_api_signatures_templates__template_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Template",
+        "tags": [
+          "signatures"
+        ]
+      },
       "put": {
-        "operationId": "save_template_api_signatures_template_put",
+        "operationId": "save_template_api_signatures_templates__template_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

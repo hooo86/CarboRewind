@@ -785,7 +785,7 @@ export const resources = {
           "L'organisation des comptes : Direction Générale, Directions Régionales, unités et antennes. Chaque compte appartient à une structure au plus ; le menu Comptes propose une entrée par direction, et la liste des comptes se filtre par structure (la structure et tout ce qui est en dessous).",
         importTitle: "Importer ou ajouter des structures",
         importHelp:
-          "Fichier .xlsx ou .csv avec les colonnes Code, Nom, ID externe (facultatif), Parent (code ou nom de la structure parente) et Type (facultatif : DG, DR, Unité, Antenne). Sans Type, il est déduit du nom. Une structure est reconnue par son code : réimporter le fichier met à jour les noms et les rattachements.",
+          "Fichier .xlsx ou .csv avec les colonnes Code, Nom, ID externe (facultatif), Parent (code ou nom de la structure parente), Type (facultatif : DG, DR, Unité, Antenne) et, pour les signatures, Téléphone, Fax, Adresse, Site web (facultatifs). Sans Type, il est déduit du nom. Une structure est reconnue par son code : réimporter le fichier met à jour les noms et les rattachements.",
         file: "Fichier",
         imported:
           "{{created}} structure(s) créée(s), {{updated}} mise(s) à jour",
@@ -829,6 +829,20 @@ export const resources = {
         renamePrompt: "Nouveau nom de la structure",
         edit: "Modifier",
         editTitle: "Modifier « {{name}} »",
+        contact:
+          "Coordonnées (pour les signatures ; vide : celles de la structure au-dessus)",
+        contactField: {
+          phone: "Téléphone",
+          fax: "Fax",
+          address: "Adresse",
+          website: "Site web",
+        },
+        contactShort: {
+          phone: "Tél.",
+          fax: "Fax",
+          address: "Adr.",
+          website: "Web",
+        },
         saved: "Structure « {{name}} » enregistrée",
         deleteConfirm:
           "Supprimer la structure « {{name}} » ? Ses comptes deviennent sans structure (ils ne sont pas touchés).",
@@ -853,6 +867,24 @@ export const resources = {
         title: "Signatures",
         intro:
           "Une signature commune, remplie pour chaque boîte avec ses informations Carbonio (nom, fonction, service, téléphones, structure), posée sur toutes les boîtes, une liste, une structure ou des adresses choisies. L'agent l'écrit dans les préférences de chaque boîte (webmail Carbonio) dans les minutes qui suivent. Outlook et les téléphones gardent leur propre signature.",
+        pick: "Signature",
+        newFrom: "Nouvelle signature (copie de celle-ci)",
+        copyName: "{{name}} (copie)",
+        delete: "Supprimer",
+        deleteConfirm:
+          "Supprimer le modèle « {{name}} » ? Les signatures déjà posées dans les boîtes restent : retirez-les d'abord si besoin.",
+        deleted: "Modèle « {{name}} » supprimé.",
+        discard: "Abandonner les modifications non enregistrées ?",
+        logo: "Logo",
+        logoUrl: "Adresse de l'image (https)",
+        logoFile: "ou image à intégrer",
+        logoWidth: "Largeur (px)",
+        logoRemove: "Retirer le logo",
+        logoEmbedded: "image intégrée",
+        logoType: "Choisissez une image PNG, JPEG ou GIF.",
+        logoTooBig: "Image trop lourde : réduisez-la (300 Ko au plus).",
+        logoEmbeddedHelp:
+          "Image intégrée : {{count}} caractères ajoutés à chaque signature. Elle s'affiche dans le webmail Carbonio, mais Gmail et Outlook.com ne montrent pas les images intégrées. Pour les destinataires extérieurs, préférez une adresse https. Au-delà de 10 240 caractères, augmentez la taille maximale ci-dessous et dans Carbonio (voir la documentation).",
         template: "Modèle",
         name: "Nom de la signature (visible dans les préférences du webmail)",
         fields: "Champs",
@@ -862,7 +894,7 @@ export const resources = {
           "Pour qu'une ligne disparaisse quand le champ est vide, encadrez-la ainsi :",
         html: "Signature (HTML)",
         logoHelp:
-          "Logo : utilisez une image publiée sur votre site (https://…/logo.png). Une image collée dans la signature dépasse vite la taille maximale de Carbonio. Les scripts, les attributs d'événement et les liens autres que https, mailto et tel sont retirés à l'enregistrement.",
+          "Placez le champ Logo dans le HTML (le modèle par défaut le met à gauche). Les scripts, les attributs d'événement et les liens autres que https, mailto et tel sont retirés à l'enregistrement.",
         options: "Options",
         setNew: "Signature par défaut des nouveaux messages",
         setReply: "Signature par défaut des réponses et transferts",
@@ -946,6 +978,11 @@ export const resources = {
           country: "Pays",
           structure: "Structure",
           structure_path: "Structure (chemin complet)",
+          structure_phone: "Tél. de la structure",
+          structure_fax: "Fax de la structure",
+          structure_address: "Adresse de la structure",
+          structure_website: "Site web de la structure",
+          logo: "Logo",
         },
       },
       lists: {
@@ -3371,7 +3408,7 @@ export const resources = {
           "How accounts are organised: head office, regional directions, units and antennas. Each account belongs to at most one structure; the Accounts menu has one entry per direction, and the account list can be filtered by structure (the structure and everything below it).",
         importTitle: "Import or add structures",
         importHelp:
-          "An .xlsx or .csv file with the columns Code, Name, External ID (optional), Parent (code or name of the parent structure) and Type (optional: DG, DR, Unit, Antenna). Without a Type, it comes from the name. A structure is matched by its code: importing the file again updates names and parents.",
+          "An .xlsx or .csv file with the columns Code, Name, External ID (optional), Parent (code or name of the parent structure), Type (optional: DG, DR, Unit, Antenna) and, for the signatures, Téléphone, Fax, Adresse, Site web (optional). Without a Type, it comes from the name. A structure is matched by its code: importing the file again updates names and parents.",
         file: "File",
         imported: "{{created}} structure(s) created, {{updated}} updated",
         lineError: "line {{line}}: {{message}}",
@@ -3414,6 +3451,20 @@ export const resources = {
         renamePrompt: "New name of the structure",
         edit: "Edit",
         editTitle: 'Edit "{{name}}"',
+        contact:
+          "Contact details (for the signatures; empty: those of the structure above)",
+        contactField: {
+          phone: "Phone",
+          fax: "Fax",
+          address: "Address",
+          website: "Website",
+        },
+        contactShort: {
+          phone: "Tel.",
+          fax: "Fax",
+          address: "Addr.",
+          website: "Web",
+        },
         saved: 'Structure "{{name}}" saved',
         deleteConfirm:
           'Delete the structure "{{name}}"? Its accounts are left without a structure (they are not touched).',
@@ -3438,6 +3489,24 @@ export const resources = {
         title: "Signatures",
         intro:
           "One shared signature, filled for each mailbox with its Carbonio details (name, title, department, phones, structure), set on every mailbox, a list, a structure or chosen addresses. The agent writes it into each mailbox's preferences (Carbonio webmail) within minutes. Outlook and phones keep their own signature.",
+        pick: "Signature",
+        newFrom: "New signature (copy of this one)",
+        copyName: "{{name}} (copy)",
+        delete: "Delete",
+        deleteConfirm:
+          "Delete the template “{{name}}”? Signatures already set in the mailboxes stay: remove them first if needed.",
+        deleted: "Template “{{name}}” deleted.",
+        discard: "Discard the unsaved changes?",
+        logo: "Logo",
+        logoUrl: "Image address (https)",
+        logoFile: "or image to embed",
+        logoWidth: "Width (px)",
+        logoRemove: "Remove the logo",
+        logoEmbedded: "embedded image",
+        logoType: "Choose a PNG, JPEG or GIF image.",
+        logoTooBig: "Image too heavy: make it smaller (300 KB at most).",
+        logoEmbeddedHelp:
+          "Embedded image: {{count}} characters added to each signature. Carbonio webmail shows it, but Gmail and Outlook.com do not show embedded images. For outside recipients, prefer an https address. Beyond 10,240 characters, raise the maximum size below and in Carbonio (see the documentation).",
         template: "Template",
         name: "Signature name (shown in the webmail preferences)",
         fields: "Fields",
@@ -3447,7 +3516,7 @@ export const resources = {
           "To hide a line when the field is empty, wrap it like this:",
         html: "Signature (HTML)",
         logoHelp:
-          "Logo: use an image published on your website (https://…/logo.png). An image pasted into the signature quickly exceeds Carbonio's maximum size. Scripts, event attributes and links other than https, mailto and tel are removed on save.",
+          "Put the Logo field in the HTML (the default template puts it on the left). Scripts, event attributes and links other than https, mailto and tel are removed on save.",
         options: "Options",
         setNew: "Default signature for new messages",
         setReply: "Default signature for replies and forwards",
@@ -3530,6 +3599,11 @@ export const resources = {
           country: "Country",
           structure: "Structure",
           structure_path: "Structure (full path)",
+          structure_phone: "Structure phone",
+          structure_fax: "Structure fax",
+          structure_address: "Structure address",
+          structure_website: "Structure website",
+          logo: "Logo",
         },
       },
       lists: {

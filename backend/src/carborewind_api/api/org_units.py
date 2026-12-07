@@ -51,6 +51,16 @@ HEADERS = {
     "libelle": "name",
     "idexterne": "external_id",
     "externalid": "external_id",
+    "telephone": "phone",
+    "tel": "phone",
+    "phone": "phone",
+    "fax": "fax",
+    "adresse": "address",
+    "address": "address",
+    "siteweb": "website",
+    "site": "website",
+    "web": "website",
+    "website": "website",
     "parent": "parent",
     "codeparent": "parent",
     "parentcode": "parent",
@@ -87,6 +97,23 @@ def infer_kind(name: str) -> str:
     return "other"
 
 
+CONTACT_KEYS = ("phone", "fax", "address", "website")
+
+
+class Contact(BaseModel):
+    """Contact details of a structure (signatures). Empty: taken from the structure above."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    phone: str = Field(default="", max_length=100)
+    fax: str = Field(default="", max_length=100)
+    address: str = Field(default="", max_length=500)
+    website: str = Field(default="", max_length=255)
+
+    def stored(self) -> dict[str, str]:
+        return {k: v.strip() for k, v in self.model_dump().items() if v.strip()}
+
+
 class OrgUnitOut(BaseModel):
     id: uuid.UUID
     code: str
@@ -94,6 +121,7 @@ class OrgUnitOut(BaseModel):
     kind: str
     parent_id: uuid.UUID | None
     external_id: str | None
+    contact: dict[str, str] = Field(default_factory=dict)
     path: list[str]
     # Accounts in this structure itself, and in it and everything below it.
     direct: int
@@ -161,6 +189,7 @@ async def _tree(db: DbSession, principal: Principal) -> OrgTree:
                 kind=u.kind,
                 parent_id=u.parent_id,
                 external_id=u.external_id,
+                contact={k: str(v) for k, v in (u.contact or {}).items() if k in CONTACT_KEYS},
                 path=path,
                 direct=direct.get(u.id, 0),
                 total=total[u.id],
@@ -232,6 +261,7 @@ class OrgUnitIn(BaseModel):
     kind: str | None = Field(default=None, pattern=KIND_PATTERN)
     parent_id: uuid.UUID | None = None
     external_id: str | None = Field(default=None, max_length=255)
+    contact: Contact | None = None
 
 
 @router.post("", response_model=OrgUnitOut, status_code=status.HTTP_201_CREATED)
@@ -246,6 +276,7 @@ async def create_unit(
         kind=body.kind or infer_kind(body.name),
         parent_id=body.parent_id,
         external_id=(body.external_id or "").strip() or None,
+        contact=body.contact.stored() if body.contact else {},
     )
     db.add(row)
     await _flush(db)
@@ -262,6 +293,7 @@ class OrgUnitPatch(BaseModel):
     # Explicit null moves the structure to the top.
     parent_id: uuid.UUID | None = None
     external_id: str | None = Field(default=None, max_length=255)
+    contact: Contact | None = None
 
 
 @router.patch("/{unit_id}", response_model=OrgUnitOut)
@@ -282,6 +314,9 @@ async def update_unit(
             changes[name] = value.strip()
     if body.external_id is not None:
         row.external_id = body.external_id.strip() or None
+    if body.contact is not None and body.contact.stored() != (row.contact or {}):
+        row.contact = body.contact.stored()
+        changes["contact"] = row.contact
     await _flush(db)
     await _audit(db, principal, request, "org_unit.update", row, changes=changes)
     return next(u for u in (await _tree(db, principal)).units if u.id == row.id)
@@ -374,10 +409,17 @@ async def import_units(principal: Editor, db: DbSession, request: Request) -> Im
         kind_text = fields.get("kind", "")
         kind = KIND_WORDS[norm_header(kind_text)] if kind_text else infer_kind(fields["name"])
         external = (fields.get("external_id") or "")[:255] or None
+        contact = {
+            k: fields[k][: 500 if k == "address" else 255] for k in CONTACT_KEYS if fields.get(k)
+        }
         unit = existing.get(fields["code"])
         if unit is None:
             unit = OrgUnit(
-                code=fields["code"], name=fields["name"], kind=kind, external_id=external
+                code=fields["code"],
+                name=fields["name"],
+                kind=kind,
+                external_id=external,
+                contact=contact,
             )
             db.add(unit)
             existing[unit.code] = unit
@@ -388,6 +430,9 @@ async def import_units(principal: Editor, db: DbSession, request: Request) -> Im
             changed.add(unit.code)
         if external is not None and external != unit.external_id:
             unit.external_id = external
+            changed.add(unit.code)
+        if contact and {**(unit.contact or {}), **contact} != (unit.contact or {}):
+            unit.contact = {**(unit.contact or {}), **contact}  # a blank cell keeps the value
             changed.add(unit.code)
     await db.flush()
 

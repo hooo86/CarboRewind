@@ -4,7 +4,13 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
-import type { OrgAssignResult, OrgKind, OrgTree, OrgUnit } from "../api/types";
+import type {
+  OrgAssignResult,
+  OrgContact,
+  OrgKind,
+  OrgTree,
+  OrgUnit,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { LoadView, errorMessage, useLoad } from "../components/common";
 import { NoticeBar, type Notice } from "../components/notices";
@@ -136,23 +142,51 @@ function MoveForm({
 }
 
 /** Change the code, the name and the type of a structure. */
+const CONTACT_KEYS = ["phone", "fax", "address", "website"] as const;
+
+/** « Tél. 021… · Fax 021… · Adresse » under the name of a structure. */
+function contactLine(
+  contact: Partial<OrgContact> | undefined,
+  t: (k: string) => string,
+): string {
+  return CONTACT_KEYS.filter((k) => contact?.[k])
+    .map((k) => `${t(`org.contactShort.${k}`)} ${contact?.[k] ?? ""}`)
+    .join(" · ");
+}
+
 function EditForm({
   unit,
   onSave,
   onCancel,
 }: {
   unit: OrgUnit;
-  onSave: (changes: { code?: string; name?: string; kind?: OrgKind }) => void;
+  onSave: (changes: {
+    code?: string;
+    name?: string;
+    kind?: OrgKind;
+    contact?: OrgContact;
+  }) => void;
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
   const [code, setCode] = useState(unit.code);
   const [name, setName] = useState(unit.name);
   const [kind, setKind] = useState<OrgKind>(unit.kind);
+  const initial: OrgContact = {
+    phone: unit.contact?.phone ?? "",
+    fax: unit.contact?.fax ?? "",
+    address: unit.contact?.address ?? "",
+    website: unit.contact?.website ?? "",
+  };
+  const [contact, setContact] = useState<OrgContact>(initial);
+  const contactChanged = CONTACT_KEYS.some(
+    (k) => contact[k].trim() !== initial[k],
+  );
   const changes = {
     ...(code.trim() !== unit.code ? { code: code.trim() } : {}),
     ...(name.trim() !== unit.name ? { name: name.trim() } : {}),
     ...(kind !== unit.kind ? { kind } : {}),
+    ...(contactChanged ? { contact } : {}),
   };
   return (
     <form
@@ -194,6 +228,19 @@ function EditForm({
           ))}
         </select>
       </label>
+      <fieldset className="row grow contact-fields">
+        <legend className="small">{t("org.contact")}</legend>
+        {CONTACT_KEYS.map((k) => (
+          <label key={k} className={k === "address" ? "grow" : undefined}>
+            {t(`org.contactField.${k}`)}
+            <input
+              value={contact[k]}
+              maxLength={k === "address" ? 500 : 255}
+              onChange={(e) => setContact({ ...contact, [k]: e.target.value })}
+            />
+          </label>
+        ))}
+      </fieldset>
       <button
         type="submit"
         disabled={
@@ -422,6 +469,14 @@ export function OrgUnitsPage() {
                                 {" "}
                                 <span className="badge warn">
                                   {t("org.needsParent")}
+                                </span>
+                              </>
+                            )}
+                            {contactLine(u.contact, t) && (
+                              <>
+                                <br />
+                                <span className="muted small">
+                                  {contactLine(u.contact, t)}
                                 </span>
                               </>
                             )}

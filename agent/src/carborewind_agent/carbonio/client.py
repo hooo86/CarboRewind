@@ -513,12 +513,15 @@ class CarbonioClient:
         self, account_id: str, name: str, html: str, text: str, sig_id: str | None = None
     ) -> str:
         """Create (``CreateSignatureRequest``) or replace (``ModifySignatureRequest``) a
-        signature with an HTML and a plain-text version; returns its id."""
+        signature with an HTML and a plain-text version; returns its id.
+
+        The HTML version comes first: Carbonio's web client inserts the first content of a
+        signature, and with the text first it showed the whole signature on one line."""
         signature: dict[str, Any] = {
             "name": name,
             "content": [
-                {"type": "text/plain", "_content": text},
                 {"type": "text/html", "_content": html},
+                {"type": "text/plain", "_content": text},
             ],
         }
         if sig_id:

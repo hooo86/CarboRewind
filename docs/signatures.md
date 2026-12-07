@@ -1,6 +1,7 @@
 # Signatures (menu Signatures)
 
-Une **signature commune** posée sur beaucoup de boîtes à la fois. Elle est remplie pour chaque
+Une ou **plusieurs signatures communes** (par exemple « Signature officielle » et « Signature
+courte »), chacune posée sur beaucoup de boîtes à la fois. Elle est remplie pour chaque
 boîte avec ses informations Carbonio : nom, fonction, service, téléphones, adresse, structure.
 L'agent l'écrit dans les préférences de chaque boîte, comme si l'utilisateur l'avait créée
 lui-même dans le webmail. Réservé aux administrateurs globaux.
@@ -13,6 +14,15 @@ Ce que la signature couvre :
   une mention obligatoire sur **tous** les messages sortants, utilisez en plus le pied de message
   ajouté par le serveur Carbonio (`zimbraDomainMandatoryMailSignatureEnabled` et
   `zimbraAmavisDomainDisclaimerText`).
+
+## Plusieurs signatures
+
+La liste en haut de la page montre les signatures enregistrées (50 au plus). Choisissez-en une
+pour la modifier ; **Nouvelle signature (copie de celle-ci)** en crée une autre à partir de la
+signature affichée, **Supprimer** l'efface de CarboRewind (pas des boîtes : utilisez d'abord
+« Retirer cette signature »). Deux signatures ne peuvent pas porter le même nom. Sur une boîte,
+chaque signature est une entrée distincte des préférences : poser la signature courte ne
+supprime pas la signature officielle.
 
 ## Écrire le modèle
 
@@ -29,7 +39,10 @@ Ce que la signature couvre :
 Champs disponibles : `display_name` (nom affiché, ou prénom + nom, ou partie avant le @),
 `first_name`, `last_name`, `email`, `title` (fonction), `company`, `department` (service),
 `phone`, `mobile`, `street`, `postal_code`, `city`, `state` (wilaya), `country`, `structure`
-(la structure du compte, menu Structures) et `structure_path` (DG / DR / unité). Les valeurs
+(la structure du compte, menu Structures), `structure_path` (DG / DR / unité),
+`structure_phone`, `structure_fax`, `structure_address`, `structure_website` (coordonnées
+saisies dans **Structures → Modifier** ou importées ; une structure sans coordonnées prend
+celles de sa structure parente) et `logo`. Les valeurs
 viennent de l'inventaire Carbonio : corrigez-les dans la console d'administration de Carbonio,
 puis attendez le prochain inventaire. Chaque valeur est échappée (un `<` dans un nom ne casse
 pas le HTML).
@@ -39,9 +52,18 @@ Le HTML est **nettoyé à l'enregistrement** : seules les balises de mise en for
 d'événement (`onclick`…), les styles avec `url(…)` et les liens autres que `https:`, `mailto:`
 et `tel:` sont retirés, et la page affiche ce qui a été retiré.
 
-**Logo** : utilisez une image publiée sur votre site, par exemple
-`<img src="https://www.lnhc.dz/logo.png" alt="LNHC" width="120">`. Une image collée dans la
-signature (en base64) dépasse vite la taille maximale de Carbonio.
+Le modèle proposé par défaut est un tableau : logo à gauche ; à droite le nom en gras, la
+fonction en brun, puis Fax / Tél. / Mob., Web et e-mail, Adresse (libellés gris). Le
+téléphone de la boîte est remplacé par celui de la structure quand il est vide.
+
+### Logo
+
+Cadre **Logo** de la signature : indiquez l'**adresse https** d'une image publiée sur votre
+site (recommandé, par exemple `https://www.lnhc-dz.com/logo.png`) ou **téléversez** une image
+PNG, JPEG ou GIF (environ 300 Ko au plus), et sa largeur en pixels. Le champ `{{logo}}` du
+modèle est remplacé par l'image. Une image téléversée est intégrée à la signature : elle
+compte dans la taille maximale de Carbonio, et certains webmails (Gmail notamment) n'affichent
+pas les images intégrées. Préférez une adresse https.
 
 ### Options
 
@@ -69,7 +91,8 @@ signature (en base64) dépasse vite la taille maximale de Carbonio.
 et, si elle était la signature par défaut, laisse la boîte sans signature par défaut. Les
 signatures personnelles ne sont jamais touchées.
 
-Une nouvelle application remplace les actions encore en attente pour les mêmes boîtes.
+Une nouvelle application remplace les actions encore en attente pour les mêmes boîtes et la
+même signature ; les actions d'une autre signature ne sont pas annulées.
 L'application est tracée dans le journal d'audit (`signature.set`, `signature.remove`,
 `signature.template`).
 
@@ -84,7 +107,9 @@ Pour chaque boîte, l'agent agit au nom de la boîte (`DelegateAuthRequest`) :
 
 1. `GetSignaturesRequest` : une signature du même nom (sans tenir compte des majuscules) est
    **remplacée** (`ModifySignatureRequest`), sinon elle est créée (`CreateSignatureRequest`),
-   avec une version HTML et une version texte ;
+   avec une version HTML puis une version texte. L'ordre compte : Carbonio insère dans les
+   messages le **premier** contenu de la signature (avant la version 2 de cette page, la
+   version texte venait en premier, d'où une signature sur une seule ligne et sans logo) ;
 2. `GetPrefsRequest` puis `ModifyPrefsRequest` : signature par défaut des nouveaux messages et
    des réponses, selon les options.
 

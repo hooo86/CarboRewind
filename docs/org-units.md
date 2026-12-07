@@ -35,8 +35,13 @@ ligne :
 | ID externe | non | |
 | Parent (ou Code parent, Rattachement) | non | code — ou nom — de la structure parente, dans le fichier ou déjà connue ; vide = inchangé |
 | Type (ou Niveau) | non | DG, DR, Unité, Antenne, Autre ; sans type il se déduit du nom (« Direction Générale », « Direction Régionale … », « Unité … », « Antenne … ») |
+| Téléphone (ou Tél, Phone) | non | coordonnées de la structure, reprises dans les signatures |
+| Fax | non | |
+| Adresse (ou Address) | non | |
+| Site web (ou Site, Web, Website) | non | par exemple `www.lnhc-dz.com` |
 
-Réimporter le fichier met à jour les noms, types et rattachements ; rien n'est supprimé. Les
+Réimporter le fichier met à jour les noms, types, rattachements et coordonnées ; rien n'est
+supprimé, et une cellule de coordonnée vide garde la valeur déjà enregistrée. Les
 lignes en erreur (code manquant ou répété, parent inconnu, parent qui ferait une boucle) sont
 signalées avec leur numéro ; les autres sont appliquées.
 
@@ -53,7 +58,12 @@ domaine du compte (`policies:manage`) ; modifier l'arbre demande `settings:manag
 ## Modifier une structure
 
 Page **Structures**, bouton **Modifier** sur la ligne. On peut changer le **code**, le **nom** et
-le **type** (DG, DR, unité, antenne, autre). Le bouton **Déplacer** change le parent.
+le **type** (DG, DR, unité, antenne, autre), ainsi que les **coordonnées** : téléphone, fax,
+adresse et site web (migration 0033, colonne `org_units.contact`). Elles s'affichent sous le nom
+de la structure et alimentent les champs `structure_phone`, `structure_fax`,
+`structure_address` et `structure_website` des signatures. Une structure sans coordonnées
+reprend celles de sa structure parente la plus proche (une antenne hérite de sa DR, une DR de
+la DG). Le bouton **Déplacer** change le parent.
 
 ## Filtrer
 

@@ -57,7 +57,11 @@ def apply_signature(carbonio: CarbonioClient, account_id: str, spec: dict[str, A
     sig_id = carbonio.save_signature(
         account_id, name, body, text, str(mine["id"]) if mine else None
     )
-    others = {str(x["id"]) for x in signatures} - {sig_id}
+    # The user's own signatures: not this one, nor another one set from CarboRewind.
+    managed = {str(n).strip().lower() for n in spec.get("managed") or []}
+    others = {
+        str(x["id"]) for x in signatures if str(x.get("name", "")).strip().lower() not in managed
+    } - {sig_id}
     change: dict[str, str] = {}
     kept: list[str] = []
     for pref, label in ((DEFAULT_NEW, "new"), (DEFAULT_REPLY, "reply")):

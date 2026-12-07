@@ -17,6 +17,18 @@ import { parseAddresses } from "./ListsPage";
 
 const marker = (key: string) => `{{${key}}}`;
 
+const EMPTY: SignatureTemplate = {
+  id: "",
+  name: "Signature",
+  html: "<p><b>{{display_name}}</b></p>",
+  logo: "",
+  logo_width: 110,
+  set_new: true,
+  set_reply: true,
+  keep_personal: true,
+  max_length: 10240,
+};
+
 /** Menu Signatures: one signature, filled per mailbox, set on many mailboxes at once. */
 export function SignaturesPage() {
   const { t } = useTranslation();
@@ -34,8 +46,11 @@ export function SignaturesPage() {
 
 function Editor({ view, reload }: { view: SignatureView; reload: () => void }) {
   const { t, i18n } = useTranslation();
-  const [tpl, setTpl] = useState<SignatureTemplate>(view.template);
-  const [saved, setSaved] = useState(true);
+  const [templates, setTemplates] = useState<SignatureTemplate[]>(
+    view.templates,
+  );
+  const [tpl, setTpl] = useState<SignatureTemplate>(view.templates[0] ?? EMPTY);
+  const [saved, setSaved] = useState(view.templates.length > 0);
   const [target, setTarget] = useState<SignatureTarget>({ mode: "all" });
   const [pasted, setPasted] = useState("");
   const [sampleEmail, setSampleEmail] = useState("");
@@ -77,10 +92,62 @@ function Editor({ view, reload }: { view: SignatureView; reload: () => void }) {
       text: t("error", { message: errorMessage(err) }),
     });
 
-  const save = async (): Promise<boolean> => {
+  const pick = (next: SignatureTemplate) => {
+    if (!saved && !window.confirm(t("signatures.discard"))) return;
+    setTpl(next);
+    setSaved(Boolean(next.id));
+    setPreview(null);
+    setNotice(null);
+  };
+
+  const remove = async () => {
+    if (!window.confirm(t("signatures.deleteConfirm", { name: tpl.name })))
+      return;
     try {
-      const out = await api.saveSignatureTemplate(tpl);
+      if (tpl.id) await api.deleteSignatureTemplate(tpl.id);
+      const rest = templates.filter((x) => x.id !== tpl.id);
+      setTemplates(rest);
+      setTpl(rest[0] ?? EMPTY);
+      setSaved(rest.length > 0);
+      setPreview(null);
+      setNotice({
+        kind: "ok",
+        text: t("signatures.deleted", { name: tpl.name }),
+      });
+    } catch (err) {
+      fail(err);
+    }
+  };
+
+  const loadLogo = (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|gif)$/.test(file.type)) {
+      setNotice({ kind: "error", text: t("signatures.logoType") });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = String(reader.result ?? "");
+      if (value.length > 400000) {
+        setNotice({ kind: "error", text: t("signatures.logoTooBig") });
+        return;
+      }
+      change({ logo: value });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const save = async (): Promise<SignatureTemplate | null> => {
+    try {
+      const out = tpl.id
+        ? await api.saveSignatureTemplate(tpl)
+        : await api.createSignatureTemplate(tpl);
       setTpl(out);
+      setTemplates((old) =>
+        old.some((x) => x.id === out.id)
+          ? old.map((x) => (x.id === out.id ? out : x))
+          : [...old, out],
+      );
       setSaved(true);
       setNotice({
         kind: out.removed?.length ? "error" : "ok",
@@ -88,10 +155,10 @@ function Editor({ view, reload }: { view: SignatureView; reload: () => void }) {
           ? t("signatures.cleaned", { list: out.removed.join(", ") })
           : t("signatures.saved"),
       });
-      return true;
+      return out;
     } catch (err) {
       fail(err);
-      return false;
+      return null;
     }
   };
 
@@ -117,8 +184,14 @@ function Editor({ view, reload }: { view: SignatureView; reload: () => void }) {
     if (!window.confirm(question)) return;
     setBusy(true);
     try {
-      if (!saved && !(await save())) return;
-      const out = await api.applySignature(fullTarget(), op, preview.count);
+      const current = saved ? tpl : await save();
+      if (!current) return;
+      const out = await api.applySignature(
+        current.id,
+        fullTarget(),
+        op,
+        preview.count,
+      );
       setNotice({
         kind: out.too_long ? "error" : "ok",
         text:
@@ -148,6 +221,47 @@ function Editor({ view, reload }: { view: SignatureView; reload: () => void }) {
 
       <section className="card stack" aria-labelledby="sig-template">
         <h2 id="sig-template">{t("signatures.template")}</h2>
+        <div className="row" style={{ flexWrap: "wrap", alignItems: "end" }}>
+          <label className="grow">
+            {t("signatures.pick")}
+            <select
+              value={tpl.id}
+              onChange={(e) => {
+                const next = templates.find((x) => x.id === e.target.value);
+                if (next) pick(next);
+              }}
+            >
+              {!tpl.id && <option value="">{tpl.name}</option>}
+              {templates.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() =>
+              pick({
+                ...tpl,
+                id: "",
+                removed: [],
+                name: t("signatures.copyName", { name: tpl.name }),
+              })
+            }
+          >
+            {t("signatures.newFrom")}
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={busy}
+            onClick={() => void remove()}
+          >
+            {t("signatures.delete")}
+          </button>
+        </div>
         <label>
           {t("signatures.name")}
           <input
@@ -187,7 +301,69 @@ function Editor({ view, reload }: { view: SignatureView; reload: () => void }) {
             onChange={(e) => change({ html: e.target.value })}
           />
         </label>
-        <p className="muted small">{t("signatures.logoHelp")}</p>
+        <fieldset className="stack">
+          <legend>{t("signatures.logo")}</legend>
+          <div className="row" style={{ flexWrap: "wrap", alignItems: "end" }}>
+            <label className="grow">
+              {t("signatures.logoUrl")}
+              <input
+                value={tpl.logo.startsWith("data:") ? "" : tpl.logo}
+                placeholder={
+                  tpl.logo.startsWith("data:")
+                    ? t("signatures.logoEmbedded")
+                    : "https://www.lnhc-dz.com/logo.png"
+                }
+                onChange={(e) => change({ logo: e.target.value.trim() })}
+              />
+            </label>
+            <label>
+              {t("signatures.logoFile")}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/gif"
+                onChange={(e) => loadLogo(e.target.files?.[0])}
+              />
+            </label>
+            <label>
+              {t("signatures.logoWidth")}
+              <input
+                type="number"
+                min={16}
+                max={600}
+                style={{ width: "6rem" }}
+                value={tpl.logo_width}
+                onChange={(e) =>
+                  change({ logo_width: Number(e.target.value) || 110 })
+                }
+              />
+            </label>
+            {tpl.logo && (
+              <button
+                type="button"
+                className="link small"
+                onClick={() => change({ logo: "" })}
+              >
+                {t("signatures.logoRemove")}
+              </button>
+            )}
+          </div>
+          {tpl.logo && (
+            <img
+              src={tpl.logo}
+              alt={t("signatures.logo")}
+              width={tpl.logo_width}
+              style={{ background: "#ffffff", padding: 4, borderRadius: 4 }}
+            />
+          )}
+          {tpl.logo.startsWith("data:") && (
+            <p className="alert error small">
+              {t("signatures.logoEmbeddedHelp", {
+                count: tpl.logo.length,
+              })}
+            </p>
+          )}
+          <p className="muted small">{t("signatures.logoHelp")}</p>
+        </fieldset>
         <fieldset className="stack">
           <legend>{t("signatures.options")}</legend>
           <label className="inline">

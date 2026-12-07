@@ -519,3 +519,31 @@ def test_monitor_sets_and_removes_signatures(setup: tuple[Any, ...]) -> None:
     assert done["/account-actions/s6/done"] == {"error": None, "note": "removed"}
     assert list(ben.signatures) == ["own"] and ben.prefs == {}
     assert done["/account-actions/s7/done"]["note"] == "no signature of that name"
+
+
+def test_signature_html_first_and_managed_signatures(setup: tuple[Any, ...]) -> None:
+    monitor, server, fake, _log = setup
+    ana = next(m for m in fake.mailboxes.values() if m.name == "ana@lnhc.dz")
+    # A short signature already set from CarboRewind is the default for replies.
+    ana.signatures["short"] = {"name": "Courte", "html": "<p>A</p>", "text": "A"}
+    ana.prefs["zimbraPrefForwardReplySignatureId"] = "short"
+    seen: list[list[str]] = []
+    original = fake._CreateSignatureRequest
+
+    def spy(body: dict[str, Any], token: str | None, admin: bool) -> Any:
+        seen.append([c["type"] for c in body["signature"]["content"]])
+        return original(body, token, admin)
+
+    fake._CreateSignatureRequest = spy  # type: ignore[method-assign]
+    server.actions = [
+        {"id": "m1", "action": "signature", "carbonio_id": ana.id, "email": ana.name,
+         "signature": {"op": "set", "name": "Longue", "html": "<p>L</p>", "text": "L",
+                       "new": True, "reply": True, "keep_personal": True,
+                       "managed": ["Longue", "Courte"]}},
+    ]  # fmt: skip
+    monitor.tick(NOW)
+    assert seen == [["text/html", "text/plain"]]
+    done = {p: b for p, b in server.calls if p == "/account-actions/m1/done"}
+    assert done["/account-actions/m1/done"] == {"error": None, "note": "created"}
+    long_id = next(k for k, v in ana.signatures.items() if v["name"] == "Longue")
+    assert ana.prefs["zimbraPrefForwardReplySignatureId"] == long_id

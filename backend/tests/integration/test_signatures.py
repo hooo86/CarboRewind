@@ -39,8 +39,10 @@ def test_signature_template_preview_apply(api: TestClient, engine: Engine) -> No
         },
     )
     view = api.get("/api/signatures", headers=h).json()
-    assert view["last"] is None and view["template"]["max_length"] == 10240
+    assert view["last"] is None and len(view["templates"]) == 1  # the default one
+    assert view["templates"][0]["max_length"] == 10240
     assert {"key": "title", "label": "Fonction"} in view["fields"]
+    assert {"key": "structure_fax", "label": "Fax de la structure"} in view["fields"]
 
     template = {
         "name": "Signature LNHC",
@@ -51,10 +53,25 @@ def test_signature_template_preview_apply(api: TestClient, engine: Engine) -> No
         "keep_personal": True,
         "max_length": 10240,
     }
-    bad = api.put("/api/signatures/template", json={**template, "html": "{{poste}}"}, headers=h)
+    new = "/api/signatures/templates"
+    bad = api.post(new, json={**template, "html": "{{poste}}"}, headers=h)
     assert bad.status_code == 422 and "{{poste}}" in bad.json()["detail"]
-    saved = api.put("/api/signatures/template", json=template, headers=h).json()
+    bad = api.post(new, json={**template, "logo": "javascript:alert(1)"}, headers=h)
+    assert bad.status_code == 422
+    saved = api.post(new, json=template, headers=h).json()
     assert "<script>" in saved["removed"] and "onclick" not in saved["html"]
+    tid = saved["id"]
+    assert api.post(new, json=template, headers=h).status_code == 409  # same name
+    short = api.post(
+        new, json={**template, "name": "Courte", "html": "<p>{{first_name}}</p>"}, headers=h
+    ).json()
+    view = api.get("/api/signatures", headers=h).json()
+    assert [t["name"] for t in view["templates"]] == [
+        "Signature officielle",
+        "Signature LNHC",
+        "Courte",
+    ]
+    assert api.delete(f"{new}/{view['templates'][0]['id']}", headers=h).status_code == 204
 
     target = {"mode": "emails", "emails": [ana, ben, spam, f"nobody{tag}@lnhc.dz"]}
     pv = api.post(
@@ -71,9 +88,10 @@ def test_signature_template_preview_apply(api: TestClient, engine: Engine) -> No
     assert pv["samples"][1]["text"] == "Ana Bel\nIngénieure\nTél. : 021 11 22 33"
     assert pv["samples"][0]["text"] == f"ben{tag}"
 
-    stale = api.post("/api/signatures/apply", json={"target": target, "expected": 5}, headers=h)
+    go = {"template_id": tid, "target": target}
+    stale = api.post("/api/signatures/apply", json={**go, "expected": 5}, headers=h)
     assert stale.status_code == 409
-    r = api.post("/api/signatures/apply", json={"target": target, "expected": 2}, headers=h)
+    r = api.post("/api/signatures/apply", json={**go, "expected": 2}, headers=h)
     assert r.status_code == 202 and r.json()["queued"] == 2
 
     actions = agent.post("/mail-stats", {"hours": []}).json()["actions"]
@@ -83,6 +101,7 @@ def test_signature_template_preview_apply(api: TestClient, engine: Engine) -> No
     assert sig["op"] == "set" and sig["name"] == "Signature LNHC"
     assert sig["new"] is True and sig["reply"] is False and sig["keep_personal"] is True
     assert "batch" not in sig and "Ingénieure" in sig["html"]
+    assert sig["managed"] == ["Courte", "Signature LNHC"]
 
     assert (
         agent.post(f"/account-actions/{mine[ana]['id']}/done", {"note": "kept personal default"})
@@ -100,24 +119,38 @@ def test_signature_template_preview_apply(api: TestClient, engine: Engine) -> No
 
     # A second run replaces what still waits; a too long signature is refused at once.
     api.put(
-        "/api/signatures/template",
+        f"{new}/{tid}",
         json={**template, "html": "<p>" + "x" * 150 + "</p>", "max_length": 100},
+        headers=h,
+    )
+    # The short one, applied meanwhile, does not cancel the other signature waiting.
+    one = {"mode": "emails", "emails": [ana]}
+    api.post(
+        "/api/signatures/apply",
+        json={"template_id": short["id"], "target": one, "expected": 1},
         headers=h,
     )
     r = api.post(
         "/api/signatures/apply",
-        json={"target": {"mode": "emails", "emails": [ana]}, "expected": 1},
+        json={"template_id": tid, "target": one, "expected": 1},
         headers=h,
     ).json()
     assert r == {"queued": 0, "too_long": 1, "batch": r["batch"]}
     rm = api.post(
         "/api/signatures/apply",
-        json={"target": {"mode": "emails", "emails": [ana, ben]}, "op": "remove", "expected": 2},
+        json={
+            "template_id": tid,
+            "target": {"mode": "emails", "emails": [ana, ben]},
+            "op": "remove",
+            "expected": 2,
+        },
         headers=h,
     )
     assert rm.status_code == 202
     actions = agent.post("/mail-stats", {"hours": []}).json()["actions"]
-    removes = [a for a in actions if a["action"] == "signature"]
-    assert {a["signature"]["op"] for a in removes} == {"remove"} and len(removes) == 2
+    sigs = [a for a in actions if a["action"] == "signature"]
+    removes = [a for a in sigs if a["signature"]["op"] == "remove"]
+    assert len(removes) == 2 and {a["signature"]["name"] for a in removes} == {"Signature LNHC"}
+    assert [a["signature"]["name"] for a in sigs if a["signature"]["op"] == "set"] == ["Courte"]
     # Leave no active agent behind (other tests count the active agents).
     assert api.post(f"/api/agents/{agent.id}/revoke", headers=h).status_code == 200

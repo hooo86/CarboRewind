@@ -45,8 +45,16 @@ def test_render_sections_escape_and_text() -> None:
 
 
 def test_account_values_with_structure() -> None:
-    dg = OrgUnit(id=uuid.uuid4(), code="DG", name="Direction générale", parent_id=None)
-    dr = OrgUnit(id=uuid.uuid4(), code="DR", name="DR Alger", parent_id=dg.id)
+    dg = OrgUnit(
+        id=uuid.uuid4(),
+        code="DG",
+        name="Direction générale",
+        parent_id=None,
+        contact={"fax": "028 99 62 60", "website": "https://www.lnhc-dz.com/", "address": "Alger"},
+    )
+    dr = OrgUnit(
+        id=uuid.uuid4(), code="DR", name="DR Alger", parent_id=dg.id, contact={"address": "Gué"}
+    )
     acc = Account(
         email="ben@lnhc.dz",
         first_name="Ben",
@@ -59,10 +67,22 @@ def test_account_values_with_structure() -> None:
     assert values["phone"] == "021 00 00 00"
     assert values["structure"] == "DR Alger"
     assert values["structure_path"] == "Direction générale / DR Alger"
-    tpl = signatures.Template()
+    # The nearest structure that has it: own address, fax and website of the DG.
+    assert values["structure_address"] == "Gué"
+    assert values["structure_fax"] == "028 99 62 60"
+    assert values["structure_website"] == "www.lnhc-dz.com"
+    tpl = signatures.Template(logo="https://lnhc.dz/logo.png", logo_width=90)
     r = signatures.for_account(tpl, acc, {dg.id: dg, dr.id: dr})
-    assert "Ingénieur" in r.html and "Mobile" not in r.html
+    assert "Ingénieur" in r.html and "Mob." not in r.html
+    assert '<img src="https://lnhc.dz/logo.png" alt="Logo" width="90"' in r.html
+    assert '<a href="https://www.lnhc-dz.com"' in r.html and "Fax.</span> 028 99 62 60" in r.html
     assert r.text.splitlines()[0] == "Ben Ali"
+    assert "Adresse. Gué" in r.text
+    no_logo = signatures.for_account(signatures.Template(), acc, {dg.id: dg, dr.id: dr})
+    assert "<img" not in no_logo.html and "padding-right: 16px" not in no_logo.html
+    assert signatures.valid_logo("data:image/png;base64,iVBORw0KGgo=")
+    assert not signatures.valid_logo("http://insecure/logo.png")
+    assert not signatures.valid_logo('https://x/a.png" onerror="x')
     assert signatures.SYSTEM.search("spam.abc@lnhc.dz")
     assert signatures.SYSTEM.search("galsync.x@lnhc.dz")
     assert not signatures.SYSTEM.search("hamid@lnhc.dz")

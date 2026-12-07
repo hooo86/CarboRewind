@@ -90,6 +90,30 @@ def test_org_units(
     antenna = next(u for u in r["tree"]["units"] if u["code"] == f"{p}36")
     assert antenna["parent_id"] == unit["id"] and not antenna["needs_parent"]
 
+    # Contact details (signatures): from the file, then edited; a blank cell keeps them.
+    contact = _xlsx(
+        [["Code", "Nom", "Téléphone", "Fax", "Adresse", "Site web"],
+         [f"{p}4", f"Direction Régionale Centre {p}", "021 00", "021 01", "Blida", "lnhc.dz"]]
+    )  # fmt: skip
+    r = admin.post("/api/org-units/import", content=contact, headers=h).json()
+    dr = next(u for u in r["tree"]["units"] if u["code"] == f"{p}4")
+    assert dr["contact"] == {
+        "phone": "021 00",
+        "fax": "021 01",
+        "address": "Blida",
+        "website": "lnhc.dz",
+    }
+    r = admin.patch(
+        f"/api/org-units/{dr['id']}",
+        json={"contact": {"phone": " 021 99 ", "fax": "", "address": "Blida", "website": ""}},
+        headers=h,
+    )
+    assert r.json()["contact"] == {"phone": "021 99", "address": "Blida"}
+    blank = _xlsx([["Code", "Nom", "Fax"], [f"{p}4", f"Direction Régionale Centre {p}", ""]])
+    r = admin.post("/api/org-units/import", content=blank, headers=h).json()
+    dr = next(u for u in r["tree"]["units"] if u["code"] == f"{p}4")
+    assert dr["contact"] == {"phone": "021 99", "address": "Blida"}
+
     # No loops: the DR cannot go under its own antenna.
     r = admin.patch(f"/api/org-units/{dr['id']}", json={"parent_id": antenna["id"]}, headers=h)
     assert r.status_code == 422

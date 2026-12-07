@@ -448,6 +448,9 @@ class OrgUnit(Base):
     )
     # Identifier in the source system (e.g. the HR software the list was exported from).
     external_id: Mapped[str | None] = mapped_column(String(255))
+    # Contact details used by the signatures: {phone, fax, address, website}; a structure
+    # without one takes its parent's.
+    contact: Mapped[dict[str, Any]] = mapped_column(server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = _created_at()
 
     __table_args__ = (

@@ -28,8 +28,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .db.models import Account, AppSetting, OrgUnit
 
-TEMPLATE_KEY = "signature_template"
+TEMPLATE_KEY = "signature_template"  # the single template of the first version
+TEMPLATES_KEY = "signature_templates"
 RUN_KEY = "signature_run"
+MAX_TEMPLATES = 50
+MAX_LOGO = 400_000  # characters of an embedded (data:) logo
 
 # Field -> label (French, as shown in the interface).
 FIELDS: dict[str, str] = {
@@ -49,6 +52,11 @@ FIELDS: dict[str, str] = {
     "country": "Pays",
     "structure": "Structure",
     "structure_path": "Structure (chemin complet)",
+    "structure_phone": "Téléphone de la structure",
+    "structure_fax": "Fax de la structure",
+    "structure_address": "Adresse de la structure",
+    "structure_website": "Site web de la structure",
+    "logo": "Logo",
 }
 PROFILE = (
     "title",
@@ -62,28 +70,50 @@ PROFILE = (
     "state",
     "country",
 )
+CONTACT = ("phone", "fax", "address", "website")
 
 # Carbonio's own system mailboxes never get a signature.
 SYSTEM = re.compile(r"^(spam|ham|virus-quarantine)\.|^galsync", re.IGNORECASE)
 
+_LABEL = 'style="color: #7f7f7f;"'
 DEFAULT_HTML = (
-    '<p style="font-family: Arial, sans-serif; font-size: 13px; color: #333333;">'
-    "<strong>{{display_name}}</strong>"
-    "{{#title}}<br>{{title}}{{/title}}"
-    "{{#department}}<br>{{department}}{{/department}}"
-    "{{#structure}}<br>{{structure}}{{/structure}}"
-    "{{#company}}<br><strong>{{company}}</strong>{{/company}}</p>"
-    '<p style="font-family: Arial, sans-serif; font-size: 12px; color: #555555;">'
-    "{{#phone}}Tél. : {{phone}}<br>{{/phone}}"
-    "{{#mobile}}Mobile : {{mobile}}<br>{{/mobile}}"
-    '<a href="mailto:{{email}}">{{email}}</a></p>'
+    '<table cellpadding="0" cellspacing="0" border="0" '
+    'style="font-family: Calibri, Arial, sans-serif; font-size: 13px; color: #222222;">'
+    "<tr>"
+    '{{#logo}}<td valign="middle" style="padding-right: 16px;">{{logo}}</td>{{/logo}}'
+    '<td valign="middle">'
+    '<div style="font-size: 17px; font-weight: bold; color: #222222;">{{display_name}}</div>'
+    "{{#title}}"
+    '<div style="font-size: 14px; font-weight: bold; color: #8b4513; padding: 2px 0;">'
+    "{{title}}</div>{{/title}}"
+    "<div>"
+    f"{{{{#structure_fax}}}}<span {_LABEL}>Fax.</span> {{{{structure_fax}}}}&nbsp;&nbsp; "
+    "{{/structure_fax}}"
+    f"{{{{#phone}}}}<span {_LABEL}>Tél.</span> {{{{phone}}}}&nbsp;&nbsp; {{{{/phone}}}}"
+    f"{{{{^phone}}}}{{{{#structure_phone}}}}<span {_LABEL}>Tél.</span> "
+    "{{structure_phone}}&nbsp;&nbsp; {{/structure_phone}}{{/phone}}"
+    f"{{{{#mobile}}}}<span {_LABEL}>Mob.</span> {{{{mobile}}}}{{{{/mobile}}}}"
+    "</div>"
+    "<div>"
+    f"{{{{#structure_website}}}}<span {_LABEL}>Web.</span> "
+    '<a href="https://{{structure_website}}" style="color: #1f5fbf;">{{structure_website}}</a>'
+    "&nbsp;&nbsp; {{/structure_website}}"
+    f"<span {_LABEL}>email :</span> "
+    '<a href="mailto:{{email}}" style="color: #1f5fbf;">{{email}}</a>'
+    "</div>"
+    f"{{{{#structure_address}}}}<div><span {_LABEL}>Adresse.</span> {{{{structure_address}}}}"
+    "</div>{{/structure_address}}"
+    "</td></tr></table>"
 )
 
 
 @dataclass
 class Template:
+    id: str = ""
     name: str = "Signature officielle"  # as listed in the user's webmail preferences
     html: str = DEFAULT_HTML
+    logo: str = ""  # https:// address or embedded data:image/…;base64,…
+    logo_width: int = 110
     set_new: bool = True  # default signature of new messages
     set_reply: bool = True  # default signature of replies and forwards
     keep_personal: bool = True  # leave the default alone when the user chose their own
@@ -95,6 +125,8 @@ class Template:
         for key, value in (data or {}).items():
             if hasattr(out, key):
                 setattr(out, key, value)
+        if not out.id:
+            out.id = uuid.uuid4().hex
         return out
 
 
@@ -113,12 +145,18 @@ async def _put(db: AsyncSession, key: str, value: dict[str, Any]) -> None:
     )
 
 
-async def load(db: AsyncSession) -> Template:
-    return Template.from_json(await _get(db, TEMPLATE_KEY))
+async def load_all(db: AsyncSession) -> list[Template]:
+    """The templates; the first time, the single template of the first version (or the
+    default one)."""
+    stored = await _get(db, TEMPLATES_KEY)
+    if stored is not None:
+        return [Template.from_json(t) for t in stored.get("items", [])]
+    old = await _get(db, TEMPLATE_KEY)
+    return [Template.from_json(old)]
 
 
-async def save(db: AsyncSession, tpl: Template) -> None:
-    await _put(db, TEMPLATE_KEY, asdict(tpl))
+async def save_all(db: AsyncSession, templates: list[Template]) -> None:
+    await _put(db, TEMPLATES_KEY, {"items": [asdict(t) for t in templates]})
 
 
 async def last_run(db: AsyncSession) -> dict[str, Any] | None:
@@ -258,22 +296,48 @@ def account_values(account: Account, units: dict[uuid.UUID, OrgUnit]) -> dict[st
         **{name: str(profile.get(name) or "") for name in PROFILE},
         "structure": "",
         "structure_path": "",
+        **{f"structure_{k}": "" for k in CONTACT},
     }
-    path: list[str] = []
+    chain: list[OrgUnit] = []  # the account's structure, then the ones above it
     seen: set[uuid.UUID] = set()
     unit_id = account.org_unit_id
     while unit_id is not None and unit_id in units and unit_id not in seen:
         seen.add(unit_id)
-        path.append(units[unit_id].name)
+        chain.append(units[unit_id])
         unit_id = units[unit_id].parent_id
-    if path:
-        values["structure"] = path[0]
-        values["structure_path"] = " / ".join(reversed(path))
+    if chain:
+        values["structure"] = chain[0].name
+        values["structure_path"] = " / ".join(u.name for u in reversed(chain))
+        for key in CONTACT:  # the nearest structure that has it
+            found = next((str(u.contact[key]) for u in chain if (u.contact or {}).get(key)), "")
+            values[f"structure_{key}"] = found
+    website = values["structure_website"].strip()
+    values["structure_website"] = re.sub(r"^https?://", "", website, flags=re.I).rstrip("/")
     return {k: v.strip() for k, v in values.items()}
 
 
-def render(template: str, values: dict[str, str]) -> str:
-    """Fill a cleaned template: sections first (kept or dropped), then escaped values."""
+def logo_html(tpl: Template) -> str:
+    if not tpl.logo:
+        return ""
+    width = max(16, min(int(tpl.logo_width or 110), 600))
+    src = html.escape(tpl.logo, quote=True)
+    return f'<img src="{src}" alt="Logo" width="{width}" style="display: block; border: 0;">'
+
+
+def valid_logo(value: str) -> bool:
+    value = value.strip()
+    return not value or (
+        len(value) <= MAX_LOGO
+        and bool(re.match(r"^(https://|data:image/(png|jpe?g|gif);base64,)", value, re.I))
+        and not re.search(r"[\s\"'<>]", value)
+    )
+
+
+def render(template: str, values: dict[str, str], raw: dict[str, str] | None = None) -> str:
+    """Fill a cleaned template: sections first (kept or dropped), then escaped values;
+    ``raw`` fields (the logo) are inserted as built here, not escaped."""
+    raw = raw or {}
+    values = {**values, **{k: v for k, v in raw.items() if v}}
 
     def section(m: re.Match[str]) -> str:
         filled = bool(values.get(m.group(2)))
@@ -283,7 +347,14 @@ def render(template: str, values: dict[str, str]) -> str:
     previous = None
     while previous != template:  # nested sections of different fields
         previous, template = template, SECTION.sub(section, template)
-    return VARIABLE.sub(lambda m: html.escape(values.get(m.group(1), ""), quote=True), template)
+    return VARIABLE.sub(
+        lambda m: (
+            raw[m.group(1)]
+            if m.group(1) in raw
+            else html.escape(values.get(m.group(1), ""), quote=True)
+        ),
+        template,
+    )
 
 
 TEXT_BREAK = frozenset({"br", "p", "div", "tr", "li", "h1", "h2", "h3", "h4", "table", "hr"})
@@ -331,5 +402,5 @@ class Rendered:
 
 
 def for_account(tpl: Template, account: Account, units: dict[uuid.UUID, OrgUnit]) -> Rendered:
-    body = render(tpl.html, account_values(account, units))
+    body = render(tpl.html, account_values(account, units), {"logo": logo_html(tpl)})
     return Rendered(body, to_text(body))

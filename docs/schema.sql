@@ -951,4 +951,10 @@ ALTER TABLE account_actions ADD CONSTRAINT ck_account_actions_action_known CHECK
 
 UPDATE alembic_version SET version_num='0032' WHERE alembic_version.version_num = '0031';
 
+-- Running upgrade 0032 -> 0033
+
+ALTER TABLE org_units ADD COLUMN contact JSONB DEFAULT '{}'::jsonb NOT NULL;
+
+UPDATE alembic_version SET version_num='0033' WHERE alembic_version.version_num = '0032';
+
 COMMIT;

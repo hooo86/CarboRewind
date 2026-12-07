@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- Signatures : Carbonio affichait la version texte de la signature (une seule ligne, sans logo) parce qu'elle était envoyée en premier ; l'agent envoie maintenant la version HTML d'abord. Réappliquez la signature après la mise à jour de l'agent.
+
 - Serveur de secours : un compte absent de la VM de secours était créé avec un mot de passe aléatoire sans ponctuation, refusé par une politique de mot de passe exigeante (`account.INVALID_PASSWORD: not enough punctuation characters`) ; il reçoit maintenant 32 caractères mêlant majuscules, minuscules, chiffres et ponctuation.
 
 - Tableau de bord, carte Stockage : le NAS de sauvegarde, partagé par tous les agents, n'apparaît qu'une fois ; le disque d'une VM de secours est intitulé « Disque du serveur de secours » sans la part des e-mails (calculée pour le principal) ; les agents muets depuis plus d'une heure (enrôlements abandonnés) ne sont plus affichés, et le principal vient en premier.
@@ -24,6 +26,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   supprimer.
 
 ### Added
+
+- Signatures : plusieurs signatures communes (création par copie, suppression, nom unique), logo (adresse https ou image téléversée, largeur) inséré par le champ `{{logo}}`, nouveau modèle par défaut en tableau (logo à gauche, nom, fonction, Fax / Tél. / Mob., Web, e-mail, adresse). Structures : coordonnées (téléphone, fax, adresse, site web) saisies dans « Modifier » ou importées (colonnes Téléphone, Fax, Adresse, Site web), héritées de la structure parente et disponibles dans les signatures (`structure_phone`, `structure_fax`, `structure_address`, `structure_website`). Migration 0033.
 
 - **Signatures** (nouveau menu) : une signature commune en HTML, remplie pour chaque boîte avec ses champs Carbonio (nom, fonction, service, téléphones, structure ; lignes masquées quand le champ est vide), posée par l'agent sur toutes les boîtes, une liste, une structure ou des adresses. Aperçu avec rendu par boîte et contrôle de la taille maximale de Carbonio, choix de la signature par défaut (nouveaux messages, réponses) sans écraser celle choisie par l'utilisateur (option), retrait en masse, suivi de l'application. HTML nettoyé à l'enregistrement (pas de script ni d'attribut d'événement). Migration 0032.
 

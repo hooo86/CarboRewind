@@ -7,8 +7,11 @@ import i18n from "../i18n";
 import { fakeApi, user } from "../test/fakeApi";
 
 const TEMPLATE = {
+  id: "t1",
   name: "Signature LNHC",
   html: "<p><b>{{display_name}}</b></p>",
+  logo: "",
+  logo_width: 110,
   set_new: true,
   set_reply: true,
   keep_personal: true,
@@ -16,7 +19,7 @@ const TEMPLATE = {
 };
 
 const VIEW = {
-  template: TEMPLATE,
+  templates: [TEMPLATE, { ...TEMPLATE, id: "t2", name: "Courte" }],
   fields: [
     { key: "display_name", label: "Nom affiché" },
     { key: "title", label: "Fonction" },
@@ -68,9 +71,14 @@ function open() {
       },
     ],
     "GET /api/org-units": { units: [], unassigned: 0, accounts: 0 },
-    "PUT /api/signatures/template": (c: { body: unknown }) => ({
-      body: { ...(c.body as object), removed: ["<script>"] },
+    "PUT /api/signatures/templates/t1": (c: { body: unknown }) => ({
+      body: { ...(c.body as object), id: "t1", removed: ["<script>"] },
     }),
+    "POST /api/signatures/templates": (c: { body: unknown }) => ({
+      status: 201,
+      body: { ...(c.body as object), id: "t3", removed: [] },
+    }),
+    "DELETE /api/signatures/templates/t2": { status: 204, body: undefined },
     "POST /api/signatures/preview": PREVIEW,
     "POST /api/signatures/apply": {
       status: 202,
@@ -115,7 +123,12 @@ it("edits the template, previews and applies it to a list", async () => {
   ).toBeInTheDocument();
   const put = calls.find((c) => c.method === "PUT");
   expect(put?.body).toEqual({
-    ...TEMPLATE,
+    name: TEMPLATE.name,
+    logo: "",
+    logo_width: 110,
+    set_new: true,
+    set_reply: true,
+    max_length: 10240,
     html: "<p><b>{{display_name}}</b></p>{{title}}",
     keep_personal: false,
   });
@@ -144,6 +157,7 @@ it("edits the template, previews and applies it to a list", async () => {
   ).toBeInTheDocument();
   const apply = calls.find((c) => c.url === "/api/signatures/apply");
   expect(apply?.body).toEqual({
+    template_id: "t1",
     target: { mode: "list", list_id: "l1" },
     op: "set",
     expected: 2,
@@ -166,10 +180,64 @@ it("pastes addresses and removes the signature", async () => {
   await screen.findByText("2 mailboxes will be updated by the agent.");
   const apply = calls.find((c) => c.url === "/api/signatures/apply");
   expect(apply?.body).toEqual({
+    template_id: "t1",
     target: { mode: "emails", emails: ["ana@lnhc.dz", "nobody@lnhc.dz"] },
     op: "remove",
     expected: 2,
   });
   // The template was not changed: not saved again.
   expect(calls.some((c) => c.method === "PUT")).toBe(false);
+});
+
+it("creates a second signature with a logo, applies it, deletes another", async () => {
+  const calls = open();
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "New signature (copy of this one)",
+    }),
+  );
+  const name = screen.getByLabelText(/Signature name/);
+  expect(name).toHaveValue("Signature LNHC (copy)");
+  fireEvent.change(name, { target: { value: "Courte réponse" } });
+  fireEvent.change(screen.getByLabelText("Image address (https)"), {
+    target: { value: "https://www.lnhc-dz.com/logo.png" },
+  });
+  expect(screen.getByAltText("Logo")).toHaveAttribute(
+    "src",
+    "https://www.lnhc-dz.com/logo.png",
+  );
+  fireEvent.click(screen.getByLabelText("Addresses"));
+  fireEvent.change(screen.getByLabelText(/Addresses \(one per line/), {
+    target: { value: "ana@lnhc.dz" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Set the signature on 2 mailboxes",
+    }),
+  );
+  await screen.findByText("2 mailboxes will be updated by the agent.");
+  // Not saved yet: created first, then applied with the new id.
+  const post = calls.find(
+    (c) => c.method === "POST" && c.url === "/api/signatures/templates",
+  );
+  expect(post?.body).toMatchObject({
+    name: "Courte réponse",
+    logo: "https://www.lnhc-dz.com/logo.png",
+    logo_width: 110,
+  });
+  const apply = calls.find((c) => c.url === "/api/signatures/apply");
+  expect(apply?.body).toMatchObject({ template_id: "t3", op: "set" });
+
+  fireEvent.change(screen.getByLabelText("Signature"), {
+    target: { value: "t2" },
+  });
+  expect(screen.getByLabelText(/Signature name/)).toHaveValue("Courte");
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  expect(
+    await screen.findByText("Template “Courte” deleted."),
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByLabelText("Signature")).queryByText("Courte"),
+  ).toBeNull();
 });
