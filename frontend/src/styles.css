@@ -1,6 +1,7 @@
 :root {
   /* CarboRewind — design from the Stitch mockup « Redesign Studio »: slate surfaces,
-     primary #1D4ED8 (#60A5FA on dark), warm warning containers, DM Sans / Geist. */
+     primary #1D4ED8 (#60A5FA on dark), warm warning containers, Mulish / Instrument Sans /
+     Spline Sans Mono. */
   --bg: #0f172a;
   --surface: #1e293b;
   --surface-2: #172033;
@@ -59,9 +60,10 @@
   --radius-sm: 6px;
   --radius-lg: 16px;
   --font-body:
-    "Geist Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-head: "DM Sans", "Geist Sans", system-ui, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+    "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-head: "Mulish", "Instrument Sans", system-ui, sans-serif;
+  --font-mono:
+    "Spline Sans Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   color-scheme: dark;
   font-family: var(--font-body);
   font-size: 14px;
@@ -3622,4 +3624,121 @@ button.nav-toggle:hover:not(:disabled) {
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ======================================================================== Design 2026-12 b
+   Stitch mockup « Dark sidebar navigation »: the menu stays dark (slate 900) in both
+   themes, muted items, blue active item, « Carbo » + « Rewind » in light blue, the edition
+   in a pill. Its own tokens, so the light theme does not reach it. Placed last. */
+.sidebar {
+  --sb-bg: #0f172a;
+  --sb-text: #f1f5f9;
+  --sb-muted: #94a3b8;
+  --sb-hover: #1e293b;
+  --sb-border: #1e293b;
+  --sb-active: #1d4ed8;
+  --sb-accent: #b7c4ff;
+  background: var(--sb-bg);
+  color: var(--sb-text);
+  border-right: 1px solid var(--sb-border);
+  color-scheme: dark;
+}
+.sidebar .brand {
+  border-bottom: 1px solid var(--sb-border);
+}
+.sidebar .logo-name,
+.sidebar .brand-name {
+  font-family: var(--font-head);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.1px;
+  color: var(--sb-text);
+}
+.sidebar .logo-accent {
+  color: var(--sb-accent);
+}
+.sidebar .brand .edition {
+  border-radius: 9999px;
+  border: 1px solid var(--sb-border);
+  background: var(--sb-hover);
+  color: var(--sb-accent);
+  padding: 2px 8px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.sidebar .nav-section {
+  color: var(--sb-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.sidebar nav {
+  padding: 16px 12px;
+}
+.sidebar nav a,
+.sidebar .nav-toggle {
+  color: var(--sb-muted);
+}
+.sidebar nav a {
+  gap: 12px;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 8px;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+.sidebar nav a:hover,
+.sidebar .nav-toggle:hover {
+  background: var(--sb-hover);
+  color: var(--sb-text);
+}
+.sidebar nav a.active,
+.sidebar nav a.active:hover {
+  background: var(--sb-active);
+  color: #ffffff;
+}
+.sidebar .nav-toggle {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.sidebar .nav-sub {
+  border-left-color: var(--sb-border);
+}
+.sidebar nav .nav-sub a {
+  color: var(--sb-muted);
+  font-weight: 500;
+}
+.sidebar nav .nav-sub a:hover {
+  color: var(--sb-text);
+}
+.sidebar nav .nav-sub a.active {
+  background: rgba(29, 78, 216, 0.35);
+  color: #ffffff;
+}
+.sidebar :focus-visible {
+  outline-color: var(--sb-accent);
+}
+
+/* Page: title in Mulish, codes in mono, table headers in small capitals. */
+h1 {
+  font-weight: 700;
+  letter-spacing: -0.25px;
+}
+h2 {
+  font-weight: 700;
+}
+th {
+  font-family: var(--font-body);
+}
+td.code,
+.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
 }

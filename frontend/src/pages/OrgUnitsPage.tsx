@@ -747,7 +747,7 @@ export function OrgUnitsPage() {
                             )}
                           </td>
                           <td>{t(`org.kinds.${u.kind}`)}</td>
-                          <td>{u.code}</td>
+                          <td className="code">{u.code}</td>
                           <td className="num">{u.direct}</td>
                           <td className="num">
                             <Link to={orgAccountsUrl(u.id)}>{u.total}</Link>
