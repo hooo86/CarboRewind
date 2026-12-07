@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- Sauvegarde du serveur : « /etc/carborewind-server/env is missing » alors que le fichier existe. `install-server.sh` remplace `deploy/` et `server-state/` ; un conteneur `api` gardé de l'installation précédente voyait encore les dossiers supprimés. L'API et le planificateur sont maintenant toujours recréés, avant le reste de la pile, et l'installation vérifie que l'API voit `server-state/env`.
+
 - Signatures : Carbonio affichait la version texte de la signature (une seule ligne, sans logo) parce qu'elle était envoyée en premier ; l'agent envoie maintenant la version HTML d'abord. Réappliquez la signature après la mise à jour de l'agent.
 
 - Serveur de secours : un compte absent de la VM de secours était créé avec un mot de passe aléatoire sans ponctuation, refusé par une politique de mot de passe exigeante (`account.INVALID_PASSWORD: not enough punctuation characters`) ; il reçoit maintenant 32 caractères mêlant majuscules, minuscules, chiffres et ponctuation.

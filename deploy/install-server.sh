@@ -254,11 +254,15 @@ fi
 "${COMPOSE[@]}" run --rm --user root --entrypoint sh api -c 'chmod 755 /var/lib/carborewind/pki'
 
 say "starting the whole stack"
+# The containers that bind-mount files of deploy/ (server-state/, agent-dist/, tls/) are
+# always recreated: deploy/ and server-state/ were replaced above, and a container kept
+# from the previous run would still see the deleted directories (« env is missing » on a
+# server backup, an old agent package). nginx also reloads a new or renewed certificate.
+"${COMPOSE[@]}" up -d --wait --force-recreate --no-deps api scheduler
 "${COMPOSE[@]}" up -d --wait
-# nginx keeps the certificate it loaded at startup, and its bind mount still points to the
-# deploy/ directory replaced above: recreate it so a new or renewed certificate (re-run with
-# another --server-name, --tls-cert or --local-ca) is actually served.
-"${COMPOSE[@]}" up -d --force-recreate --no-deps proxy api scheduler
+"${COMPOSE[@]}" up -d --wait --force-recreate --no-deps proxy
+"${COMPOSE[@]}" exec -T api test -f /etc/carborewind-server/env \
+    || die "the API does not see server-state/env — see: ${COMPOSE[*]} logs api"
 
 say "health check"
 for _ in $(seq 1 30); do
