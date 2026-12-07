@@ -899,7 +899,22 @@ ligne :</p>
 <tr>
 <td>Adresse (ou Address)</td>
 <td>non</td>
-<td></td>
+<td>le préfixe « Adresse : » est retiré</td>
+</tr>
+<tr>
+<td>Wilaya</td>
+<td>non</td>
+<td>« ALGER (DZ) » devient « Alger »</td>
+</tr>
+<tr>
+<td>ID (ou ID externe)</td>
+<td>non</td>
+<td>identifiant externe ; retrouve la structure si le code a changé</td>
+</tr>
+<tr>
+<td>DG? / DR? / Unité? / Antenne?</td>
+<td>non</td>
+<td>oui/non (True/False, Vrai/Faux, 1/0) : type quand il n&#39;y a pas de colonne Type et que le nom ne le dit pas</td>
 </tr>
 <tr>
 <td>Site web (ou Site, Web, Website)</td>
@@ -921,13 +936,52 @@ enlève l&#39;affectation.</li>
 <p>Un compte affecté quitte sa structure précédente. Il faut le droit de gérer les politiques du
 domaine du compte (<code>policies:manage</code>) ; modifier l&#39;arbre demande <code>settings:manage</code>.</p>
 <h3 id="org-units--modifier-une-structure">Modifier une structure</h3>
-<p>Page <strong>Structures</strong>, bouton <strong>Modifier</strong> sur la ligne. On peut changer le <strong>code</strong>, le <strong>nom</strong> et
-le <strong>type</strong> (DG, DR, unité, antenne, autre), ainsi que les <strong>coordonnées</strong> : téléphone, fax,
-adresse et site web (migration 0033, colonne <code>org_units.contact</code>). Elles s&#39;affichent sous le nom
-de la structure et alimentent les champs <code>structure_phone</code>, <code>structure_fax</code>,
-<code>structure_address</code> et <code>structure_website</code> des signatures. Une structure sans coordonnées
-reprend celles de sa structure parente la plus proche (une antenne hérite de sa DR, une DR de
-la DG). Le bouton <strong>Déplacer</strong> change le parent.</p>
+<p>Page <strong>Structures</strong>, bouton <strong>Modifier</strong> sur la ligne : un formulaire s&#39;ouvre par-dessus la page
+(Échap ou ✕ pour le fermer).</p>
+<ul>
+<li><strong>Identification</strong> : nom, code, type (DG, DR, unité, antenne, autre), structure de
+rattachement (on ne peut pas choisir la structure elle-même ni une de ses sous-structures) et
+ID externe.</li>
+<li><strong>Coordonnées</strong> : téléphone, fax, adresse, wilaya et site web (migration 0033, colonne
+<code>org_units.contact</code>). Un champ vide reprend la valeur de la structure au-dessus, affichée en
+gris dans le champ. L&#39;adresse et la wilaya vont ensemble : une antenne qui n&#39;a que sa wilaya
+n&#39;hérite pas de la rue de sa direction.</li>
+<li><strong>Dans la signature</strong> : aperçu des lignes Fax / Tél., Web et Adresse telles qu&#39;elles
+apparaîtront.</li>
+</ul>
+<p>Les coordonnées s&#39;affichent sous le nom de la structure et alimentent les champs
+<code>structure_phone</code>, <code>structure_fax</code>, <code>structure_address</code>, <code>structure_wilaya</code>,
+<code>structure_location</code> (adresse + wilaya) et <code>structure_website</code> des signatures. Le bouton
+<strong>Déplacer</strong> change seulement le parent.</p>
+<h3 id="org-units--mettre-a-jour-les-structures-depuis-un-export-script">Mettre à jour les structures depuis un export (script)</h3>
+<p>Pour appliquer en une fois un fichier exporté du logiciel de gestion (par exemple « Unité
+opérationnelle » avec les colonnes Code, Nom, ID, Parent DG, DR?, Unité?, DG?, Antenne?,
+Téléphone, Fax, Adresse, Wilaya), sur le serveur CarboRewind :</p>
+<pre><code class="language-bash">sudo /opt/carborewind/deploy/org-units-update.sh structures.xlsx
+</code></pre>
+<p>C&#39;est une <strong>simulation</strong> : la liste des changements s&#39;affiche, structure par structure
+(<code>~ code</code> puis <code>champ : ancien → nouveau</code>), sans rien enregistrer. Pour enregistrer :</p>
+<pre><code class="language-bash">sudo /opt/carborewind/deploy/org-units-update.sh structures.xlsx --apply
+</code></pre>
+<p>Règles :</p>
+<ul>
+<li>une ligne est reconnue par son <strong>Code</strong>, sinon par son <strong>ID</strong> (identifiant externe) ;</li>
+<li>le nom, le type, l&#39;ID externe et les coordonnées sont mis à jour ; une cellule vide garde la
+valeur enregistrée ; rien n&#39;est supprimé ;</li>
+<li>l&#39;<strong>arbre n&#39;est pas modifié</strong> (la colonne « Parent DG » de l&#39;export, toujours « [0] LNHC »,
+n&#39;est pas un rattachement) ;</li>
+<li>type : la colonne Type si elle existe, sinon le nom (« Direction Régionale … », « Unité … »,
+« Antenne … »), sinon les colonnes DG? / DR? / Unité? / Antenne? ;</li>
+<li>nettoyage : espaces, tabulations et retours à la ligne réduits, préfixe « Adresse : » retiré,
+« ALGER (DZ) » → « Alger » ; une adresse qui ne fait que répéter la wilaya (« BLIDA ») est
+laissée vide ;</li>
+<li>un code inconnu est seulement signalé (<code>?</code>) ; <code>--create</code> le crée au sommet de l&#39;arbre (à
+déplacer ensuite) ;</li>
+<li>l&#39;opération est tracée dans le journal d&#39;audit (<code>org_unit.import</code>, acteur <code>cli</code>).</li>
+</ul>
+<p>Le même fichier peut aussi être importé depuis la page (cadre « Importer »), avec les mêmes
+règles de lecture, mais la page tient compte d&#39;une colonne Parent si elle existe.</p>
+<p>Commande sous-jacente : <code>docker compose -f docker-compose.prod.yml run --rm -T api carborewind-api org-units-update - [--apply] [--create] &lt; fichier.xlsx</code>.</p>
 <h3 id="org-units--filtrer">Filtrer</h3>
 <ul>
 <li>Menu <strong>Comptes</strong> : une entrée par DG / DR ; elle ouvre les comptes de la direction et de
@@ -1089,9 +1143,10 @@ s&#39;affiche que si le champ est vide.</li>
 <code>first_name</code>, <code>last_name</code>, <code>email</code>, <code>title</code> (fonction), <code>company</code>, <code>department</code> (service),
 <code>phone</code>, <code>mobile</code>, <code>street</code>, <code>postal_code</code>, <code>city</code>, <code>state</code> (wilaya), <code>country</code>, <code>structure</code>
 (la structure du compte, menu Structures), <code>structure_path</code> (DG / DR / unité),
-<code>structure_phone</code>, <code>structure_fax</code>, <code>structure_address</code>, <code>structure_website</code> (coordonnées
-saisies dans <strong>Structures → Modifier</strong> ou importées ; une structure sans coordonnées prend
-celles de sa structure parente) et <code>logo</code>. Les valeurs
+<code>structure_phone</code>, <code>structure_fax</code>, <code>structure_address</code>, <code>structure_wilaya</code>,
+<code>structure_location</code> (adresse et wilaya séparées par une virgule), <code>structure_website</code>
+(coordonnées saisies dans <strong>Structures → Modifier</strong> ou importées ; un champ vide est pris de la
+structure parente, l&#39;adresse et la wilaya ensemble) et <code>logo</code>. Les valeurs
 viennent de l&#39;inventaire Carbonio : corrigez-les dans la console d&#39;administration de Carbonio,
 puis attendez le prochain inventaire. Chaque valeur est échappée (un <code>&lt;</code> dans un nom ne casse
 pas le HTML).</p>
@@ -1100,7 +1155,7 @@ pas le HTML).</p>
 d&#39;événement (<code>onclick</code>…), les styles avec <code>url(…)</code> et les liens autres que <code>https:</code>, <code>mailto:</code>
 et <code>tel:</code> sont retirés, et la page affiche ce qui a été retiré.</p>
 <p>Le modèle proposé par défaut est un tableau : logo à gauche ; à droite le nom en gras, la
-fonction en brun, puis Fax / Tél. / Mob., Web et e-mail, Adresse (libellés gris). Le
+fonction en brun, puis Fax / Tél. / Mob., Web et e-mail, Adresse et wilaya (libellés gris). Le
 téléphone de la boîte est remplacé par celui de la structure quand il est vide.</p>
 <h4 id="signatures--logo">Logo</h4>
 <p>Cadre <strong>Logo</strong> de la signature : indiquez l&#39;<strong>adresse https</strong> d&#39;une image publiée sur votre

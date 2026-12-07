@@ -634,6 +634,7 @@ export const api = {
       name?: string;
       kind?: OrgKind;
       parent_id?: string | null;
+      external_id?: string;
       contact?: OrgContact;
     },
   ) => request<OrgUnit>("PATCH", `/api/org-units/${id}`, body),

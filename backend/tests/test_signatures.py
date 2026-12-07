@@ -78,6 +78,18 @@ def test_account_values_with_structure() -> None:
     assert '<a href="https://www.lnhc-dz.com"' in r.html and "Fax.</span> 028 99 62 60" in r.html
     assert r.text.splitlines()[0] == "Ben Ali"
     assert "Adresse. Gué" in r.text
+    # Address and wilaya go together: an antenna with its wilaya only keeps it alone.
+    dg.contact = {**dg.contact, "wilaya": "Alger"}
+    antenna = OrgUnit(
+        id=uuid.uuid4(), code="A", name="Antenne", parent_id=dr.id, contact={"wilaya": "Blida"}
+    )
+    units = {dg.id: dg, dr.id: dr, antenna.id: antenna}
+    assert signatures.account_values(acc, units)["structure_location"] == "Gué"
+    acc.org_unit_id = antenna.id
+    values = signatures.account_values(acc, units)
+    assert (values["structure_address"], values["structure_location"]) == ("", "Blida")
+    acc.org_unit_id = dg.id
+    assert signatures.account_values(acc, units)["structure_location"] == "Alger, Alger"
     no_logo = signatures.for_account(signatures.Template(), acc, {dg.id: dg, dr.id: dr})
     assert "<img" not in no_logo.html and "padding-right: 16px" not in no_logo.html
     assert signatures.valid_logo("data:image/png;base64,iVBORw0KGgo=")

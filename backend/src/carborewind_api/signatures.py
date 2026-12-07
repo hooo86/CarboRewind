@@ -56,6 +56,8 @@ FIELDS: dict[str, str] = {
     "structure_fax": "Fax de la structure",
     "structure_address": "Adresse de la structure",
     "structure_website": "Site web de la structure",
+    "structure_wilaya": "Wilaya de la structure",
+    "structure_location": "Adresse et wilaya de la structure",
     "logo": "Logo",
 }
 PROFILE = (
@@ -70,7 +72,7 @@ PROFILE = (
     "state",
     "country",
 )
-CONTACT = ("phone", "fax", "address", "website")
+CONTACT = ("phone", "fax", "address", "wilaya", "website")
 
 # Carbonio's own system mailboxes never get a signature.
 SYSTEM = re.compile(r"^(spam|ham|virus-quarantine)\.|^galsync", re.IGNORECASE)
@@ -101,8 +103,8 @@ DEFAULT_HTML = (
     f"<span {_LABEL}>email :</span> "
     '<a href="mailto:{{email}}" style="color: #1f5fbf;">{{email}}</a>'
     "</div>"
-    f"{{{{#structure_address}}}}<div><span {_LABEL}>Adresse.</span> {{{{structure_address}}}}"
-    "</div>{{/structure_address}}"
+    f"{{{{#structure_location}}}}<div><span {_LABEL}>Adresse.</span> {{{{structure_location}}}}"
+    "</div>{{/structure_location}}"
     "</td></tr></table>"
 )
 
@@ -297,6 +299,7 @@ def account_values(account: Account, units: dict[uuid.UUID, OrgUnit]) -> dict[st
         "structure": "",
         "structure_path": "",
         **{f"structure_{k}": "" for k in CONTACT},
+        "structure_location": "",
     }
     chain: list[OrgUnit] = []  # the account's structure, then the ones above it
     seen: set[uuid.UUID] = set()
@@ -308,9 +311,24 @@ def account_values(account: Account, units: dict[uuid.UUID, OrgUnit]) -> dict[st
     if chain:
         values["structure"] = chain[0].name
         values["structure_path"] = " / ".join(u.name for u in reversed(chain))
-        for key in CONTACT:  # the nearest structure that has it
+        for key in ("phone", "fax", "website"):  # the nearest structure that has it
             found = next((str(u.contact[key]) for u in chain if (u.contact or {}).get(key)), "")
             values[f"structure_{key}"] = found
+        # Address and wilaya go together: an antenna with only its wilaya does not take
+        # the street of its direction.
+        place = next(
+            (
+                u.contact
+                for u in chain
+                if (u.contact or {}).get("address") or (u.contact or {}).get("wilaya")
+            ),
+            {},
+        )
+        values["structure_address"] = str(place.get("address") or "").strip()
+        values["structure_wilaya"] = str(place.get("wilaya") or "").strip()
+        values["structure_location"] = ", ".join(
+            v for v in (values["structure_address"], values["structure_wilaya"]) if v
+        )
     website = values["structure_website"].strip()
     values["structure_website"] = re.sub(r"^https?://", "", website, flags=re.I).rstrip("/")
     return {k: v.strip() for k, v in values.items()}

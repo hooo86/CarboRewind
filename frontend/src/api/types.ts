@@ -1511,6 +1511,7 @@ export interface OrgContact {
   phone: string;
   fax: string;
   address: string;
+  wilaya: string;
   website: string;
 }
 
@@ -1521,7 +1522,7 @@ export interface OrgUnit {
   kind: OrgKind;
   parent_id: string | null;
   external_id: string | null;
-  /** Phone, fax, address, website (signatures); empty ones come from above. */
+  /** Phone, fax, address, wilaya, website (signatures); empty ones come from above. */
   contact?: Partial<OrgContact>;
   /** Names of the structures above it, from the top. */
   path: string[];

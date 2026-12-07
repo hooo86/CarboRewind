@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -103,16 +103,7 @@ function MoveForm({
   const { t } = useTranslation();
   const [parent, setParent] = useState(unit.parent_id ?? "");
   // Not under itself nor under one of its sub-structures.
-  const below = new Set<string>([unit.id]);
-  let grew = true;
-  while (grew) {
-    grew = false;
-    for (const u of tree.units)
-      if (u.parent_id && below.has(u.parent_id) && !below.has(u.id)) {
-        below.add(u.id);
-        grew = true;
-      }
-  }
+  const below = belowOf(unit, tree.units);
   return (
     <form
       className="row"
@@ -141,8 +132,8 @@ function MoveForm({
   );
 }
 
-/** Change the code, the name and the type of a structure. */
-const CONTACT_KEYS = ["phone", "fax", "address", "website"] as const;
+const CONTACT_KEYS = ["phone", "fax", "address", "wilaya", "website"] as const;
+type ContactKey = (typeof CONTACT_KEYS)[number];
 
 /** « Tél. 021… · Fax 021… · Adresse » under the name of a structure. */
 function contactLine(
@@ -154,105 +145,333 @@ function contactLine(
     .join(" · ");
 }
 
-function EditForm({
+/** The structure and everything below it (it cannot be placed under them). */
+function belowOf(unit: OrgUnit, units: OrgUnit[]): Set<string> {
+  const below = new Set<string>([unit.id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const u of units)
+      if (u.parent_id && below.has(u.parent_id) && !below.has(u.id)) {
+        below.add(u.id);
+        grew = true;
+      }
+  }
+  return below;
+}
+
+/** Values a structure takes from the ones above it when its own field is empty
+ * (same rule as the signatures: address and wilaya go together). */
+function inheritedContact(
+  parentId: string | null,
+  units: OrgUnit[],
+): Partial<Record<ContactKey, { value: string; from: string }>> {
+  const byId = new Map(units.map((u) => [u.id, u]));
+  const chain: OrgUnit[] = [];
+  const seen = new Set<string>();
+  for (
+    let id = parentId;
+    id && byId.has(id) && !seen.has(id);
+    id = byId.get(id)?.parent_id ?? null
+  ) {
+    seen.add(id);
+    chain.push(byId.get(id) as OrgUnit);
+  }
+  const out: Partial<Record<ContactKey, { value: string; from: string }>> = {};
+  for (const k of ["phone", "fax", "website"] as const) {
+    const u = chain.find((c) => c.contact?.[k]);
+    if (u) out[k] = { value: u.contact?.[k] ?? "", from: u.name };
+  }
+  const place = chain.find((c) => c.contact?.address || c.contact?.wilaya);
+  for (const k of ["address", "wilaya"] as const)
+    if (place?.contact?.[k])
+      out[k] = { value: place.contact[k] ?? "", from: place.name };
+  return out;
+}
+
+export interface OrgUnitChanges {
+  code?: string;
+  name?: string;
+  kind?: OrgKind;
+  parent_id?: string | null;
+  external_id?: string;
+  contact?: OrgContact;
+}
+
+/** Form of a structure, in a window over the page: identification, place in the tree,
+ * contact details (with the values taken from above) and their look in a signature. */
+export function OrgUnitDialog({
   unit,
+  tree,
   onSave,
-  onCancel,
+  onClose,
 }: {
   unit: OrgUnit;
-  onSave: (changes: {
-    code?: string;
-    name?: string;
-    kind?: OrgKind;
-    contact?: OrgContact;
-  }) => void;
-  onCancel: () => void;
+  tree: OrgTree;
+  onSave: (changes: OrgUnitChanges) => Promise<unknown>;
+  onClose: () => void;
 }) {
   const { t } = useTranslation();
   const [code, setCode] = useState(unit.code);
   const [name, setName] = useState(unit.name);
   const [kind, setKind] = useState<OrgKind>(unit.kind);
-  const initial: OrgContact = {
-    phone: unit.contact?.phone ?? "",
-    fax: unit.contact?.fax ?? "",
-    address: unit.contact?.address ?? "",
-    website: unit.contact?.website ?? "",
-  };
+  const [parent, setParent] = useState(unit.parent_id ?? "");
+  const [external, setExternal] = useState(unit.external_id ?? "");
+  const initial = Object.fromEntries(
+    CONTACT_KEYS.map((k) => [k, unit.contact?.[k] ?? ""]),
+  ) as unknown as OrgContact;
   const [contact, setContact] = useState<OrgContact>(initial);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const below = belowOf(unit, tree.units);
+  const inherited = inheritedContact(parent || null, tree.units);
   const contactChanged = CONTACT_KEYS.some(
     (k) => contact[k].trim() !== initial[k],
   );
-  const changes = {
+  const changes: OrgUnitChanges = {
     ...(code.trim() !== unit.code ? { code: code.trim() } : {}),
     ...(name.trim() !== unit.name ? { name: name.trim() } : {}),
     ...(kind !== unit.kind ? { kind } : {}),
-    ...(contactChanged ? { contact } : {}),
+    ...(parent !== (unit.parent_id ?? "") ? { parent_id: parent || null } : {}),
+    ...(external.trim() !== (unit.external_id ?? "")
+      ? { external_id: external.trim() }
+      : {}),
+    ...(contactChanged
+      ? {
+          contact: Object.fromEntries(
+            CONTACT_KEYS.map((k) => [k, contact[k].trim()]),
+          ) as unknown as OrgContact,
+        }
+      : {}),
   };
+  const nothing = Object.keys(changes).length === 0;
+
+  // What the signature shows: own value, else the one from above.
+  const own = (k: ContactKey) => contact[k].trim();
+  const ownPlace = own("address") || own("wilaya");
+  const shown = (k: ContactKey) =>
+    k === "address" || k === "wilaya"
+      ? ownPlace
+        ? own(k)
+        : (inherited[k]?.value ?? "")
+      : own(k) || (inherited[k]?.value ?? "");
+  const location = [shown("address"), shown("wilaya")]
+    .filter(Boolean)
+    .join(", ");
+  const website = shown("website").replace(/^https?:\/\//i, "");
+
+  const field = (k: ContactKey) => {
+    const from = inherited[k];
+    const placeholder =
+      from && (k === "address" || k === "wilaya" ? !ownPlace : true)
+        ? t("org.inherited", { value: from.value, name: from.from })
+        : "";
+    const props = {
+      id: `org-${k}`,
+      value: contact[k],
+      maxLength: k === "address" ? 500 : k === "website" ? 255 : 100,
+      placeholder,
+    };
+    return (
+      <label key={k} className={k === "address" ? "span-2" : undefined}>
+        {t(`org.contactField.${k}`)}
+        {k === "address" ? (
+          <textarea
+            {...props}
+            rows={2}
+            onChange={(e) => setContact({ ...contact, [k]: e.target.value })}
+          />
+        ) : (
+          <input
+            {...props}
+            type={k === "phone" || k === "fax" ? "tel" : "text"}
+            onChange={(e) => setContact({ ...contact, [k]: e.target.value })}
+          />
+        )}
+        {k === "website" && (
+          <span className="muted small">{t("org.websiteHelp")}</span>
+        )}
+      </label>
+    );
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (nothing) return;
+    setSaving(true);
+    setError(null);
+    onSave(changes)
+      .catch((err: unknown) => setError(errorMessage(err)))
+      .finally(() => setSaving(false));
+  };
+
   return (
-    <form
-      className="row edit-unit"
-      aria-label={t("org.editTitle", { name: unit.name })}
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(changes);
+    <div
+      className="modal-backdrop"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
       }}
     >
-      <label>
-        {t("org.code")}
-        <input
-          value={code}
-          maxLength={64}
-          required
-          onChange={(e) => setCode(e.target.value)}
-        />
-      </label>
-      <label className="grow">
-        {t("org.name")}
-        <input
-          value={name}
-          maxLength={255}
-          required
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <label>
-        {t("org.kind")}
-        <select
-          value={kind}
-          onChange={(e) => setKind(e.target.value as OrgKind)}
-        >
-          {ORG_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {t(`org.kinds.${k}`)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <fieldset className="row grow contact-fields">
-        <legend className="small">{t("org.contact")}</legend>
-        {CONTACT_KEYS.map((k) => (
-          <label key={k} className={k === "address" ? "grow" : undefined}>
-            {t(`org.contactField.${k}`)}
-            <input
-              value={contact[k]}
-              maxLength={k === "address" ? 500 : 255}
-              onChange={(e) => setContact({ ...contact, [k]: e.target.value })}
-            />
-          </label>
-        ))}
-      </fieldset>
-      <button
-        type="submit"
-        disabled={
-          Object.keys(changes).length === 0 || !code.trim() || !name.trim()
-        }
+      <div
+        className="modal card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="org-dialog-title"
       >
-        {t("save")}
-      </button>
-      <button type="button" className="link small" onClick={onCancel}>
-        {t("cancel")}
-      </button>
-    </form>
+        <form
+          className="stack"
+          aria-label={t("org.editTitle", { name: unit.name })}
+          onSubmit={submit}
+        >
+          <div className="toolbar">
+            <div className="grow">
+              <h2 id="org-dialog-title">{t("org.dialogTitle")}</h2>
+              <p className="muted small">
+                {[...unit.path, unit.name].join(" / ")}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="secondary small"
+              aria-label={t("org.close")}
+              onClick={onClose}
+            >
+              ✕
+            </button>
+          </div>
+
+          <fieldset className="form-grid">
+            <legend>{t("org.identity")}</legend>
+            <label className="span-2">
+              {t("org.name")}
+              <input
+                value={name}
+                maxLength={255}
+                required
+                autoFocus
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label>
+              {t("org.code")}
+              <input
+                value={code}
+                maxLength={64}
+                required
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </label>
+            <label>
+              {t("org.kind")}
+              <select
+                value={kind}
+                onChange={(e) => setKind(e.target.value as OrgKind)}
+              >
+                {ORG_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {t(`org.kinds.${k}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {t("org.parent")}
+              <select
+                value={parent}
+                onChange={(e) => setParent(e.target.value)}
+              >
+                <option value="">{t("org.top")}</option>
+                {orderTree(tree.units)
+                  .filter(({ unit: u }) => !below.has(u.id))
+                  .map(({ unit: u, depth }) => (
+                    <option key={u.id} value={u.id}>
+                      {orgOption(u, depth)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              {t("org.externalId")}
+              <input
+                value={external}
+                maxLength={255}
+                title={t("org.externalIdHelp")}
+                onChange={(e) => setExternal(e.target.value)}
+              />
+            </label>
+          </fieldset>
+
+          <fieldset className="form-grid">
+            <legend>{t("org.contactTitle")}</legend>
+            <p className="muted small span-2">{t("org.contactHelp")}</p>
+            {CONTACT_KEYS.map(field)}
+          </fieldset>
+
+          <section className="signature-sample" aria-label={t("org.preview")}>
+            <p className="muted small">{t("org.preview")}</p>
+            {shown("phone") || shown("fax") || website || location ? (
+              <div>
+                {(shown("fax") || shown("phone")) && (
+                  <div>
+                    {shown("fax") && (
+                      <>
+                        <span className="label">Fax.</span> {shown("fax")}{" "}
+                      </>
+                    )}
+                    {shown("phone") && (
+                      <>
+                        <span className="label">Tél.</span> {shown("phone")}
+                      </>
+                    )}
+                  </div>
+                )}
+                {website && (
+                  <div>
+                    <span className="label">Web.</span> {website}
+                  </div>
+                )}
+                {location && (
+                  <div>
+                    <span className="label">Adresse.</span> {location}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="muted small">{t("org.previewNone")}</p>
+            )}
+          </section>
+
+          {error && (
+            <p role="alert" className="alert error">
+              {t("error", { message: error })}
+            </p>
+          )}
+          <div className="row modal-actions">
+            <span className="grow muted small">
+              {nothing ? t("org.unchanged") : ""}
+            </span>
+            <button type="button" className="secondary" onClick={onClose}>
+              {t("cancel")}
+            </button>
+            <button
+              type="submit"
+              disabled={nothing || saving || !code.trim() || !name.trim()}
+            >
+              {t("save")}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
 
@@ -344,8 +563,32 @@ export function OrgUnitsPage() {
         {(tree) => {
           const ordered = orderTree(tree.units);
           const pending = tree.units.filter((u) => u.needs_parent).length;
+          const editing =
+            open?.what === "edit"
+              ? tree.units.find((u) => u.id === open.id)
+              : undefined;
           return (
             <>
+              {editing && (
+                <OrgUnitDialog
+                  key={editing.id}
+                  unit={editing}
+                  tree={tree}
+                  onClose={() => setOpen(null)}
+                  onSave={(changes) =>
+                    api.updateOrgUnit(editing.id, changes).then(() => {
+                      setNotice({
+                        kind: "ok",
+                        text: t("org.saved", {
+                          name: changes.name ?? editing.name,
+                        }),
+                      });
+                      setOpen(null);
+                      reload();
+                    })
+                  }
+                />
+              )}
               {canManageSettings && (
                 <section className="card stack" aria-labelledby="org-import">
                   <h2 id="org-import">{t("org.importTitle")}</h2>
@@ -487,20 +730,6 @@ export function OrgUnitsPage() {
                                   setNotice(n);
                                   reload();
                                 }}
-                              />
-                            )}
-                            {open?.id === u.id && open.what === "edit" && (
-                              <EditForm
-                                unit={u}
-                                onCancel={() => setOpen(null)}
-                                onSave={(changes) =>
-                                  run(
-                                    () => api.updateOrgUnit(u.id, changes),
-                                    t("org.saved", {
-                                      name: changes.name ?? u.name,
-                                    }),
-                                  )
-                                }
                               />
                             )}
                             {open?.id === u.id && open.what === "move" && (

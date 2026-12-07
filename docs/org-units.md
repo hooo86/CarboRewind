@@ -37,7 +37,10 @@ ligne :
 | Type (ou Niveau) | non | DG, DR, Unité, Antenne, Autre ; sans type il se déduit du nom (« Direction Générale », « Direction Régionale … », « Unité … », « Antenne … ») |
 | Téléphone (ou Tél, Phone) | non | coordonnées de la structure, reprises dans les signatures |
 | Fax | non | |
-| Adresse (ou Address) | non | |
+| Adresse (ou Address) | non | le préfixe « Adresse : » est retiré |
+| Wilaya | non | « ALGER (DZ) » devient « Alger » |
+| ID (ou ID externe) | non | identifiant externe ; retrouve la structure si le code a changé |
+| DG? / DR? / Unité? / Antenne? | non | oui/non (True/False, Vrai/Faux, 1/0) : type quand il n'y a pas de colonne Type et que le nom ne le dit pas |
 | Site web (ou Site, Web, Website) | non | par exemple `www.lnhc-dz.com` |
 
 Réimporter le fichier met à jour les noms, types, rattachements et coordonnées ; rien n'est
@@ -57,13 +60,62 @@ domaine du compte (`policies:manage`) ; modifier l'arbre demande `settings:manag
 
 ## Modifier une structure
 
-Page **Structures**, bouton **Modifier** sur la ligne. On peut changer le **code**, le **nom** et
-le **type** (DG, DR, unité, antenne, autre), ainsi que les **coordonnées** : téléphone, fax,
-adresse et site web (migration 0033, colonne `org_units.contact`). Elles s'affichent sous le nom
-de la structure et alimentent les champs `structure_phone`, `structure_fax`,
-`structure_address` et `structure_website` des signatures. Une structure sans coordonnées
-reprend celles de sa structure parente la plus proche (une antenne hérite de sa DR, une DR de
-la DG). Le bouton **Déplacer** change le parent.
+Page **Structures**, bouton **Modifier** sur la ligne : un formulaire s'ouvre par-dessus la page
+(Échap ou ✕ pour le fermer).
+
+- **Identification** : nom, code, type (DG, DR, unité, antenne, autre), structure de
+  rattachement (on ne peut pas choisir la structure elle-même ni une de ses sous-structures) et
+  ID externe.
+- **Coordonnées** : téléphone, fax, adresse, wilaya et site web (migration 0033, colonne
+  `org_units.contact`). Un champ vide reprend la valeur de la structure au-dessus, affichée en
+  gris dans le champ. L'adresse et la wilaya vont ensemble : une antenne qui n'a que sa wilaya
+  n'hérite pas de la rue de sa direction.
+- **Dans la signature** : aperçu des lignes Fax / Tél., Web et Adresse telles qu'elles
+  apparaîtront.
+
+Les coordonnées s'affichent sous le nom de la structure et alimentent les champs
+`structure_phone`, `structure_fax`, `structure_address`, `structure_wilaya`,
+`structure_location` (adresse + wilaya) et `structure_website` des signatures. Le bouton
+**Déplacer** change seulement le parent.
+
+## Mettre à jour les structures depuis un export (script)
+
+Pour appliquer en une fois un fichier exporté du logiciel de gestion (par exemple « Unité
+opérationnelle » avec les colonnes Code, Nom, ID, Parent DG, DR?, Unité?, DG?, Antenne?,
+Téléphone, Fax, Adresse, Wilaya), sur le serveur CarboRewind :
+
+```bash
+sudo /opt/carborewind/deploy/org-units-update.sh structures.xlsx
+```
+
+C'est une **simulation** : la liste des changements s'affiche, structure par structure
+(`~ code` puis `champ : ancien → nouveau`), sans rien enregistrer. Pour enregistrer :
+
+```bash
+sudo /opt/carborewind/deploy/org-units-update.sh structures.xlsx --apply
+```
+
+Règles :
+
+- une ligne est reconnue par son **Code**, sinon par son **ID** (identifiant externe) ;
+- le nom, le type, l'ID externe et les coordonnées sont mis à jour ; une cellule vide garde la
+  valeur enregistrée ; rien n'est supprimé ;
+- l'**arbre n'est pas modifié** (la colonne « Parent DG » de l'export, toujours « [0] LNHC »,
+  n'est pas un rattachement) ;
+- type : la colonne Type si elle existe, sinon le nom (« Direction Régionale … », « Unité … »,
+  « Antenne … »), sinon les colonnes DG? / DR? / Unité? / Antenne? ;
+- nettoyage : espaces, tabulations et retours à la ligne réduits, préfixe « Adresse : » retiré,
+  « ALGER (DZ) » → « Alger » ; une adresse qui ne fait que répéter la wilaya (« BLIDA ») est
+  laissée vide ;
+- un code inconnu est seulement signalé (`?`) ; `--create` le crée au sommet de l'arbre (à
+  déplacer ensuite) ;
+- l'opération est tracée dans le journal d'audit (`org_unit.import`, acteur `cli`).
+
+Le même fichier peut aussi être importé depuis la page (cadre « Importer »), avec les mêmes
+règles de lecture, mais la page tient compte d'une colonne Parent si elle existe.
+
+Commande sous-jacente : `docker compose -f docker-compose.prod.yml run --rm -T api
+carborewind-api org-units-update - [--apply] [--create] < fichier.xlsx`.
 
 ## Filtrer
 

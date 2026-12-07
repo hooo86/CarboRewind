@@ -5,6 +5,8 @@ from __future__ import annotations
 import io
 import uuid
 from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,7 +30,7 @@ def test_infer_kind() -> None:
     assert infer_kind("LNHC") == "other"
 
 
-def _xlsx(rows: list[list[str]]) -> bytes:
+def _xlsx(rows: list[list[Any]]) -> bytes:
     wb = Workbook()
     for r in rows:
         wb.active.append(r)  # type: ignore[union-attr]
@@ -227,3 +229,84 @@ def test_export_accounts(
     assert r.status_code == 200 and f"@{domain}" not in r.text
     bad = {**body, "columns": [{"key": "id"}]}
     assert admin.post("/api/accounts/export", json=bad, headers=h).status_code == 422
+
+
+def test_org_units_update_command(
+    app_client: Callable[[], TestClient],  # noqa: F811
+    engine: Engine,
+    migrated: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """``carborewind-api org-units-update``: dry run, then --apply; the tree is kept."""
+    from carborewind_api import cli
+    from carborewind_api.config import get_settings
+
+    p = uuid.uuid4().hex[:6]
+    admin, h, _ = _as(app_client, engine, [(Role.SUPER_ADMIN, None)])
+    r = admin.post(
+        "/api/org-units/import",
+        content=_xlsx(
+            [
+                ["Code", "Nom", "Parent", "Téléphone"],
+                [f"{p}0", "LNHC", "", ""],
+                [f"{p}4", f"Direction Régionale Centre {p}", f"{p}0", ""],
+                [f"{p}36", f"Antenne Blida {p}", f"{p}4", "021 00 00 00"],
+            ]
+        ),
+        headers=h,
+    )
+    assert r.status_code == 200, r.text
+    erp = tmp_path / "erp.xlsx"
+    erp.write_bytes(
+        _xlsx(
+            [
+                [
+                    *("Code", "Nom", "ID", "Parent DG", "DR?", "Unité?", "DG?", "Antenne?"),
+                    *("Téléphone", "Fax", "Adresse", "Wilaya"),
+                ],
+                [
+                    *(f"{p}4", f"Direction Régionale Centre {p}", "ou.64", "[0] LNHC"),
+                    *(True, False, False, False),
+                    *("023935727", "023935752", "Adresse : Oued Smar BP 159", "ALGER (DZ)"),
+                ],
+                [
+                    *(f"{p}36", f"Antenne Blida {p}", "ou.74", "[0] LNHC"),
+                    *(False, False, False, True, None, None, "BLIDA", "BLIDA (DZ)"),
+                ],
+                [
+                    *(f"{p}77", "Antenne Inconnue", "ou.77", "[0] LNHC"),
+                    *(False, False, False, True, None, None, None, None),
+                ],
+            ]
+        )
+    )
+    monkeypatch.setenv("CARBOREWIND_DATABASE_URL", migrated)
+    get_settings.cache_clear()
+    try:
+        assert cli.main(["org-units-update", str(erp)]) == 0
+        out = capsys.readouterr().out
+        assert f"~ {p}4" in out and "fax : — → 023935752" in out
+        assert "adresse : — → Oued Smar BP 159" in out
+        assert f"? {p}77 Antenne Inconnue" in out
+        assert "dry run" in out
+        units = {u["code"]: u for u in admin.get("/api/org-units", headers=h).json()["units"]}
+        assert units[f"{p}4"]["contact"] == {}  # nothing saved
+
+        assert cli.main(["org-units-update", str(erp), "--apply"]) == 0
+        units = {u["code"]: u for u in admin.get("/api/org-units", headers=h).json()["units"]}
+        assert units[f"{p}4"]["contact"] == {
+            "phone": "023935727",
+            "fax": "023935752",
+            "address": "Oued Smar BP 159",
+            "wilaya": "Alger",
+        }
+        assert units[f"{p}4"]["external_id"] == "ou.64"
+        # blank phone keeps the stored one; « BLIDA » is the wilaya, not an address
+        assert units[f"{p}36"]["contact"] == {"phone": "021 00 00 00", "wilaya": "Blida"}
+        # the tree is kept (the « Parent DG » column is not a parent)
+        assert units[f"{p}36"]["parent_id"] == units[f"{p}4"]["id"]
+        assert f"{p}77" not in units
+    finally:
+        get_settings.cache_clear()

@@ -42,6 +42,8 @@ from .db.models import (
     UserSession,
 )
 from .db.session import make_engine
+from .migration_tools import ImportFileError, read_table
+from .org_import import FileShapeError, Report, apply_rows
 from .pki import PkiError, init_ca, token_digest
 from .security.passwords import WeakPasswordError, hash_password
 
@@ -327,6 +329,67 @@ def _server_restore(step: str, path: Path, dest: Path | None) -> int:
         return 1
 
 
+async def org_units_update(rows: list[list[str]], *, apply: bool, create: bool) -> Report:
+    """Update the structures from a spreadsheet; rolled back unless ``apply``.
+
+    The Parent column is ignored: the tree (DR → units → antennas) is kept as it is."""
+    engine, factory = _sessionmaker()
+    try:
+        async with factory() as db:
+            await db.begin()
+            report = await apply_rows(db, rows, create=create, parents=False)
+            if apply:
+                await audit.record(
+                    db,
+                    action="org_unit.import",
+                    outcome=Outcome.SUCCESS,
+                    actor_type=ActorType.SYSTEM,
+                    actor_name="cli",
+                    target_type="org_unit",
+                    details={
+                        "created": len(report.created),
+                        "updated": len(report.changes),
+                        "errors": len(report.errors),
+                        "source": "org-units-update",
+                    },
+                )
+                await db.commit()
+            else:
+                await db.rollback()
+            return report
+    finally:
+        await engine.dispose()
+
+
+def _org_units_update(path: Path, apply: bool, create: bool) -> int:
+    try:
+        data = sys.stdin.buffer.read() if str(path) == "-" else path.read_bytes()
+        rows = read_table(data)
+        report = asyncio.run(org_units_update(rows, apply=apply, create=create))
+    except (OSError, ImportFileError, FileShapeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    for code, changes in sorted(report.changes.items(), key=lambda c: (len(c[0]), c[0])):
+        print(f"~ {code}")
+        for change in changes:
+            print(f"    {change}")
+    for code in report.created:
+        print(f"+ {code} (new structure, at the top of the tree)")
+    for line in report.skipped:
+        print(f"? {line}: unknown code, not created (add --create)")
+    for error in report.errors:
+        print(f"! line {error.line}: {error.message}")
+    verb = "updated" if apply else "would be updated"
+    print(
+        f"{len(report.changes)} structure(s) {verb}, {report.unchanged} unchanged, "
+        f"{len(report.created)} created, {len(report.skipped)} unknown, "
+        f"{len(report.errors)} error(s)"
+    )
+    if not apply:
+        print("dry run: nothing saved. Run again with --apply to save.")
+    return 1 if report.errors else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="carborewind-api")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -360,7 +423,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     backup = sub.add_parser("backup", help="queue a backup of one account")
     backup.add_argument("email")
     backup.add_argument("--full", action="store_true", help="force a full backup")
+    org = sub.add_parser(
+        "org-units-update",
+        help="update the structures (names, types, contact details) from an .xlsx/.csv file",
+    )
+    org.add_argument("path", help="file with the columns Code, Nom, … (- = standard input)")
+    org.add_argument("--apply", action="store_true", help="save (default: dry run)")
+    org.add_argument("--create", action="store_true", help="also create the unknown codes")
     args = parser.parse_args(argv)
+    if args.command == "org-units-update":
+        return _org_units_update(Path(args.path), args.apply, args.create)
     if args.command == "agent-create":
         agent_id, token = asyncio.run(agent_create(args.name, args.hostname, args.role))
         print(

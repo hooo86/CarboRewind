@@ -40,9 +40,10 @@ Champs disponibles : `display_name` (nom affiché, ou prénom + nom, ou partie a
 `first_name`, `last_name`, `email`, `title` (fonction), `company`, `department` (service),
 `phone`, `mobile`, `street`, `postal_code`, `city`, `state` (wilaya), `country`, `structure`
 (la structure du compte, menu Structures), `structure_path` (DG / DR / unité),
-`structure_phone`, `structure_fax`, `structure_address`, `structure_website` (coordonnées
-saisies dans **Structures → Modifier** ou importées ; une structure sans coordonnées prend
-celles de sa structure parente) et `logo`. Les valeurs
+`structure_phone`, `structure_fax`, `structure_address`, `structure_wilaya`,
+`structure_location` (adresse et wilaya séparées par une virgule), `structure_website`
+(coordonnées saisies dans **Structures → Modifier** ou importées ; un champ vide est pris de la
+structure parente, l'adresse et la wilaya ensemble) et `logo`. Les valeurs
 viennent de l'inventaire Carbonio : corrigez-les dans la console d'administration de Carbonio,
 puis attendez le prochain inventaire. Chaque valeur est échappée (un `<` dans un nom ne casse
 pas le HTML).
@@ -53,7 +54,7 @@ d'événement (`onclick`…), les styles avec `url(…)` et les liens autres que
 et `tel:` sont retirés, et la page affiche ce qui a été retiré.
 
 Le modèle proposé par défaut est un tableau : logo à gauche ; à droite le nom en gras, la
-fonction en brun, puis Fax / Tél. / Mob., Web et e-mail, Adresse (libellés gris). Le
+fonction en brun, puis Fax / Tél. / Mob., Web et e-mail, Adresse et wilaya (libellés gris). Le
 téléphone de la boîte est remplacé par celui de la structure quand il est vide.
 
 ### Logo

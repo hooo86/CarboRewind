@@ -3275,6 +3275,12 @@
             "maxLength": 255,
             "title": "Website",
             "type": "string"
+          },
+          "wilaya": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Wilaya",
+            "type": "string"
           }
         },
         "title": "Contact",

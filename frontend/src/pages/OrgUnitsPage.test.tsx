@@ -49,6 +49,11 @@ const centre = unit({
   name: "Direction Régionale Centre",
   kind: "dr",
   total: 3,
+  contact: {
+    phone: "023 93 57 27",
+    address: "Zone industrielle Oued Smar BP 159",
+    wilaya: "Alger",
+  },
 });
 const kolea = unit({
   id: "u31",
@@ -251,27 +256,58 @@ it("edits the code, name and type of a structure; the Accounts menu folds", asyn
     .getByText("Antenne Blida")
     .closest("tr") as HTMLElement;
   fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
-  const form = within(row).getByRole("form", {
+  const dialog = screen.getByRole("dialog", { name: "Edit the structure" });
+  const form = within(dialog).getByRole("form", {
     name: 'Edit "Antenne Blida"',
   });
   const save = within(form).getByRole("button", { name: "Save" });
   expect(save).toBeDisabled();
+  // Empty fields show what comes from the direction above.
+  expect(within(form).getByLabelText("Phone")).toHaveAttribute(
+    "placeholder",
+    '023 93 57 27 (from "Direction Régionale Centre")',
+  );
+  const sample = within(dialog).getByRole("region", {
+    name: "In the signature",
+  });
+  expect(sample).toHaveTextContent(
+    "Adresse. Zone industrielle Oued Smar BP 159, Alger",
+  );
   fireEvent.change(within(form).getByLabelText("Name"), {
     target: { value: "Unité Blida" },
   });
   fireEvent.change(within(form).getByLabelText("Type"), {
     target: { value: "unit" },
   });
+  // Its own wilaya: the address of the direction is no longer taken.
+  fireEvent.change(within(form).getByLabelText("Wilaya"), {
+    target: { value: "Blida" },
+  });
+  expect(sample).toHaveTextContent("Adresse. Blida");
+  expect(sample).not.toHaveTextContent("Oued Smar");
+  expect(sample).toHaveTextContent("Tél. 023 93 57 27");
+  fireEvent.change(within(form).getByLabelText("Under"), {
+    target: { value: "u31" },
+  });
   fireEvent.click(save);
   await waitFor(() =>
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({
       name: "Unité Blida",
       kind: "unit",
+      parent_id: "u31",
+      contact: {
+        phone: "",
+        fax: "",
+        address: "",
+        wilaya: "Blida",
+        website: "",
+      },
     }),
   );
   expect(
     await screen.findByText('Structure "Unité Blida" saved'),
   ).toBeInTheDocument();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
   // The Accounts group of the menu closes and opens, and stays as left.
   const toggle = screen.getByRole("button", { name: "Collapse Accounts" });

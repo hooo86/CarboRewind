@@ -29,7 +29,8 @@ from sqlalchemy.exc import IntegrityError
 from .. import audit
 from ..authz import Permission
 from ..db.models import Account, AccountStatus, OrgUnit, Outcome
-from ..migration_tools import MAX_FILE_BYTES, ImportFileError, norm_header, read_table
+from ..migration_tools import MAX_FILE_BYTES, ImportFileError, read_table
+from ..org_import import CONTACT_KEYS, FileShapeError, apply_rows, infer_kind
 from .account_list import matching_ids
 from .deps import DbSession, Principal, client_ip, require
 from .lists import MAX_BULK, resolve_accounts
@@ -39,65 +40,7 @@ router = APIRouter(prefix="/api/org-units", tags=["org units"])
 Reader = Annotated[Principal, Depends(require(Permission.INVENTORY_READ))]
 Editor = Annotated[Principal, Depends(require(Permission.SETTINGS_MANAGE))]
 Assigner = Annotated[Principal, Depends(require(Permission.POLICIES_MANAGE))]
-KINDS = ("dg", "dr", "unit", "antenna", "other")
 KIND_PATTERN = "^(dg|dr|unit|antenna|other)$"
-MAX_UNITS = 5000
-
-# Column names accepted in the imported file (compared without accents or case).
-HEADERS = {
-    "code": "code",
-    "nom": "name",
-    "name": "name",
-    "libelle": "name",
-    "idexterne": "external_id",
-    "externalid": "external_id",
-    "telephone": "phone",
-    "tel": "phone",
-    "phone": "phone",
-    "fax": "fax",
-    "adresse": "address",
-    "address": "address",
-    "siteweb": "website",
-    "site": "website",
-    "web": "website",
-    "website": "website",
-    "parent": "parent",
-    "codeparent": "parent",
-    "parentcode": "parent",
-    "rattachement": "parent",
-    "type": "kind",
-    "niveau": "kind",
-    "kind": "kind",
-}
-KIND_WORDS = {
-    "dg": "dg",
-    "directiongenerale": "dg",
-    "dr": "dr",
-    "directionregionale": "dr",
-    "unite": "unit",
-    "unit": "unit",
-    "antenne": "antenna",
-    "antenna": "antenna",
-    "autre": "other",
-    "other": "other",
-}
-
-
-def infer_kind(name: str) -> str:
-    """Kind of a structure from its name: « Direction Régionale Est » → dr."""
-    n = norm_header(name)
-    if n.startswith("directiongenerale"):
-        return "dg"
-    if n.startswith("directionregionale") or name.strip().upper().startswith("DR "):
-        return "dr"
-    if n.startswith("unite"):
-        return "unit"
-    if n.startswith("antenne"):
-        return "antenna"
-    return "other"
-
-
-CONTACT_KEYS = ("phone", "fax", "address", "website")
 
 
 class Contact(BaseModel):
@@ -108,6 +51,7 @@ class Contact(BaseModel):
     phone: str = Field(default="", max_length=100)
     fax: str = Field(default="", max_length=100)
     address: str = Field(default="", max_length=500)
+    wilaya: str = Field(default="", max_length=100)
     website: str = Field(default="", max_length=255)
 
     def stored(self) -> dict[str, str]:
@@ -368,109 +312,24 @@ async def import_units(principal: Editor, db: DbSession, request: Request) -> Im
         rows = read_table(bytes(data))
     except ImportFileError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
-    columns = {
-        i: HEADERS[norm_header(v)] for i, v in enumerate(rows[0]) if norm_header(v) in HEADERS
-    }
-    if "code" not in columns.values() or "name" not in columns.values():
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY, "the file needs the columns Code and Nom"
-        )
-    if len(rows) > MAX_UNITS + 1:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"more than {MAX_UNITS} lines")
-
-    errors: list[ImportLineError] = []
-    lines: list[tuple[int, dict[str, str]]] = []
-    seen: set[str] = set()
-    for number, values in enumerate(rows[1:], start=2):
-        fields = {col: values[i].strip() for i, col in columns.items() if i < len(values)}
-        if not any(fields.values()):
-            continue
-        code, name = fields.get("code", ""), fields.get("name", "")
-        if not code or not name:
-            errors.append(ImportLineError(line=number, message="Code and Nom are required"))
-            continue
-        if len(code) > 64 or len(name) > 255:
-            errors.append(ImportLineError(line=number, message="Code or Nom too long"))
-            continue
-        if code in seen:
-            errors.append(ImportLineError(line=number, message=f"code {code} repeated"))
-            continue
-        kind_text = fields.get("kind", "")
-        if kind_text and norm_header(kind_text) not in KIND_WORDS:
-            errors.append(ImportLineError(line=number, message=f"unknown type {kind_text!r}"))
-            continue
-        seen.add(code)
-        lines.append((number, fields))
-
-    existing = {u.code: u for u in await db.scalars(select(OrgUnit).with_for_update())}
-    new_codes: set[str] = set()
-    changed: set[str] = set()
-    for _, fields in lines:
-        kind_text = fields.get("kind", "")
-        kind = KIND_WORDS[norm_header(kind_text)] if kind_text else infer_kind(fields["name"])
-        external = (fields.get("external_id") or "")[:255] or None
-        contact = {
-            k: fields[k][: 500 if k == "address" else 255] for k in CONTACT_KEYS if fields.get(k)
-        }
-        unit = existing.get(fields["code"])
-        if unit is None:
-            unit = OrgUnit(
-                code=fields["code"],
-                name=fields["name"],
-                kind=kind,
-                external_id=external,
-                contact=contact,
-            )
-            db.add(unit)
-            existing[unit.code] = unit
-            new_codes.add(unit.code)
-            continue
-        if (unit.name, unit.kind) != (fields["name"], kind):
-            unit.name, unit.kind = fields["name"], kind
-            changed.add(unit.code)
-        if external is not None and external != unit.external_id:
-            unit.external_id = external
-            changed.add(unit.code)
-        if contact and {**(unit.contact or {}), **contact} != (unit.contact or {}):
-            unit.contact = {**(unit.contact or {}), **contact}  # a blank cell keeps the value
-            changed.add(unit.code)
-    await db.flush()
-
-    by_name = {norm_header(u.name): u for u in existing.values()}
-    parents = {u.id: u.parent_id for u in existing.values()}
-    for number, fields in lines:
-        ref = fields.get("parent", "")
-        if not ref:
-            continue
-        unit = existing[fields["code"]]
-        parent = existing.get(ref) or by_name.get(norm_header(ref))
-        if parent is None:
-            errors.append(ImportLineError(line=number, message=f"unknown parent {ref!r}"))
-            continue
-        if parent.id == unit.parent_id:
-            continue
-        previous = parents[unit.id]
-        parents[unit.id] = parent.id
-        if _has_cycle(parents, unit.id):
-            parents[unit.id] = previous
-            errors.append(ImportLineError(line=number, message=f"parent {ref!r} would make a loop"))
-            continue
-        unit.parent_id = parent.id
-        if unit.code not in new_codes:
-            changed.add(unit.code)
-    await db.flush()
+    try:
+        report = await apply_rows(db, rows)
+    except FileShapeError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    created, changed = report.created, report.changes
+    errors = [ImportLineError(line=e.line, message=e.message) for e in report.errors]
     await _audit(
         db,
         principal,
         request,
         "org_unit.import",
         None,
-        created=len(new_codes),
+        created=len(created),
         updated=len(changed),
         errors=len(errors),
     )
     return ImportOut(
-        created=len(new_codes),
+        created=len(created),
         updated=len(changed),
         errors=sorted(errors, key=lambda e: e.line)[:200],
         tree=await _tree(db, principal),
