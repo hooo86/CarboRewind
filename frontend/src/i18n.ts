@@ -2506,8 +2506,22 @@ export const resources = {
         procedure: "Procédure détaillée",
         serverTitle: "Serveur Carbonio",
         serverHelp:
-          "Adresse IP du serveur et compte SSH : root (clé SSH de CarboRewind ou mot de passe), ou un compte qui a sudo, comme hb86, avec son mot de passe. Le mot de passe est gardé chiffré jusqu'au départ, puis seulement en mémoire. Commencez par le serveur de secours : c'est la répétition.",
-        agent: "Agent de ce serveur",
+          "Choisissez le serveur : son adresse IP est celle d'où son agent CarboRewind se connecte. Compte SSH : root (clé SSH de CarboRewind ou mot de passe), ou un compte qui a sudo, comme hb86, avec son mot de passe. Le mot de passe est gardé chiffré jusqu'au départ, puis seulement en mémoire. Commencez par le serveur de secours : c'est la répétition.",
+        agent: "Serveur",
+        ipUnknown: "IP pas encore connue",
+        noIp: "L'agent de ce serveur ne s'est pas encore signalé depuis la mise à jour de CarboRewind : attendez une minute.",
+        mailTitle: "Tests d'envoi et de réception",
+        optMailtest:
+          "Après la mise à jour, envoyer de vrais messages et vérifier qu'ils arrivent",
+        mailbox: "Boîte de test sur ce serveur",
+        mailboxHelp:
+          "Interne : un message de cette boîte vers elle-même. Externe : un message vers {{external}}, puis un message de {{external}} (par le SMTP de secours) vers cette boîte.",
+        externalNone:
+          "Pas de SMTP de secours avec une adresse extérieure (Paramètres → Notifications) : seul le test interne sera fait.",
+        inboundStandby:
+          "Serveur de secours : la réception depuis l'extérieur n'est pas testée, le MX pointe vers le principal.",
+        optRollback:
+          "Si un test échoue, restaurer la configuration sauvegardée avant la mise à jour (les paquets restent à jour)",
         ip: "Adresse IP",
         port: "Port SSH",
         password: "Mot de passe root (vide : clé SSH de CarboRewind)",
@@ -2558,7 +2572,7 @@ export const resources = {
         paused:
           "La réplication vers le secours est suspendue. Elle sera réactivée à la fin de la mise à jour, ou par « Terminer ».",
         doneHelp:
-          "Mise à jour terminée et vérifiée. Testez l'envoi et la réception depuis le webmail (navigation privée). Supprimez l'instantané après 7 jours sans incident.",
+          "Mise à jour terminée et vérifiée, envoi et réception compris. Vérifiez aussi le webmail (navigation privée). Supprimez l'instantané après 7 jours sans incident.",
         resumeHelp:
           "Corrigez le problème (voir le journal de l'étape), puis reprenez : les étapes terminées ne sont pas refaites. Sinon, restaurez l'instantané de la VM.",
         resume: "Reprendre",
@@ -5198,8 +5212,22 @@ export const resources = {
         procedure: "Detailed procedure",
         serverTitle: "Carbonio server",
         serverHelp:
-          "IP address of the server and SSH account: root (SSH key of CarboRewind or password), or an account with sudo, such as hb86, with its password. The password is kept encrypted until the start, then in memory only. Start with the standby server: it is the rehearsal.",
-        agent: "Agent of this server",
+          "Choose the server: its IP address is the one its CarboRewind agent connects from. SSH account: root (SSH key of CarboRewind or password), or an account with sudo, such as hb86, with its password. The password is kept encrypted until the start, then in memory only. Start with the standby server: it is the rehearsal.",
+        agent: "Server",
+        ipUnknown: "IP not known yet",
+        noIp: "The agent of this server has not reported since CarboRewind was updated: wait a minute.",
+        mailTitle: "Sending and receiving tests",
+        optMailtest:
+          "After the update, send real messages and check they arrive",
+        mailbox: "Test mailbox on this server",
+        mailboxHelp:
+          "Internal: a message from this mailbox to itself. External: a message to {{external}}, then a message from {{external}} (through the fallback SMTP server) to this mailbox.",
+        externalNone:
+          "No fallback SMTP server with an outside address (Settings → Notifications): only the internal test will be done.",
+        inboundStandby:
+          "Standby server: the incoming mail from outside is not tested, the MX points to the primary.",
+        optRollback:
+          "If a test fails, put back the configuration saved before the update (packages stay updated)",
         ip: "IP address",
         port: "SSH port",
         password: "Root password (empty: SSH key of CarboRewind)",
@@ -5249,7 +5277,7 @@ export const resources = {
         paused:
           "The replication to the standby is suspended. It is turned back on at the end of the update, or by « Finish ».",
         doneHelp:
-          "Update finished and checked. Test sending and receiving from the webmail (private window). Delete the snapshot after 7 days without incident.",
+          "Update finished and checked, sending and receiving included. Check the webmail too (private window). Delete the snapshot after 7 days without incident.",
         resumeHelp:
           "Fix the problem (see the log of the step), then resume: the finished steps are not done again. Otherwise restore the snapshot of the VM.",
         resume: "Resume",

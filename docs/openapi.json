@@ -11955,10 +11955,29 @@
       "carborewind_api__api__carbonio_upgrade_api__Access": {
         "additionalProperties": false,
         "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
           "ip": {
-            "maxLength": 64,
-            "title": "Ip",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
           },
           "password": {
             "default": "",
@@ -11982,9 +12001,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "ip"
-        ],
         "title": "Access",
         "type": "object"
       },
@@ -12035,9 +12051,21 @@
             "type": "string"
           },
           "ip": {
-            "maxLength": 64,
-            "title": "Ip",
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "mailtest": {
+            "default": true,
+            "title": "Mailtest",
+            "type": "boolean"
           },
           "password": {
             "default": "",
@@ -12059,10 +12087,21 @@
             "title": "Reboot",
             "type": "boolean"
           },
+          "rollback": {
+            "default": true,
+            "title": "Rollback",
+            "type": "boolean"
+          },
           "snapshot_taken": {
             "default": false,
             "title": "Snapshot Taken",
             "type": "boolean"
+          },
+          "test_mailbox": {
+            "default": "",
+            "maxLength": 320,
+            "title": "Test Mailbox",
+            "type": "string"
           },
           "username": {
             "default": "root",
@@ -12072,7 +12111,6 @@
           }
         },
         "required": [
-          "ip",
           "fingerprint"
         ],
         "title": "StartIn",

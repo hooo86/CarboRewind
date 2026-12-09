@@ -538,23 +538,25 @@ export const api = {
   carbonioUpgrade: () =>
     request<CarbonioUpgradeInfo>("GET", "/api/carbonio-upgrade"),
   carbonioUpgradeCheck: (body: {
-    ip: string;
+    agent_id: string;
     port: number;
     username: string;
     password: string;
   }) =>
     request<CarbonioUpgradeCheck>("POST", "/api/carbonio-upgrade/check", body),
   carbonioUpgradeStart: (body: {
-    ip: string;
+    agent_id: string;
     port: number;
     username: string;
     password: string;
     fingerprint: string;
-    agent_id: string | null;
     reboot: boolean;
     agent: boolean;
     custom: boolean;
     snapshot_taken: boolean;
+    mailtest: boolean;
+    rollback: boolean;
+    test_mailbox: string;
   }) =>
     request<{ state: CarbonioUpgradeState }>(
       "POST",

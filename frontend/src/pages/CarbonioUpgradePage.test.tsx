@@ -33,6 +33,7 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
           {
             id: "a1",
             name: "mx1",
+            ip: "192.168.8.40",
             hostname: "mail.lnhc.dz",
             role: "primary",
             version: "0.1",
@@ -40,6 +41,7 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
           {
             id: "a2",
             name: "secours-vm",
+            ip: "192.168.8.42",
             hostname: "secours.lnhc.dz",
             role: "standby",
             version: "0.1",
@@ -50,6 +52,7 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
         stale_accounts: 3,
         replication: true,
         ssh_public_key: "ssh-ed25519 AAAAC3Nza carborewind",
+        external_address: "veille.lnhc@gmail.com",
       },
     }),
     "POST /api/carbonio-upgrade/check": {
@@ -97,16 +100,18 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
     "/carbonio-upgrade",
   );
   expect(screen.getByText(/3 mailboxes have no backup/)).toBeInTheDocument();
-  expect(screen.getByLabelText("Agent of this server")).toHaveValue("a2");
+  // The server is chosen by its agent; no address to type.
+  expect(screen.getByLabelText("Server")).toHaveValue("a2");
+  expect(
+    screen.getByRole("option", { name: /secours-vm — 192\.168\.8\.42/ }),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("IP address")).not.toBeInTheDocument();
   expect(
     screen.getByText(/echo 'ssh-ed25519 AAAAC3Nza carborewind' \| sudo tee/),
   ).toBeInTheDocument();
   const start = screen.getByRole("button", { name: "Start the update" });
   expect(start).toBeDisabled();
 
-  fireEvent.change(screen.getByLabelText("IP address"), {
-    target: { value: "192.168.8.42" },
-  });
   fireEvent.change(screen.getByLabelText("SSH account"), {
     target: { value: "hb86" },
   });
@@ -120,22 +125,32 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
   expect(start).toBeDisabled(); // no snapshot confirmed
   fireEvent.click(screen.getByLabelText(/I took a snapshot of the VM/));
   fireEvent.click(screen.getByLabelText(/Reboot the server/));
+  expect(start).toBeDisabled(); // no test mailbox
+  expect(
+    screen.getByText(/a message to veille\.lnhc@gmail\.com/),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/the MX points to the primary/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Test mailbox on this server"), {
+    target: { value: "hb86@lnhc.dz" },
+  });
   expect(start).toBeEnabled();
   fireEvent.click(start);
   await waitFor(() =>
     expect(
       calls.find((c) => c.url === "/api/carbonio-upgrade/start")?.body,
     ).toEqual({
-      ip: "192.168.8.42",
+      agent_id: "a2",
       port: 22,
       username: "hb86",
       password: "Root-Pass-1",
       fingerprint: "SHA256:xyz",
-      agent_id: "a2",
       reboot: false,
       agent: true,
       custom: true,
+      mailtest: true,
+      rollback: true,
       snapshot_taken: true,
+      test_mailbox: "hb86@lnhc.dz",
     }),
   );
   expect(

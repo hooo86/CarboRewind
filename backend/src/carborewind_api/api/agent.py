@@ -111,6 +111,9 @@ async def current_agent(request: Request, db: DbSession, settings: AppSettings) 
     if agent is None or agent.status is not AgentStatus.ACTIVE or not_after < datetime.now(UTC):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "unknown, revoked or expired agent")
     agent.last_heartbeat_at = datetime.now(UTC)
+    ip = client_ip(request)  # X-Forwarded-For of the proxy: the Carbonio server itself
+    if ip and agent.last_ip != ip:
+        agent.last_ip = ip
     return agent
 
 

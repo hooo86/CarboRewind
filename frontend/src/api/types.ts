@@ -1632,6 +1632,11 @@ export interface CarbonioUpgradeState {
     reboot: boolean;
     agent: boolean;
     custom: boolean;
+    mailtest?: boolean;
+    rollback?: boolean;
+    test_mailbox?: string | null;
+    external?: string | null;
+    inbound?: boolean;
   };
   steps?: Record<string, RebuildStep>;
   current?: string | null;
@@ -1651,6 +1656,8 @@ export interface CarbonioUpgradeInfo {
   agents: {
     id: string;
     name: string;
+    /** Address the agent last called from: the server to connect to. */
+    ip: string | null;
     hostname: string;
     role: string;
     version: string | null;
@@ -1661,6 +1668,8 @@ export interface CarbonioUpgradeInfo {
   replication: boolean;
   /** Public key of CarboRewind for /root/.ssh/authorized_keys (root SSH without password). */
   ssh_public_key: string | null;
+  /** Outside mailbox of the fallback SMTP server: the external mail tests. */
+  external_address: string | null;
 }
 
 export interface CarbonioUpgradeCheck {

@@ -946,10 +946,7 @@ export function CarbonioUpdateWidget({
           {t("alerts.carbonioUpdateHow")}
           <Icon name="chevronRight" size={16} />
         </Link>
-        <Link
-          className="carbonio-update-link"
-          to="/carbonio-upgrade"
-        >
+        <Link className="carbonio-update-link" to="/carbonio-upgrade">
           {t("carbonioUpgrade.launch")}
           <Icon name="chevronRight" size={16} />
         </Link>

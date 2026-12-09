@@ -362,6 +362,8 @@ class Agent(Base):
     enrollment_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[str | None] = mapped_column(String(64))
     last_heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Address the agent last called from: the Carbonio server, for SSH (Mise à jour Carbonio).
+    last_ip: Mapped[str | None] = mapped_column(String(45))
     # Repository location and free space, reported with each inventory.
     storage: Mapped[dict[str, Any] | None]
     # Carbonio services and mail queue, reported every minute (see monitoring.record_services).

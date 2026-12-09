@@ -967,4 +967,10 @@ ALTER TABLE mail_stats ADD COLUMN received_bytes BIGINT DEFAULT 0 NOT NULL;
 
 UPDATE alembic_version SET version_num='0034' WHERE alembic_version.version_num = '0033';
 
+-- Running upgrade 0034 -> 0035
+
+ALTER TABLE agents ADD COLUMN last_ip VARCHAR(45);
+
+UPDATE alembic_version SET version_num='0035' WHERE alembic_version.version_num = '0034';
+
 COMMIT;

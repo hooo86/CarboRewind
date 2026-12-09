@@ -7,6 +7,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
+- Mise à jour de Carbonio : le serveur se choisit par son agent, sans taper d'IP. L'adresse est celle d'où l'agent se connecte à CarboRewind (nouvelle colonne `agents.last_ip`, migration 0035).
+- Mise à jour de Carbonio : tests d'envoi et de réception après la mise à jour, suivis dans le journal Postfix du serveur :
+  - interne : de la boîte de test vers elle-même ;
+  - envoi vers l'extérieur : vers l'adresse du SMTP de secours des notifications ;
+  - réception depuis l'extérieur : envoyé par le SMTP de secours vers la boîte de test (principal seulement, le MX ne pointe pas vers le secours).
+  Si un test échoue, la configuration sauvegardée avant la mise à jour est remise (celle en place est gardée dans `/root/apres-maj-<date>`), Carbonio redémarré et les tests refaits.
 - Mise à jour de Carbonio automatisée, depuis le menu Configuration → Mise à jour Carbonio, ou depuis le widget « Mise à jour Carbonio CE disponible ». CarboRewind déroule toute la procédure par SSH root, sur le principal ou le secours :
   - vérification, avec la clé d'hôte à confirmer et les paquets proposés ;
   - suspension de la réplication vers le secours ;

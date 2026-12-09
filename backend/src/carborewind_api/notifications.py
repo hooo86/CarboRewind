@@ -800,9 +800,17 @@ class SmtpError(Exception):
 
 
 def send_mail(
-    settings: Settings, cfg: SmtpConfig, recipients: list[str], subject: str, body: str
+    settings: Settings,
+    cfg: SmtpConfig,
+    recipients: list[str],
+    subject: str,
+    body: str,
+    message_id: str | None = None,
 ) -> None:
-    """Send one message synchronously (call from a thread). Raises :class:`SmtpError`."""
+    """Send one message synchronously (call from a thread). Raises :class:`SmtpError`.
+
+    ``message_id``: a chosen Message-ID, found again in the Postfix log of the recipient
+    (mail tests of Mise à jour Carbonio)."""
     if not cfg.host or not cfg.sender or not recipients:
         raise SmtpError("SMTP server, sender and recipients are required")
     msg = EmailMessage()
@@ -810,7 +818,7 @@ def send_mail(
     msg["To"] = ", ".join(recipients)
     msg["Subject"] = subject
     msg["Date"] = formatdate(localtime=False)
-    msg["Message-ID"] = make_msgid(domain=cfg.sender.rpartition("@")[2] or None)
+    msg["Message-ID"] = message_id or make_msgid(domain=cfg.sender.rpartition("@")[2] or None)
     msg["Auto-Submitted"] = "auto-generated"
     msg.set_content(body)
     password = decrypt(settings, cfg.password_enc) if cfg.password_enc else ""

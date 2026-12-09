@@ -50,8 +50,10 @@ Mise à jour Carbonio**, ou le lien « Lancer la mise à jour » du widget du ta
    propre à CarboRewind (`deploy/carbonio-ssh.key`, root seulement, incluse dans la
    sauvegarde du serveur). La page affiche sa clé publique et la commande qui l'ajoute à
    `/root/.ssh/authorized_keys` du serveur Carbonio. Rien d'autre à changer dans SSH.
-1. **Choisir le serveur** : l'agent du serveur (principal ou secours), son adresse IP, et
-   le **compte SSH** :
+1. **Choisir le serveur** dans la liste de ses agents (principal ou secours). Son adresse IP
+   n'est pas à taper : c'est celle d'où son agent se connecte à CarboRewind (affichée à
+   côté du nom ; « IP pas encore connue » tant que l'agent ne s'est pas signalé depuis la
+   mise à jour de CarboRewind, une minute au plus). Puis le **compte SSH** :
    - `root` avec la clé SSH de CarboRewind (laisser le mot de passe vide) ou son mot de passe ;
    - ou un compte qui a sudo, par exemple **hb86**, avec **son** mot de passe. La
      connexion root reste fermée (`PermitRootLogin without-password` inchangé). Chaque
@@ -66,7 +68,10 @@ Mise à jour Carbonio**, ou le lien « Lancer la mise à jour » du widget du ta
    - réinstaller l'agent CarboRewind avec le paquet publié par le serveur ;
    - installer les scripts de personnalisation, c'est-à-dire chaque dossier de
      `deploy/carbonio/` qui contient un `install.sh` (`lnhc-branding`) ;
-   - redémarrer le serveur à la fin (conseillé).
+   - redémarrer le serveur à la fin (conseillé) ;
+   - **tests d'envoi et de réception** (coché par défaut), avec une **boîte de test** de ce
+     serveur, mémorisée dans le navigateur ;
+   - **restaurer la configuration** sauvegardée si un test échoue (coché par défaut).
 3. **Instantané de la VM** : cocher la case qui confirme qu'il est pris. CarboRewind ne peut
    pas le prendre lui-même, et c'est le seul retour arrière complet.
 4. **Lancer la mise à jour**. Le planificateur démarre dans la minute. Chaque étape affiche
@@ -85,6 +90,8 @@ Mise à jour Carbonio**, ou le lien « Lancer la mise à jour » du widget du ta
 | Personnalisation | envoi et `install.sh` de chaque dossier de `deploy/carbonio/` (images, script, déclencheur APT) |
 | Redémarrage | `systemctl reboot`. CarboRewind attend le retour du SSH (même clé d'hôte, 15 min au plus), puis `zmcontrol status` (20 min au plus) |
 | Vérifications | voir ci-dessous |
+| Tests d'envoi et de réception | voir « Tests de messagerie » ci-dessous |
+| Restauration de la configuration | seulement si un test de messagerie échoue : voir ci-dessous |
 | Reprise de la réplication | le rejeu vers le secours est réactivé |
 
 Les vérifications reprennent les contrôles de la section « Contrôles après mise à jour » :
@@ -98,6 +105,39 @@ Les vérifications reprennent les contrôles de la section « Contrôles après 
 - la différence avec le `master.cf` sauvegardé, pour information.
 
 Si Postfix interroge cbpolicyd (port 10031) alors qu'il ne tourne pas, cbpolicyd est désactivé : c'est la correction « cbpolicyd ». Les vérifications sont refaites jusqu'à 4 fois, à une minute d'intervalle, le temps que les services démarrent. CarboRewind attend enfin que l'agent du serveur se manifeste à nouveau (10 min au plus).
+
+### Tests de messagerie
+
+Après les vérifications, CarboRewind envoie de vrais messages et les suit dans le journal
+Postfix du serveur (`/var/log/carbonio.log`), grâce à un Message-ID unique
+(`crw-…@carborewind.local`). Les messages arrivent dans la boîte de test et peuvent être
+supprimés.
+
+| Test | Message | Réussi quand |
+|---|---|---|
+| Interne | de la boîte de test vers elle-même, déposé par `sendmail` sur le serveur | `lmtp … status=sent` : livré dans la boîte, après le circuit antivirus |
+| Envoi vers l'extérieur | de la boîte de test vers l'adresse du **SMTP de secours** des notifications (Paramètres → Notifications) | `smtp … status=sent` vers un serveur extérieur (pas le relais antivirus local) |
+| Réception depuis l'extérieur | de l'adresse du SMTP de secours vers la boîte de test, envoyé **par le SMTP de secours** | `lmtp … status=sent` : le message est revenu par le MX jusqu'à la boîte |
+
+- L'adresse extérieure est l'expéditeur du SMTP de secours, sinon son identifiant s'il
+  s'agit d'une adresse. Sans SMTP de secours, ou si son adresse est dans un domaine de
+  Carbonio, seul le test interne est fait.
+- La réception depuis l'extérieur n'est testée que sur le **principal** : le MX ne pointe
+  pas vers le secours.
+- Délai : 10 minutes. Un message rejeté (`bounced`), encore en attente (`deferred`, avec
+  la raison) ou introuvable fait échouer le test.
+
+**Restauration de la configuration.** Si un test échoue et que l'option est cochée :
+
+1. la configuration en place est d'abord gardée dans `/root/apres-maj-<date>` ;
+2. Carbonio est arrêté ;
+3. `conf.tgz` de `/root/avant-maj-<date>` est remis (`/opt/zextras/conf` et
+   `/opt/zextras/common/conf`) ;
+4. Carbonio est redémarré et les tests sont refaits.
+
+La mise à jour est ensuite marquée en échec, avec le résultat des tests après restauration.
+Les **paquets restent à jour** : si la messagerie ne fonctionne toujours pas, restaurez
+l'instantané de la VM. La réplication reste suspendue jusqu'à **Reprendre** ou **Terminer**.
 
 **En cas d'échec**, la mise à jour s'arrête à l'étape en cause et une notification est envoyée (« Échec de la mise à jour de Carbonio »). Le journal de l'étape dit ce qui manque. Corrigez, puis cliquez **Reprendre** avec le mot de passe root : les étapes terminées ne sont pas refaites. Si rien ne marche, restaurez l'instantané (section Retour arrière). **Terminer** oublie la mise à jour et réactive la réplication si elle était suspendue.
 

@@ -26,7 +26,22 @@ offer, then starts. The scheduler carries out, over SSH, the procedure of
 11. **verify**: version, services, ``carbonio-*`` units, antivirus circuit, ports 25 / 465 /
     587 / 10025, cbpolicyd (disabled when Postfix asks for it while it is not running),
     branding, agent service; then the agent reports to CarboRewind again;
-12. **resume**: the standby replication is turned back on.
+12. **mailtest**: real messages, found again in the Postfix log of the server:
+
+    - *internal*: from the test mailbox to itself, through Postfix and the antivirus, down
+      to the mailbox (``lmtp … status=sent``);
+    - *outgoing*: from the test mailbox to the address of the fallback SMTP server of the
+      notifications (an outside mailbox): accepted by the remote server
+      (``smtp … status=sent``);
+    - *incoming*: CarboRewind sends, through that fallback SMTP server, a message to the
+      test mailbox: it comes back by the MX, down to the mailbox. Only on the primary
+      (the MX does not point to the standby);
+
+13. **rollback**: when a mail test fails, the configuration saved at step 3 is put back
+    (``conf.tgz``; the configuration in place is kept in ``/root/apres-maj-<date>``),
+    Carbonio restarted and the tests run again. Packages stay updated: the snapshot of
+    the VM is the complete way back;
+14. **resume**: the standby replication is turned back on.
 
 Safety (same rules as the Reconstruction): the password is kept encrypted only until the
 scheduler takes it, then in memory; the host key confirmed at the check is required at each
@@ -49,6 +64,8 @@ import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
+from email.message import EmailMessage
+from email.utils import formatdate
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -59,8 +76,25 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from . import agent_update, standby
 from .config import Settings
-from .db.models import Account, AccountStatus, Agent, AgentStatus, AppSetting, Snapshot
-from .notifications import SecretKeyError, decrypt, encrypt, notify
+from .db.models import (
+    Account,
+    AccountStatus,
+    Agent,
+    AgentStatus,
+    AppSetting,
+    Domain,
+    Snapshot,
+)
+from .notifications import (
+    SecretKeyError,
+    SmtpConfig,
+    SmtpError,
+    decrypt,
+    encrypt,
+    load_config,
+    notify,
+    send_mail,
+)
 from .rebuild import RebuildError, Remote, _Buffer, check_ip
 
 log = logging.getLogger(__name__)
@@ -90,10 +124,28 @@ STEPS: list[tuple[str, str]] = [
     ("custom", "Scripts de personnalisation"),
     ("reboot", "Redémarrage du serveur"),
     ("verify", "Vérifications après mise à jour"),
+    ("mailtest", "Tests d'envoi et de réception (interne et externe)"),
+    ("rollback", "Restauration de la configuration si les tests échouent"),
     ("resume", "Reprise de la réplication"),
 ]
 STEP_IDS = [s for s, _ in STEPS]
-SCRIPT_STEPS = ("backup", "stop", "upgrade", "postfix", "agent", "custom", "verify")
+SCRIPT_STEPS = (
+    "backup",
+    "stop",
+    "upgrade",
+    "postfix",
+    "agent",
+    "custom",
+    "verify",
+    "rollback",
+    "mailsend",
+    "mailcheck",
+)
+EMAIL = re.compile(
+    r"^[A-Za-z0-9][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}$"
+)
+TOKEN = re.compile(r"^crw-[0-9a-f]{12}-[a-z]{2,8}$")
+MAIL_WAIT_POLLS = 30  # every 20 s: 10 minutes for the messages to arrive
 
 
 class UpgradeError(Exception):
@@ -117,6 +169,12 @@ class Target:
     agent: bool = True
     custom: bool = True
     username: str = "root"
+    # Mail tests after the update (step mailtest), and the rollback when they fail.
+    mailtest: bool = True
+    rollback: bool = True
+    test_mailbox: str | None = None  # a mailbox of this server
+    external: str | None = None  # the address of the fallback SMTP server (outside)
+    inbound: bool = False  # the MX points here (primary): test the incoming mail
 
 
 def _empty_steps() -> dict[str, dict[str, Any]]:
@@ -417,6 +475,49 @@ echo "agent: $(dpkg-query -W -f='${Version}' carborewind-agent)"
             )
         lines.append('rm -rf "$W/custom"\n')
         body = "".join(lines)
+    elif step == "rollback":
+        body = """D=$(cat "$W/backup.dir")
+[ -s "$D/conf.tgz" ] || { echo "no saved configuration in $D"; exit 1; }
+A=/root/apres-maj-$(date +%Y%m%d-%H%M)
+install -d -m 0700 "$A"
+tar czf "$A/conf.tgz" /opt/zextras/common/conf /opt/zextras/conf 2>/dev/null || [ -s "$A/conf.tgz" ]
+Z "postconf -M" > "$A/postconf-M.txt" 2>/dev/null || true
+echo "configuration in place kept in $A"
+Z "zmcontrol stop" || true
+(cd / && tar xzpf "$D/conf.tgz")
+echo "configuration of $D put back"
+Z "postfix check" || true
+Z "zmcontrol start" || true
+"""
+    elif step == "mailsend":
+        # The addresses are in files written by CarboRewind (checked against EMAIL), never
+        # in the text of the script.
+        body = """S=/opt/zextras/common/sbin/sendmail
+[ -x "$S" ] || S=/usr/sbin/sendmail
+F=$(cat "$W/mail.from")
+for f in "$W"/mail-*.eml; do
+    [ -e "$f" ] || continue
+    "$S" -f "$F" -t -oi < "$f"
+    echo "handed to Postfix: $(basename "$f" .eml)"
+done
+rm -f "$W"/mail-*.eml "$W/mail.from"
+"""
+    elif step == "mailcheck":
+        tokens = [x for x in custom or [] if TOKEN.match(x)]
+        body = """L=""
+for f in /var/log/carbonio.log /var/log/zimbra.log /var/log/mail.log; do
+    if [ -s "$f" ]; then L=$f; break; fi
+done
+[ -n "$L" ] || { echo "no Postfix log found"; exit 1; }
+for T in TOKENS; do
+    ids=$({ grep -F "message-id=<$T@" "$L" || true; } \\
+        | sed -nE 's/.*: ([0-9A-Za-z]+): message-id=.*/\\1/p' | sort -u)
+    for id in $ids; do
+        grep -E "postfix/(lmtp|smtp|local|virtual|error|bounce)\\[[0-9]+\\]: $id: to=<" "$L" \\
+            | sed "s/^/$T /" || true
+    done
+done
+""".replace("TOKENS", " ".join(tokens) or "none")
     elif step == "verify":
         body = """fail=0
 bad() { echo "PROBLEM: $1"; fail=1; }
@@ -462,6 +563,83 @@ exit $fail
     else:  # pragma: no cover - programming error
         raise UpgradeError(f"unknown step {step}")
     return PROLOGUE + body + f'echo "step {step}: done"\n'
+
+
+# --------------------------------------------------------------------------- mail tests
+
+MAIL_KINDS = {
+    "int": "envoi et réception internes",
+    "out": "envoi vers l'extérieur",
+    "in": "réception depuis l'extérieur (SMTP de secours)",
+}
+_LOOPBACK_RELAY = re.compile(r"relay=[^,]*\[(127\.\d+\.\d+\.\d+|::1)\]")
+
+
+async def external_address(db: AsyncSession, cfg: SmtpConfig | None = None) -> str | None:
+    """The outside mailbox of the fallback SMTP server of the notifications: its sender, else
+    its login when it is an address. None when there is none, or when it is a local domain
+    (the message would not leave the server)."""
+    cfg = cfg or await load_config(db)
+    if not cfg.has_fallback:
+        return None
+    for candidate in (cfg.fallback_sender, cfg.fallback_username):
+        address = (candidate or "").strip().lower()
+        if EMAIL.match(address):
+            local = await db.scalar(
+                select(func.count()).where(Domain.name == address.rpartition("@")[2])
+            )
+            return None if local else address
+    return None
+
+
+async def local_mailbox(db: AsyncSession, address: str) -> str | None:
+    """``address`` when it is a mailbox known to CarboRewind (not deleted), else None."""
+    address = address.strip().lower()
+    if not EMAIL.match(address):
+        return None
+    found = await db.scalar(
+        select(Account.email).where(
+            func.lower(Account.email) == address,
+            Account.status.in_([AccountStatus.ACTIVE, AccountStatus.LOCKED]),
+        )
+    )
+    return address if found else None
+
+
+def mail_message(sender: str, recipient: str, token: str, kind: str) -> bytes:
+    msg = EmailMessage()
+    msg["From"] = sender
+    msg["To"] = recipient
+    msg["Subject"] = f"[CarboRewind] Test après mise à jour Carbonio : {MAIL_KINDS[kind]}"
+    msg["Date"] = formatdate(localtime=False)
+    msg["Message-ID"] = f"<{token}@carborewind.local>"
+    msg["Auto-Submitted"] = "auto-generated"
+    msg.set_content(
+        "Message de test envoyé par CarboRewind après la mise à jour de Carbonio.\n"
+        "Il peut être supprimé.\n"
+    )
+    return msg.as_bytes()
+
+
+def mail_result(out: str, token: str, kind: str) -> tuple[str, str]:
+    """("sent" | "bounced" | "deferred" | "waiting", detail) of one test message, from the
+    Postfix log lines printed by the ``mailcheck`` script."""
+    lines = [line[len(token) + 1 :] for line in out.splitlines() if line.startswith(token + " ")]
+    for line in lines:
+        if "status=bounced" in line or "status=expired" in line:
+            return "bounced", line.split("status=", 1)[1][:200]
+    for line in lines:
+        if "status=sent" not in line:
+            continue
+        if kind in ("int", "in") and "postfix/lmtp[" in line:
+            return "sent", "delivered to the mailbox"
+        if kind == "out" and "postfix/smtp[" in line and not _LOOPBACK_RELAY.search(line):
+            relay = re.search(r"relay=([^,]*)", line)
+            return "sent", f"accepted by {relay.group(1) if relay else '?'}"
+    for line in reversed(lines):
+        if "status=deferred" in line:
+            return "deferred", line.split("status=", 1)[1][:200]
+    return "waiting", ""
 
 
 # --------------------------------------------------------------------------- the run
@@ -561,7 +739,7 @@ async def run(
         state.setdefault("steps", _empty_steps())
         await save(db, state)
     try:
-        await _steps(factory, Target(**state["target"]), password, connect, wait)
+        await _steps(factory, settings, Target(**state["target"]), password, connect, wait)
         await _set(factory, status="done", finished_at=_now())
         async with factory() as db, db.begin():
             final = await load(db)
@@ -597,6 +775,7 @@ async def run(
 
 async def _steps(
     factory: async_sessionmaker[AsyncSession],
+    settings: Settings,
     t: Target,
     password: str,
     connect: Callable[..., Any],
@@ -636,11 +815,15 @@ async def _steps(
         await _flush(factory, step, [], status="failed", error=error, finished=_now())
         raise UpgradeError(f"step « {dict(STEPS)[step]} » failed: {error}")
 
-    async def run_script(remote: Any, step: str, extra: list[str] | None = None) -> int:
+    async def run_script(
+        remote: Any, step: str, extra: list[str] | None = None, log: str | None = None
+    ) -> int:
+        """Upload and run the script of ``step``; its output goes to the log of ``log``."""
+        log = log or step
         text = script(step, extra)
-        await in_thread(partial(remote.put, f"{WORK}/{step}.sh", text.encode(), 0o700), step)
+        await in_thread(partial(remote.put, f"{WORK}/{step}.sh", text.encode(), 0o700), log)
         code, _ = await in_thread(
-            partial(remote.run, f"bash {WORK}/{step}.sh", on_line=buffer.add), step
+            partial(remote.run, f"bash {WORK}/{step}.sh", on_line=buffer.add), log
         )
         return int(code)
 
@@ -776,6 +959,131 @@ async def _steps(
             if t.agent_id:
                 await _wait_agent(factory, t.agent_id, rebooted_at, buffer, wait)
             await done("verify")
+
+        async def mail_tests(step: str) -> list[str]:
+            """Send the test messages and follow them in the Postfix log: the problems."""
+            mailbox = t.test_mailbox or ""
+            if not EMAIL.match(mailbox):
+                return ["no test mailbox"]
+            run_id = secrets.token_hex(6)
+            tests = {"int": (f"crw-{run_id}-int", mailbox)}
+            if t.external and EMAIL.match(t.external):
+                tests["out"] = (f"crw-{run_id}-out", t.external)
+                if t.inbound:
+                    tests["in"] = (f"crw-{run_id}-in", mailbox)
+                else:
+                    buffer.add(
+                        "réception depuis l'extérieur non testée : le MX pointe vers le "
+                        "principal, pas vers ce serveur"
+                    )
+            else:
+                buffer.add(
+                    "tests externes non faits : pas d'adresse extérieure pour le SMTP de "
+                    "secours (Paramètres → Notifications)"
+                )
+            for kind in ("int", "out"):
+                if kind in tests:
+                    token, recipient = tests[kind]
+                    data = mail_message(mailbox, recipient, token, kind)
+                    await in_thread(
+                        partial(remote.put, f"{WORK}/mail-{kind}.eml", data, 0o600), step
+                    )
+            await in_thread(
+                partial(remote.put, f"{WORK}/mail.from", f"{mailbox}\n".encode(), 0o600), step
+            )
+            problems: list[str] = []
+            if await run_script(remote, "mailsend", log=step) != 0:
+                problems.append("sendmail refused the test messages")
+            if "in" in tests:
+                token, recipient = tests["in"]
+                async with factory() as db:
+                    smtp = await load_config(db)
+                fallback = smtp.fallback()
+                fallback.sender = t.external or fallback.sender
+                try:
+                    await asyncio.to_thread(
+                        send_mail,
+                        settings,
+                        fallback,
+                        [recipient],
+                        f"[CarboRewind] Test après mise à jour Carbonio : {MAIL_KINDS['in']}",
+                        "Message de test envoyé par CarboRewind. Il peut être supprimé.\n",
+                        f"<{token}@carborewind.local>",
+                    )
+                    buffer.add(f"envoyé par le SMTP de secours ({fallback.host}) à {recipient}")
+                except (SmtpError, SecretKeyError) as exc:
+                    problems.append(f"{MAIL_KINDS['in']} : SMTP de secours en échec ({exc})")
+                    del tests["in"]
+            tokens = [token for token, _ in tests.values()]
+            results: dict[str, tuple[str, str]] = {}
+            for _ in range(MAIL_WAIT_POLLS):
+                await in_thread(
+                    partial(
+                        remote.put,
+                        f"{WORK}/mailcheck.sh",
+                        script("mailcheck", tokens).encode(),
+                        0o700,
+                    ),
+                    step,
+                )
+                _, out = await in_thread(partial(remote.run, f"bash {WORK}/mailcheck.sh"), step)
+                results = {k: mail_result(out, token, k) for k, (token, _) in tests.items()}
+                if all(r[0] in ("sent", "bounced") for r in results.values()):
+                    break
+                await asyncio.sleep(20 * wait)
+            for kind, (status, detail) in results.items():
+                label = MAIL_KINDS[kind]
+                if status == "sent":
+                    buffer.add(f"OK {label} : {detail}")
+                elif status == "bounced":
+                    problems.append(f"{label} : rejeté ({detail})")
+                elif status == "deferred":
+                    problems.append(f"{label} : en attente au bout de 10 min ({detail})")
+                else:
+                    problems.append(f"{label} : message introuvable au bout de 10 min")
+            for problem in problems:
+                buffer.add(f"PROBLÈME : {problem}")
+            lines = buffer.take()
+            if lines:
+                await _flush(factory, step, lines)
+            return problems
+
+        if await start("mailtest"):
+            if not t.mailtest:
+                await done("mailtest", "not asked")
+            else:
+                problems = await mail_tests("mailtest")
+                if not problems:
+                    await done("mailtest")
+                else:
+                    error = "; ".join(problems)
+                    await _flush(
+                        factory, "mailtest", [], status="failed", error=error, finished=_now()
+                    )
+                    if not t.rollback:
+                        raise UpgradeError(
+                            f"mail tests failed: {error} (configuration not restored: option off)"
+                        )
+                    if await start("rollback"):
+                        code = await run_script(remote, "rollback")
+                        if code != 0:
+                            await failed("rollback", f"exit code {code}")
+                        await _wait_carbonio(remote, in_thread, buffer, wait, "rollback")
+                        again = await mail_tests("rollback")
+                        await done(
+                            "rollback",
+                            "tests after the restore: "
+                            + ("all good" if not again else "; ".join(again)),
+                        )
+                        raise UpgradeError(
+                            f"mail tests failed: {error}; saved configuration put back "
+                            "(the configuration of the update is in /root/apres-maj-<date>); "
+                            "after the restore: "
+                            + ("mail works" if not again else "; ".join(again))
+                        )
+                    raise UpgradeError(f"mail tests failed: {error}")
+        if await start("rollback"):
+            await done("rollback", "not needed")
         await in_thread(partial(remote.run, f"rm -f {WORK}/*.sh"), "verify")
     finally:
         remote.close()
@@ -806,13 +1114,15 @@ async def _reconnect(
 
 
 async def _wait_carbonio(
-    remote: Any, in_thread: Callable[..., Any], buffer: _Buffer, wait: float
+    remote: Any,
+    in_thread: Callable[..., Any],
+    buffer: _Buffer,
+    wait: float,
+    step: str = "reboot",
 ) -> None:
     """``zmcontrol status`` without a stopped service, for up to 20 minutes."""
     for _ in range(60):
-        code, out = await in_thread(
-            partial(remote.run, "su - zextras -c 'zmcontrol status'"), "reboot"
-        )
+        code, out = await in_thread(partial(remote.run, "su - zextras -c 'zmcontrol status'"), step)
         if code == 0 and "stopped" not in out.lower():
             buffer.add("Carbonio services running")
             return

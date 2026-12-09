@@ -3089,8 +3089,10 @@ mot de passe (<code>PermitRootLogin without-password</code>). <code>install-serv
 propre à CarboRewind (<code>deploy/carbonio-ssh.key</code>, root seulement, incluse dans la
 sauvegarde du serveur). La page affiche sa clé publique et la commande qui l&#39;ajoute à
 <code>/root/.ssh/authorized_keys</code> du serveur Carbonio. Rien d&#39;autre à changer dans SSH.</li>
-<li><strong>Choisir le serveur</strong> : l&#39;agent du serveur (principal ou secours), son adresse IP, et
-le <strong>compte SSH</strong> :<ul>
+<li><strong>Choisir le serveur</strong> dans la liste de ses agents (principal ou secours). Son adresse IP
+n&#39;est pas à taper : c&#39;est celle d&#39;où son agent se connecte à CarboRewind (affichée à
+côté du nom ; « IP pas encore connue » tant que l&#39;agent ne s&#39;est pas signalé depuis la
+mise à jour de CarboRewind, une minute au plus). Puis le <strong>compte SSH</strong> :<ul>
 <li><code>root</code> avec la clé SSH de CarboRewind (laisser le mot de passe vide) ou son mot de passe ;</li>
 <li>ou un compte qui a sudo, par exemple <strong>hb86</strong>, avec <strong>son</strong> mot de passe. La
 connexion root reste fermée (<code>PermitRootLogin without-password</code> inchangé). Chaque
@@ -3107,7 +3109,10 @@ navigateur. Cliquer <strong>Vérifier</strong>. CarboRewind se connecte une fois
 <li>réinstaller l&#39;agent CarboRewind avec le paquet publié par le serveur ;</li>
 <li>installer les scripts de personnalisation, c&#39;est-à-dire chaque dossier de
 <code>deploy/carbonio/</code> qui contient un <code>install.sh</code> (<code>lnhc-branding</code>) ;</li>
-<li>redémarrer le serveur à la fin (conseillé).</li>
+<li>redémarrer le serveur à la fin (conseillé) ;</li>
+<li><strong>tests d&#39;envoi et de réception</strong> (coché par défaut), avec une <strong>boîte de test</strong> de ce
+serveur, mémorisée dans le navigateur ;</li>
+<li><strong>restaurer la configuration</strong> sauvegardée si un test échoue (coché par défaut).</li>
 </ul>
 </li>
 <li><strong>Instantané de la VM</strong> : cocher la case qui confirme qu&#39;il est pris. CarboRewind ne peut
@@ -3167,6 +3172,14 @@ son état et son journal :</li>
 <td>voir ci-dessous</td>
 </tr>
 <tr>
+<td>Tests d&#39;envoi et de réception</td>
+<td>voir « Tests de messagerie » ci-dessous</td>
+</tr>
+<tr>
+<td>Restauration de la configuration</td>
+<td>seulement si un test de messagerie échoue : voir ci-dessous</td>
+</tr>
+<tr>
 <td>Reprise de la réplication</td>
 <td>le rejeu vers le secours est réactivé</td>
 </tr>
@@ -3182,6 +3195,55 @@ son état et son journal :</li>
 <li>la différence avec le <code>master.cf</code> sauvegardé, pour information.</li>
 </ul>
 <p>Si Postfix interroge cbpolicyd (port 10031) alors qu&#39;il ne tourne pas, cbpolicyd est désactivé : c&#39;est la correction « cbpolicyd ». Les vérifications sont refaites jusqu&#39;à 4 fois, à une minute d&#39;intervalle, le temps que les services démarrent. CarboRewind attend enfin que l&#39;agent du serveur se manifeste à nouveau (10 min au plus).</p>
+<h4 id="carbonio-update--tests-de-messagerie">Tests de messagerie</h4>
+<p>Après les vérifications, CarboRewind envoie de vrais messages et les suit dans le journal
+Postfix du serveur (<code>/var/log/carbonio.log</code>), grâce à un Message-ID unique
+(<code>crw-…@carborewind.local</code>). Les messages arrivent dans la boîte de test et peuvent être
+supprimés.</p>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Message</th>
+<th>Réussi quand</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Interne</td>
+<td>de la boîte de test vers elle-même, déposé par <code>sendmail</code> sur le serveur</td>
+<td><code>lmtp … status=sent</code> : livré dans la boîte, après le circuit antivirus</td>
+</tr>
+<tr>
+<td>Envoi vers l&#39;extérieur</td>
+<td>de la boîte de test vers l&#39;adresse du <strong>SMTP de secours</strong> des notifications (Paramètres → Notifications)</td>
+<td><code>smtp … status=sent</code> vers un serveur extérieur (pas le relais antivirus local)</td>
+</tr>
+<tr>
+<td>Réception depuis l&#39;extérieur</td>
+<td>de l&#39;adresse du SMTP de secours vers la boîte de test, envoyé <strong>par le SMTP de secours</strong></td>
+<td><code>lmtp … status=sent</code> : le message est revenu par le MX jusqu&#39;à la boîte</td>
+</tr>
+</tbody></table>
+<ul>
+<li>L&#39;adresse extérieure est l&#39;expéditeur du SMTP de secours, sinon son identifiant s&#39;il
+s&#39;agit d&#39;une adresse. Sans SMTP de secours, ou si son adresse est dans un domaine de
+Carbonio, seul le test interne est fait.</li>
+<li>La réception depuis l&#39;extérieur n&#39;est testée que sur le <strong>principal</strong> : le MX ne pointe
+pas vers le secours.</li>
+<li>Délai : 10 minutes. Un message rejeté (<code>bounced</code>), encore en attente (<code>deferred</code>, avec
+la raison) ou introuvable fait échouer le test.</li>
+</ul>
+<p><strong>Restauration de la configuration.</strong> Si un test échoue et que l&#39;option est cochée :</p>
+<ol>
+<li>la configuration en place est d&#39;abord gardée dans <code>/root/apres-maj-&lt;date&gt;</code> ;</li>
+<li>Carbonio est arrêté ;</li>
+<li><code>conf.tgz</code> de <code>/root/avant-maj-&lt;date&gt;</code> est remis (<code>/opt/zextras/conf</code> et
+<code>/opt/zextras/common/conf</code>) ;</li>
+<li>Carbonio est redémarré et les tests sont refaits.</li>
+</ol>
+<p>La mise à jour est ensuite marquée en échec, avec le résultat des tests après restauration.
+Les <strong>paquets restent à jour</strong> : si la messagerie ne fonctionne toujours pas, restaurez
+l&#39;instantané de la VM. La réplication reste suspendue jusqu&#39;à <strong>Reprendre</strong> ou <strong>Terminer</strong>.</p>
 <p><strong>En cas d&#39;échec</strong>, la mise à jour s&#39;arrête à l&#39;étape en cause et une notification est envoyée (« Échec de la mise à jour de Carbonio »). Le journal de l&#39;étape dit ce qui manque. Corrigez, puis cliquez <strong>Reprendre</strong> avec le mot de passe root : les étapes terminées ne sont pas refaites. Si rien ne marche, restaurez l&#39;instantané (section Retour arrière). <strong>Terminer</strong> oublie la mise à jour et réactive la réplication si elle était suspendue.</p>
 <p><strong>Sécurité</strong> :</p>
 <ul>

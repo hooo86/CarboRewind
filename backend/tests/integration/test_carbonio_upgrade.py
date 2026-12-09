@@ -8,6 +8,7 @@ import re
 import subprocess
 import uuid
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,14 @@ from sqlalchemy.orm import Session
 
 from carborewind_api import agent_update, carbonio_upgrade, standby
 from carborewind_api.config import Settings
-from carborewind_api.db.models import Agent, AppSetting, AuditEvent
+from carborewind_api.db.models import (
+    Account,
+    AccountStatus,
+    Agent,
+    AppSetting,
+    AuditEvent,
+    Domain,
+)
 from carborewind_api.db.session import make_engine
 from carborewind_api.main import create_app
 from carborewind_api.pki import init_ca
@@ -70,6 +78,8 @@ class FakeServer:
         self.connections = 0
         self.passwords: list[str] = []
         self.users: list[str] = []
+        self.mail_broken = False  # the outgoing mail bounces
+        self.restored = False
 
     def connect(self, ip: str, port: int, username: str, password: str, fp: str) -> FakeServer:
         assert fp == FINGERPRINT and password in (ROOT_PW, "")
@@ -108,6 +118,10 @@ class FakeServer:
                 on_line(f"{step} output, password {ROOT_PW}")
             if step == "upgrade":
                 self.version = "Carbonio Release 26.12.0"
+            if step == "rollback":
+                self.restored = True
+            if step == "mailcheck":
+                return 0, self._mail_log()
             return (1, "boom") if step == self.fail_at else (0, "")
         if command.startswith("systemd-run"):
             self.ran.append("reboot")
@@ -121,6 +135,28 @@ class FakeServer:
         if command.startswith("cat /var/lib/service-discover"):
             return 0, MESH_PW
         return 0, ""
+
+    def _mail_log(self) -> str:
+        text = self.files["mailcheck.sh"].decode()
+        tokens = re.search(r"for T in ([^;]*); do", text)
+        assert tokens is not None
+        out = []
+        for token in tokens.group(1).split():
+            amavis = "relay=127.0.0.1[127.0.0.1]:10032, status=sent (queued as B2)"
+            out.append(f"{token} postfix/smtp[1]: A1: to=<x@y.dz>, {amavis}")
+            if token.endswith("-out"):
+                if self.mail_broken and not self.restored:
+                    out.append(
+                        f"{token} postfix/smtp[2]: B2: to=<v@gmail.com>, status=bounced (550)"
+                    )
+                else:
+                    relay = "relay=gmail-smtp-in.l.google.com[142.250.1.27]:25"
+                    out.append(
+                        f"{token} postfix/smtp[2]: B2: to=<v@gmail.com>, {relay}, status=sent"
+                    )
+            else:
+                out.append(f"{token} postfix/lmtp[3]: B2: to=<x@y.dz>, relay=mail, status=sent")
+        return "\n".join(out)
 
     def run_pty(
         self,
@@ -165,11 +201,24 @@ def env(
         secret_key="u" * 40,
         server_state_dir=state,
     )
-    keys = ["carbonio_upgrade", "carbonio_upgrade_secret", "standby"]
+    keys = ["carbonio_upgrade", "carbonio_upgrade_secret", "standby", "smtp"]
+    sent: list[tuple[str, list[str], str | None]] = []
+
+    def fake_send(
+        settings: Settings,
+        cfg: Any,
+        recipients: list[str],
+        subject: str,
+        body: str,
+        message_id: str | None = None,
+    ) -> None:
+        sent.append((cfg.sender, recipients, message_id))
+
+    monkeypatch.setattr(carbonio_upgrade, "send_mail", fake_send)
     with Session(engine) as s, s.begin():
         s.execute(delete(AppSetting).where(AppSetting.key.in_(keys)))
     with TestClient(create_app(settings), base_url="https://testserver") as client:
-        yield {"api": client, "settings": settings}
+        yield {"api": client, "settings": settings, "sent": sent}
     with Session(engine) as s, s.begin():
         s.execute(delete(AppSetting).where(AppSetting.key.in_(keys)))
 
@@ -188,10 +237,44 @@ def _run(settings: Settings, server: FakeServer, url: str) -> None:
     asyncio.run(go())
 
 
+def _mail_world(engine: Engine, agent_id: str, ip: str | None = "192.168.8.40") -> str:
+    """A mailbox of the server, the fallback SMTP server of the notifications (outside), the
+    address the agent calls from."""
+    domain = f"m{uuid.uuid4().hex[:8]}.dz"
+    mailbox = f"hb86@{domain}"
+    with Session(engine) as s, s.begin():
+        d = Domain(name=domain)
+        s.add(d)
+        s.flush()
+        s.add(
+            Account(
+                domain_id=d.id,
+                email=mailbox,
+                carbonio_id=uuid.uuid4().hex,
+                status=AccountStatus.ACTIVE,
+            )
+        )
+        s.add(
+            AppSetting(
+                key="smtp",
+                value={
+                    "fallback_enabled": True,
+                    "fallback_host": "smtp.gmail.com",
+                    "fallback_username": "veille.lnhc@gmail.com",
+                },
+            )
+        )
+        a = s.get(Agent, uuid.UUID(agent_id))
+        assert a is not None
+        a.last_ip = ip
+    return mailbox
+
+
 def test_update_from_the_interface(env: dict[str, Any], engine: Engine, migrated: str) -> None:
     api, settings = env["api"], env["settings"]
     h = login(api, engine)
     agent = enroll(api, h)
+    mailbox = _mail_world(engine, agent.id, None)
     with Session(engine) as s, s.begin():
         s.add(AppSetting(key="standby", value={"enabled": True, "interval_minutes": 15}))
     view = api.get("/api/carbonio-upgrade", headers=h).json()
@@ -199,13 +282,30 @@ def test_update_from_the_interface(env: dict[str, Any], engine: Engine, migrated
     assert view["agent_package"] == "0.2" and view["replication"] is True
     assert view["ssh_public_key"] == "ssh-ed25519 AAAAC3Nza carborewind"
     assert [s["id"] for s in view["steps"]][:3] == ["check", "replication", "backup"]
+    assert view["external_address"] == "veille.lnhc@gmail.com"
 
+    # The address is the one the agent calls from: unknown until it reports.
     body = {
-        "ip": "192.168.8.40",
         "password": ROOT_PW,
         "fingerprint": FINGERPRINT,
         "agent_id": agent.id,
+        "test_mailbox": mailbox.upper(),
+        "snapshot_taken": True,
     }
+    r = api.post("/api/carbonio-upgrade/start", json=body, headers=h)
+    assert r.status_code == 422 and "agent" in r.json()["detail"]
+    with Session(engine) as s, s.begin():
+        a = s.get(Agent, uuid.UUID(agent.id))
+        assert a is not None
+        a.last_ip = "192.168.8.40"
+    assert [a["ip"] for a in api.get("/api/carbonio-upgrade", headers=h).json()["agents"]].count(
+        "192.168.8.40"
+    ) == 1
+    r = api.post(
+        "/api/carbonio-upgrade/start", json={**body, "test_mailbox": "nobody@x.dz"}, headers=h
+    )
+    assert r.status_code == 422 and "mailbox" in r.json()["detail"]
+    body["snapshot_taken"] = False
     r = api.post("/api/carbonio-upgrade/start", json=body, headers=h)
     assert r.status_code == 422 and "snapshot" in r.json()["detail"]
     bad = api.post(
@@ -216,6 +316,9 @@ def test_update_from_the_interface(env: dict[str, Any], engine: Engine, migrated
     assert bad.status_code == 422
     r = api.post("/api/carbonio-upgrade/start", json={**body, "snapshot_taken": True}, headers=h)
     assert r.status_code == 202, r.text
+    target = r.json()["state"]["target"]
+    assert target["ip"] == "192.168.8.40" and target["test_mailbox"] == mailbox
+    assert target["external"] == "veille.lnhc@gmail.com" and target["inbound"] is True
     assert (
         api.post(
             "/api/carbonio-upgrade/start", json={**body, "snapshot_taken": True}, headers=h
@@ -225,8 +328,6 @@ def test_update_from_the_interface(env: dict[str, Any], engine: Engine, migrated
 
     # The agent reports during the run (heartbeat after the reboot).
     with Session(engine) as s, s.begin():
-        from datetime import UTC, datetime, timedelta
-
         a = s.get(Agent, uuid.UUID(agent.id))
         assert a is not None
         a.last_heartbeat_at = datetime.now(UTC) + timedelta(minutes=5)
@@ -249,13 +350,25 @@ def test_update_from_the_interface(env: dict[str, Any], engine: Engine, migrated
     _run(settings, server, migrated)
     state = api.get("/api/carbonio-upgrade", headers=h).json()["state"]
     assert state["status"] == "done", state.get("error")
-    assert server.ran == ["postfix", "agent", "custom", "reboot", "verify"]
+    assert server.ran == ["postfix", "agent", "custom", "reboot", "verify", "mailsend", "mailcheck"]
+    # Internal and outgoing messages from the server; the incoming one by the fallback SMTP.
+    assert {k for k in ("mail-int.eml", "mail-out.eml") if k in server.files} == {
+        "mail-int.eml",
+        "mail-out.eml",
+    }
+    assert b"veille.lnhc@gmail.com" in server.files["mail-out.eml"]
+    assert server.files["mail.from"] == f"{mailbox}\n".encode()
+    [(sender, to, message_id)] = env["sent"]
+    assert sender == "veille.lnhc@gmail.com" and to == [mailbox]
+    assert message_id is not None and re.match(r"^<crw-[0-9a-f]{12}-in@", message_id)
+    assert "OK" in "\n".join(state["steps"]["mailtest"]["log"])
+    assert state["steps"]["rollback"]["log"][-1] == "not needed"
     assert server.files["agent.deb"] == b"DEB"
     assert server.files["custom/lnhc-branding/login.png"] == b"PNG"
     assert "lnhc-branding" in server.files["custom.sh"].decode()
     assert state["version_before"] == "Carbonio Release 26.9.2"
     assert state["version_after"] == "Carbonio Release 26.12.0"
-    assert all(st["status"] == "done" for st in state["steps"].values())
+    assert {k: st["status"] for k, st in state["steps"].items() if st["status"] != "done"} == {}
     assert state["replication_paused"] is False
     with Session(engine) as s:
         cfg = asyncio.run(_standby_enabled(migrated))
@@ -290,6 +403,7 @@ def test_update_with_the_ssh_key_of_carborewind(
         "snapshot_taken": True,
         "reboot": False,
         "custom": False,
+        "mailtest": False,
     }
     assert api.post("/api/carbonio-upgrade/start", json=body, headers=h).status_code == 202
     server = FakeServer()
@@ -315,6 +429,7 @@ def test_update_with_a_sudo_account(env: dict[str, Any], engine: Engine, migrate
         "snapshot_taken": True,
         "reboot": False,
         "custom": False,
+        "mailtest": False,
     }
     r = api.post("/api/carbonio-upgrade/start", json=body, headers=h)
     assert r.status_code == 422 and "sudo" in r.json()["detail"]  # no password
@@ -332,6 +447,61 @@ def test_update_with_a_sudo_account(env: dict[str, Any], engine: Engine, migrate
     assert state["status"] == "done", state.get("error")
     assert set(server.users) == {"hb86"} and set(server.passwords) == {ROOT_PW}
     api.post("/api/carbonio-upgrade/finish", headers=h)
+
+
+def test_mail_tests_fail_then_the_configuration_is_put_back(
+    env: dict[str, Any], engine: Engine, migrated: str
+) -> None:
+    """The outgoing mail bounces after the update: saved configuration restored, tests again."""
+    api, settings = env["api"], env["settings"]
+    h = login(api, engine)
+    agent = enroll(api, h)
+    mailbox = _mail_world(engine, agent.id)
+    with Session(engine) as s, s.begin():
+        a = s.get(Agent, uuid.UUID(agent.id))
+        assert a is not None
+        a.role = "standby"  # the MX does not point here: no incoming test
+        a.last_heartbeat_at = datetime.now(UTC) + timedelta(minutes=5)
+    body = {
+        "agent_id": agent.id,
+        "fingerprint": FINGERPRINT,
+        "snapshot_taken": True,
+        "reboot": False,
+        "custom": False,
+        "test_mailbox": mailbox,
+    }
+    r = api.post("/api/carbonio-upgrade/start", json=body, headers=h)
+    assert r.status_code == 202, r.text
+    assert r.json()["state"]["target"]["inbound"] is False
+    server = FakeServer()
+    server.mail_broken = True
+    _run(settings, server, migrated)
+    state = api.get("/api/carbonio-upgrade", headers=h).json()["state"]
+    assert state["status"] == "failed"
+    assert "put back" in state["error"] and "mail works" in state["error"]
+    assert state["steps"]["mailtest"]["status"] == "failed"
+    assert "rejeté" in state["steps"]["mailtest"]["error"]
+    assert state["steps"]["rollback"]["status"] == "done"
+    assert server.ran[-4:] == ["mailcheck", "rollback", "mailsend", "mailcheck"]
+    assert env["sent"] == []  # standby: no incoming test
+    assert "MX" in "\n".join(state["steps"]["mailtest"]["log"])
+    assert state["steps"]["resume"]["status"] == "pending"
+    api.post("/api/carbonio-upgrade/finish", headers=h)
+
+
+def test_mail_result() -> None:
+    t = "crw-0123456789ab-out"
+    amavis = f"{t} postfix/smtp[1]: A: to=<v@g.com>, relay=127.0.0.1[127.0.0.1]:10032, status=sent"
+    assert carbonio_upgrade.mail_result(amavis, t, "out") == ("waiting", "")
+    deferred = f"{t} postfix/smtp[2]: B: to=<v@g.com>, relay=none, status=deferred (timeout)"
+    assert carbonio_upgrade.mail_result(f"{amavis}\n{deferred}", t, "out")[0] == "deferred"
+    sent = f"{t} postfix/smtp[2]: B: to=<v@g.com>, relay=mx.g.com[1.2.3.4]:25, status=sent (ok)"
+    assert carbonio_upgrade.mail_result(f"{amavis}\n{sent}", t, "out") == (
+        "sent",
+        "accepted by mx.g.com[1.2.3.4]:25",
+    )
+    assert carbonio_upgrade.mail_result(sent, "crw-0123456789ab-int", "int") == ("waiting", "")
+    assert "bad; x" not in carbonio_upgrade.script("mailcheck", [t, "bad; x"])
 
 
 class FakeChannel:

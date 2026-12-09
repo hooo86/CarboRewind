@@ -15,19 +15,21 @@ import { NoticeBar, type Notice } from "../components/notices";
 import { formatDate } from "../utils/format";
 
 const USER_KEY = "carborewind.carbonioUpgrade.user";
+const MAILBOX_KEY = "carborewind.carbonioUpgrade.mailbox";
 
-/** The SSH account typed last time (root, or a sudoer such as hb86), per browser. */
-function rememberedUser(): string {
+/** What was typed last time in this browser: the SSH account (root, or a sudoer such as
+ * hb86), the test mailbox. */
+function remembered(key: string, fallback: string): string {
   try {
-    return window.localStorage.getItem(USER_KEY) || "root";
+    return window.localStorage.getItem(key) || fallback;
   } catch {
-    return "root";
+    return fallback;
   }
 }
 
-function rememberUser(value: string) {
+function remember(key: string, value: string) {
   try {
-    window.localStorage.setItem(USER_KEY, value.trim());
+    window.localStorage.setItem(key, value.trim());
   } catch {
     // private window: not remembered
   }
@@ -153,9 +155,8 @@ function StartForm({
 }) {
   const { t } = useTranslation();
   const [access, setAccess] = useState({
-    ip: "",
     port: 22,
-    username: rememberedUser(),
+    username: remembered(USER_KEY, "root"),
     password: "",
   });
   const [agentId, setAgentId] = useState<string>(
@@ -170,7 +171,12 @@ function StartForm({
     reboot: true,
     agent: info.agent_package !== null,
     custom: info.custom.length > 0,
+    mailtest: true,
+    rollback: true,
   });
+  const [mailbox, setMailbox] = useState(remembered(MAILBOX_KEY, ""));
+  // The server is chosen by its agent: its address is the one the agent calls from.
+  const server = info.agents.find((a) => a.id === agentId) ?? null;
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
 
@@ -181,7 +187,7 @@ function StartForm({
     setCheck(null);
     setConfirmed(false);
     api
-      .carbonioUpgradeCheck(access)
+      .carbonioUpgradeCheck({ ...access, agent_id: agentId })
       .then(setCheck)
       .catch((err: unknown) =>
         setNotice({
@@ -197,7 +203,7 @@ function StartForm({
     if (
       !window.confirm(
         t("carbonioUpgrade.confirm", {
-          ip: access.ip,
+          ip: server?.ip ?? "",
           hostname: check.hostname,
         }),
       )
@@ -207,10 +213,11 @@ function StartForm({
     api
       .carbonioUpgradeStart({
         ...access,
+        agent_id: agentId,
         fingerprint: check.fingerprint,
-        agent_id: agentId || null,
         ...options,
         snapshot_taken: snapshot,
+        test_mailbox: options.mailtest ? mailbox.trim() : "",
       })
       .then(() => {
         setAccess({ ...access, password: "" });
@@ -233,6 +240,7 @@ function StartForm({
     check.problems.length === 0 &&
     confirmed &&
     snapshot &&
+    (!options.mailtest || mailbox.includes("@")) &&
     (!!access.password || keyReady);
 
   return (
@@ -267,23 +275,19 @@ function StartForm({
             {t("carbonioUpgrade.agent")}
             <select
               value={agentId}
-              onChange={(e) => setAgentId(e.target.value)}
+              onChange={(e) => {
+                setAgentId(e.target.value);
+                setCheck(null);
+                setConfirmed(false);
+              }}
             >
-              <option value="">—</option>
               {info.agents.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} ({t(`carbonioUpdate.role.${a.role}`)})
+                  {a.name} — {a.ip ?? t("carbonioUpgrade.ipUnknown")} (
+                  {t(`carbonioUpdate.role.${a.role}`)})
                 </option>
               ))}
             </select>
-          </label>
-          <label>
-            {t("carbonioUpgrade.ip")}
-            <input
-              value={access.ip}
-              placeholder="192.168.8.42"
-              onChange={(e) => setAccess({ ...access, ip: e.target.value })}
-            />
           </label>
           <label>
             {t("carbonioUpgrade.port")}
@@ -306,7 +310,7 @@ function StartForm({
               style={{ width: "8rem" }}
               onChange={(e) => {
                 setAccess({ ...access, username: e.target.value });
-                rememberUser(e.target.value);
+                remember(USER_KEY, e.target.value);
               }}
             />
           </label>
@@ -328,13 +332,14 @@ function StartForm({
           <button
             type="submit"
             className="secondary"
-            disabled={
-              busy || !access.ip.trim() || (!access.password && !keyReady)
-            }
+            disabled={busy || !server?.ip || (!access.password && !keyReady)}
           >
             {t("carbonioUpgrade.test")}
           </button>
         </form>
+        {server && !server.ip && (
+          <p className="alert warn small">{t("carbonioUpgrade.noIp")}</p>
+        )}
         <NoticeBar notice={notice} />
         {check && (
           <div className="stack" role="status">
@@ -439,6 +444,58 @@ function StartForm({
           />
           {t("carbonioUpgrade.optReboot")}
         </label>
+        <fieldset className="stack">
+          <legend>{t("carbonioUpgrade.mailTitle")}</legend>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={options.mailtest}
+              onChange={(e) =>
+                setOptions({ ...options, mailtest: e.target.checked })
+              }
+            />
+            {t("carbonioUpgrade.optMailtest")}
+          </label>
+          {options.mailtest && (
+            <>
+              <label>
+                {t("carbonioUpgrade.mailbox")}
+                <input
+                  type="email"
+                  value={mailbox}
+                  placeholder="hb86@lnhc.dz"
+                  autoComplete="off"
+                  onChange={(e) => {
+                    setMailbox(e.target.value);
+                    remember(MAILBOX_KEY, e.target.value);
+                  }}
+                />
+              </label>
+              <p className="muted small">
+                {info.external_address
+                  ? t("carbonioUpgrade.mailboxHelp", {
+                      external: info.external_address,
+                    })
+                  : t("carbonioUpgrade.externalNone")}
+              </p>
+              {info.external_address && server?.role === "standby" && (
+                <p className="muted small">
+                  {t("carbonioUpgrade.inboundStandby")}
+                </p>
+              )}
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={options.rollback}
+                  onChange={(e) =>
+                    setOptions({ ...options, rollback: e.target.checked })
+                  }
+                />
+                {t("carbonioUpgrade.optRollback")}
+              </label>
+            </>
+          )}
+        </fieldset>
         <label className="check">
           <input
             type="checkbox"

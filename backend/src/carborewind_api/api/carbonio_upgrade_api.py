@@ -57,6 +57,7 @@ async def get_upgrade(principal: Admin, db: DbSession, settings: AppSettings) ->
             {
                 "id": str(a.id),
                 "name": a.name,
+                "ip": a.last_ip,
                 "hostname": a.hostname,
                 "role": a.role,
                 "version": a.version,
@@ -70,13 +71,17 @@ async def get_upgrade(principal: Admin, db: DbSession, settings: AppSettings) ->
         "replication": (await standby.load(db)).enabled,
         # Goes into /root/.ssh/authorized_keys of the Carbonio servers: no root password.
         "ssh_public_key": carbonio_upgrade.ssh_public_key(settings),
+        # Outside mailbox of the fallback SMTP server: the external mail tests.
+        "external_address": await carbonio_upgrade.external_address(db),
     }
 
 
 class Access(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    ip: str = Field(max_length=64)
+    # The server is chosen by its agent: its address is the one the agent calls from.
+    agent_id: uuid.UUID | None = None
+    ip: str | None = Field(default=None, max_length=64)  # only when no agent is chosen
     port: int = Field(default=22, ge=1, le=65535)
     # root, or an account that can use sudo (hb86): then its password is needed for sudo.
     username: str = Field(default="root", max_length=32)
@@ -97,9 +102,22 @@ def _username(body: Access) -> str:
     return name
 
 
-def _ip(value: str) -> str:
+async def _target(db: DbSession, body: Access) -> tuple[str, Agent | None]:
+    """The address to connect to: the one of the chosen agent, else the one typed."""
+    agent = None
+    if body.agent_id is not None:
+        agent = await db.get(Agent, body.agent_id)
+        if agent is None or agent.status is not AgentStatus.ACTIVE:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "agent not found")
+    value = (body.ip or "").strip() or (agent.last_ip if agent else None)
+    if not value:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "address of the server unknown: choose its agent (it must have reported since "
+            "CarboRewind was updated)",
+        )
     try:
-        return carbonio_upgrade.check_target_ip(value)
+        return carbonio_upgrade.check_target_ip(value), agent
     except carbonio_upgrade.UpgradeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
 
@@ -109,7 +127,7 @@ async def check(
     body: Access, principal: Admin, db: DbSession, settings: AppSettings, request: Request
 ) -> dict[str, Any]:
     """Connect once as root: host key (to confirm), version, updates on offer."""
-    ip = _ip(body.ip)
+    ip, _ = await _target(db, body)
     username = _username(body)
     password = body.password.get_secret_value()
     key = carbonio_upgrade.ssh_key(settings)
@@ -138,11 +156,13 @@ async def check(
 
 class StartIn(Access):
     fingerprint: str = Field(min_length=10, max_length=100)
-    agent_id: uuid.UUID | None = None
     reboot: bool = True
     agent: bool = True
     custom: bool = True
     snapshot_taken: bool = False
+    mailtest: bool = True
+    rollback: bool = True
+    test_mailbox: str = Field(default="", max_length=320)
 
 
 @router.post("/start", status_code=status.HTTP_202_ACCEPTED)
@@ -150,7 +170,7 @@ async def start(
     body: StartIn, principal: Admin, db: DbSession, settings: AppSettings, request: Request
 ) -> dict[str, Any]:
     """Queue the update; the scheduler starts it within a minute."""
-    ip = _ip(body.ip)
+    ip, agent = await _target(db, body)
     username = _username(body)
     if (await carbonio_upgrade.load(db)).get("status") in BUSY:
         raise HTTPException(status.HTTP_409_CONFLICT, "an update is already in progress")
@@ -169,19 +189,29 @@ async def start(
             status.HTTP_409_CONFLICT,
             "no agent package on this server: re-run install-server.sh, or untick the agent",
         )
-    if body.agent_id is not None:
-        agent = await db.get(Agent, body.agent_id)
-        if agent is None or agent.status is not AgentStatus.ACTIVE:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "agent not found")
+    mailbox = None
+    if body.mailtest:
+        mailbox = await carbonio_upgrade.local_mailbox(db, body.test_mailbox)
+        if mailbox is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "test mailbox: give a mailbox of this server known to CarboRewind",
+            )
     target = carbonio_upgrade.Target(
         ip=ip,
         port=body.port,
         fingerprint=body.fingerprint.strip(),
-        agent_id=str(body.agent_id) if body.agent_id else None,
+        agent_id=str(agent.id) if agent else None,
         reboot=body.reboot,
         agent=body.agent,
         custom=body.custom,
         username=username,
+        mailtest=body.mailtest,
+        rollback=body.rollback,
+        test_mailbox=mailbox,
+        external=await carbonio_upgrade.external_address(db) if body.mailtest else None,
+        # The MX points to the primary: the incoming mail cannot be tested on the standby.
+        inbound=agent is not None and agent.role == "primary",
     )
     try:
         await carbonio_upgrade.store_secret(db, settings, body.password.get_secret_value())
@@ -199,6 +229,8 @@ async def start(
         reboot=body.reboot,
         agent=body.agent,
         custom=body.custom,
+        mailtest=body.mailtest,
+        rollback=body.rollback,
     )
     return {"state": state}
 
