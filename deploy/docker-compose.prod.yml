@@ -72,6 +72,14 @@ services:
     depends_on:
       db: { condition: service_healthy }
       api: { condition: service_healthy }
+    # The image's healthcheck polls the API port: the scheduler instead touches this file
+    # on every loop. 15 min: a tick that queues many jobs can take several minutes.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/carborewind-scheduler.alive') < 900 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     # egress: outbound SMTP for notifications, SSH to the new VM (Reconstruction).
     networks: [backend, egress]
 

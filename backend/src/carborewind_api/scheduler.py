@@ -22,6 +22,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import delete, exists, func, or_, select, text, update
@@ -69,6 +70,16 @@ from .notifications import deliver_pending, periodic_alerts
 from .scheduling import Cron, CronError, Retention, snapshots_to_keep, zone
 
 log = logging.getLogger(__name__)
+
+# Touched on every loop: the container healthcheck (docker-compose.prod.yml) reads its age.
+# The image's own healthcheck polls the API port, which the scheduler does not serve.
+ALIVE = Path("/tmp/carborewind-scheduler.alive")  # noqa: S108 - only its age is read
+
+
+def _alive() -> None:
+    with contextlib.suppress(OSError):
+        ALIVE.touch()
+
 
 LOCK_ID = 0x0C4B0_5C4E  # pg_advisory_xact_lock key shared by every scheduler
 MAX_PURGE_BLOBS = 20_000
@@ -458,6 +469,7 @@ async def run_forever(
                 state["status"], state["error"] = "interrupted", "scheduler restarted"
                 await carbonio_upgrade.save(db, state)
     while not stop.is_set():
+        _alive()
         if settings is not None and (rebuild_task is None or rebuild_task.done()):
             try:
                 async with factory() as db:

@@ -6,6 +6,7 @@ import asyncio
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -420,7 +421,14 @@ def test_cli_scheduler_once(
         get_settings.cache_clear()
 
 
-def test_run_forever_stops_and_survives_errors(migrated: str) -> None:
+def test_run_forever_stops_and_survives_errors(
+    migrated: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carborewind_api import scheduler
+
+    alive = tmp_path / "alive"
+    monkeypatch.setattr(scheduler, "ALIVE", alive)
+
     async def go() -> None:
         engine = make_engine(migrated)
         factory = async_sessionmaker(engine)
@@ -443,3 +451,5 @@ def test_run_forever_stops_and_survives_errors(migrated: str) -> None:
         assert calls["n"] >= 2
 
     asyncio.run(go())
+    # The container healthcheck reads this file's age.
+    assert alive.exists()

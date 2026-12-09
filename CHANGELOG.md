@@ -26,6 +26,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- `install-server.sh` s'arrêtait sur « container carborewind-scheduler-1 is unhealthy » et ne redémarrait ni l'interface ni le proxy. Le planificateur héritait du contrôle de santé de l'image API, qui interroge le port 8000, qu'il n'écoute pas. Il a désormais son propre contrôle : un fichier témoin, touché à chaque tour de boucle, de moins de 15 minutes.
 - Mise à jour des agents : ils ne se mettaient pas à jour tout seuls.
   - Lancé depuis un shell root (sans `SUDO_USER`), `install-server.sh` ne reconstruisait pas le paquet de l'agent, en silence. Les agents se voyaient proposer l'ancien paquet, déjà installé. Le paquet est maintenant construit en tant que propriétaire du clone. Un échec est signalé, avec la fin du journal de construction, et l'ancien paquet n'est plus proposé.
   - « Mettre à jour automatiquement » est activé par défaut. On peut le désactiver sur la page Serveur de secours.
