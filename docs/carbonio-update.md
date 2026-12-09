@@ -42,7 +42,7 @@ tout de suite, lancer `sudo apt update` sur le serveur ; le bandeau se met à jo
 
 ## Mise à jour automatique depuis CarboRewind
 
-CarboRewind peut dérouler toute cette procédure lui-même, par SSH root : **Paramètres →
+CarboRewind peut dérouler toute cette procédure lui-même, par SSH : menu **Configuration →
 Mise à jour Carbonio**, ou le lien « Lancer la mise à jour » du widget du tableau de bord.
 
 0. **Accès root par clé SSH (une fois par serveur, facultatif)**. Ubuntu refuse la connexion root par

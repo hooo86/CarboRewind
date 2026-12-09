@@ -7,7 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
-- Mise à jour de Carbonio automatisée, depuis Paramètres → Mise à jour Carbonio, ou depuis le widget « Mise à jour Carbonio CE disponible ». CarboRewind déroule toute la procédure par SSH root, sur le principal ou le secours :
+- Mise à jour de Carbonio automatisée, depuis le menu Configuration → Mise à jour Carbonio, ou depuis le widget « Mise à jour Carbonio CE disponible ». CarboRewind déroule toute la procédure par SSH root, sur le principal ou le secours :
   - vérification, avec la clé d'hôte à confirmer et les paquets proposés ;
   - suspension de la réplication vers le secours ;
   - sauvegarde de la configuration Carbonio et Postfix dans `/root/avant-maj-<date>` ;

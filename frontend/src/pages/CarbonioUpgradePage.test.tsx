@@ -86,11 +86,16 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
       return { status: 202, body: { state } };
     },
   });
-  window.history.pushState({}, "", "/settings?tab=carbonioUpgrade");
+  window.history.pushState({}, "", "/carbonio-upgrade");
   render(<App />);
   expect(
     await screen.findByRole("heading", { name: "Carbonio server" }),
   ).toBeInTheDocument();
+  // Its own entry in the menu (Configuration).
+  expect(screen.getByRole("link", { name: /Carbonio update/ })).toHaveAttribute(
+    "href",
+    "/carbonio-upgrade",
+  );
   expect(screen.getByText(/3 mailboxes have no backup/)).toBeInTheDocument();
   expect(screen.getByLabelText("Agent of this server")).toHaveValue("a2");
   expect(

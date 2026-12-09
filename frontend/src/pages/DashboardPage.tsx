@@ -948,7 +948,7 @@ export function CarbonioUpdateWidget({
         </Link>
         <Link
           className="carbonio-update-link"
-          to="/settings?tab=carbonioUpgrade"
+          to="/carbonio-upgrade"
         >
           {t("carbonioUpgrade.launch")}
           <Icon name="chevronRight" size={16} />

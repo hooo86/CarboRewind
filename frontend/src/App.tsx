@@ -20,6 +20,7 @@ import { MigrationBatchPage } from "./pages/MigrationBatchPage";
 import { MigrationsPage } from "./pages/MigrationsPage";
 import { PoliciesPage } from "./pages/PoliciesPage";
 import { RestorePage } from "./pages/RestorePage";
+import { CarbonioUpgradePage } from "./pages/CarbonioUpgradePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { BlockingPage } from "./pages/BlockingPage";
 import { ContactsExportPage } from "./pages/ContactsExportPage";
@@ -48,6 +49,7 @@ export function AppRoutes() {
         <Route path="jobs" element={<JobsPage />} />
         <Route path="policies" element={<PoliciesPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="carbonio-upgrade" element={<CarbonioUpgradePage />} />
         <Route path="migrations" element={<MigrationsPage />} />
         <Route path="mail" element={<MailTrafficPage />} />
         <Route path="monitoring" element={<MonitoringPage />} />

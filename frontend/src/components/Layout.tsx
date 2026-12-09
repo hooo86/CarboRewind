@@ -186,6 +186,7 @@ const SECTIONS: Record<string, { label: string; config?: boolean }> = {
   users: { label: "nav.users", config: true },
   standby: { label: "nav.standby", config: true },
   rebuild: { label: "nav.rebuild", config: true },
+  "carbonio-upgrade": { label: "nav.carbonioUpgrade", config: true },
   logs: { label: "nav.logs", config: true },
   settings: { label: "nav.settings", config: true },
   me: { label: "nav.me", config: true },
@@ -367,6 +368,8 @@ export function Layout() {
             </p>
           )}
           {canManageUsers && item("/users", "user", t("nav.users"))}
+          {canManageSettings &&
+            item("/carbonio-upgrade", "server", t("nav.carbonioUpgrade"))}
           {canManageSettings && item("/logs", "logs", t("nav.logs"))}
           {canManageSettings &&
             item("/settings", "settings", t("nav.settings"))}
