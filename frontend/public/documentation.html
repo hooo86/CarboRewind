@@ -3083,9 +3083,14 @@ tout de suite, lancer <code>sudo apt update</code> sur le serveur ; le bandeau s
 <h3 id="carbonio-update--mise-a-jour-automatique-depuis-carborewind">Mise à jour automatique depuis CarboRewind</h3>
 <p>CarboRewind peut dérouler toute cette procédure lui-même, par SSH root : <strong>Paramètres →
 Mise à jour Carbonio</strong>, ou le lien « Lancer la mise à jour » du widget du tableau de bord.</p>
-<ol>
-<li><strong>Choisir le serveur</strong> : l&#39;agent du serveur (principal ou secours), son adresse IP et
-le mot de passe root. Cliquer <strong>Vérifier</strong>. CarboRewind se connecte une fois et affiche :<ul>
+<ol start="0">
+<li><strong>Accès root par clé SSH (une fois par serveur)</strong>. Ubuntu refuse la connexion root par
+mot de passe (<code>PermitRootLogin without-password</code>). <code>install-server.sh</code> crée une clé SSH
+propre à CarboRewind (<code>deploy/carbonio-ssh.key</code>, root seulement, incluse dans la
+sauvegarde du serveur). La page affiche sa clé publique et la commande qui l&#39;ajoute à
+<code>/root/.ssh/authorized_keys</code> du serveur Carbonio. Rien d&#39;autre à changer dans SSH.</li>
+<li><strong>Choisir le serveur</strong> : l&#39;agent du serveur (principal ou secours), son adresse IP, et
+le mot de passe root seulement si la clé n&#39;est pas installée (laisser vide sinon). Cliquer <strong>Vérifier</strong>. CarboRewind se connecte une fois et affiche :<ul>
 <li>l&#39;empreinte de la clé SSH du serveur, à confirmer ;</li>
 <li>la version de Carbonio et les paquets à mettre à jour (après <code>apt update</code>) ;</li>
 <li>l&#39;espace libre et la version de l&#39;agent ;</li>
@@ -3174,7 +3179,8 @@ son état et son journal :</li>
 <p><strong>En cas d&#39;échec</strong>, la mise à jour s&#39;arrête à l&#39;étape en cause et une notification est envoyée (« Échec de la mise à jour de Carbonio »). Le journal de l&#39;étape dit ce qui manque. Corrigez, puis cliquez <strong>Reprendre</strong> avec le mot de passe root : les étapes terminées ne sont pas refaites. Si rien ne marche, restaurez l&#39;instantané (section Retour arrière). <strong>Terminer</strong> oublie la mise à jour et réactive la réplication si elle était suspendue.</p>
 <p><strong>Sécurité</strong> :</p>
 <ul>
-<li>le mot de passe root est gardé chiffré jusqu&#39;au départ, puis seulement en mémoire. Il est masqué dans les journaux, comme le mot de passe du cluster ;</li>
+<li>la connexion se fait de préférence par la clé SSH de CarboRewind : aucun mot de passe root à saisir ni à autoriser ;</li>
+<li>un mot de passe root, s&#39;il est donné, est gardé chiffré jusqu&#39;au départ, puis seulement en mémoire. Il est masqué dans les journaux, comme le mot de passe du cluster ;</li>
 <li>chaque étape envoie un script fixe dans <code>/var/tmp/carborewind-upgrade</code> (droits 0700) et lance <code>bash &lt;script&gt;</code>. Rien de ce qui est tapé dans le formulaire n&#39;entre dans une commande ;</li>
 <li>la clé d&#39;hôte confirmée est exigée à chaque connexion, y compris après le redémarrage.</li>
 </ul>

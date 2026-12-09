@@ -76,7 +76,13 @@ function Progress({ info }: { info: CarbonioUpgradeInfo }) {
   );
 }
 
-function ResumeForm({ onDone }: { onDone: (n: Notice) => void }) {
+function ResumeForm({
+  onDone,
+  keyReady,
+}: {
+  onDone: (n: Notice) => void;
+  keyReady: boolean;
+}) {
   const { t } = useTranslation();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,7 +118,7 @@ function ResumeForm({ onDone }: { onDone: (n: Notice) => void }) {
           onChange={(e) => setPassword(e.target.value)}
         />
       </label>
-      <button type="submit" disabled={busy || !password}>
+      <button type="submit" disabled={busy || (!password && !keyReady)}>
         {t("carbonioUpgrade.resume")}
       </button>
     </form>
@@ -195,12 +201,13 @@ function StartForm({
       .finally(() => setBusy(false));
   };
 
+  const keyReady = !!info.ssh_public_key;
   const ready =
     !!check?.fingerprint &&
     check.problems.length === 0 &&
     confirmed &&
     snapshot &&
-    !!access.password;
+    (!!access.password || keyReady);
 
   return (
     <div className="stack">
@@ -212,6 +219,23 @@ function StartForm({
       <section className="card stack" aria-labelledby="cu-server">
         <h2 id="cu-server">{t("carbonioUpgrade.serverTitle")}</h2>
         <p className="muted small">{t("carbonioUpgrade.serverHelp")}</p>
+        {info.ssh_public_key ? (
+          <details>
+            <summary>{t("carbonioUpgrade.keyTitle")}</summary>
+            <div className="stack small">
+              <p>{t("carbonioUpgrade.keyHelp")}</p>
+              <pre className="log" aria-label={t("carbonioUpgrade.keyTitle")}>
+                {info.ssh_public_key}
+              </pre>
+              <p>{t("carbonioUpgrade.keyCommand")}</p>
+              <pre className="log">
+                {`sudo install -d -m 700 /root/.ssh && echo '${info.ssh_public_key}' | sudo tee -a /root/.ssh/authorized_keys`}
+              </pre>
+            </div>
+          </details>
+        ) : (
+          <p className="alert warn small">{t("carbonioUpgrade.noKey")}</p>
+        )}
         <form className="row" onSubmit={test}>
           <label>
             {t("carbonioUpgrade.agent")}
@@ -262,7 +286,9 @@ function StartForm({
           <button
             type="submit"
             className="secondary"
-            disabled={busy || !access.ip.trim() || !access.password}
+            disabled={
+              busy || !access.ip.trim() || (!access.password && !keyReady)
+            }
           >
             {t("carbonioUpgrade.test")}
           </button>
@@ -485,7 +511,7 @@ export function CarbonioUpgradePage({
                 st === "cancelled") && (
                 <>
                   <p className="small">{t("carbonioUpgrade.resumeHelp")}</p>
-                  <ResumeForm onDone={done} />
+                  <ResumeForm onDone={done} keyReady={!!info.ssh_public_key} />
                 </>
               )}
               <div className="actions">

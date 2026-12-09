@@ -49,6 +49,7 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
         custom: ["lnhc-branding"],
         stale_accounts: 3,
         replication: true,
+        ssh_public_key: "ssh-ed25519 AAAAC3Nza carborewind",
       },
     }),
     "POST /api/carbonio-upgrade/check": {
@@ -92,13 +93,16 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
   ).toBeInTheDocument();
   expect(screen.getByText(/3 mailboxes have no backup/)).toBeInTheDocument();
   expect(screen.getByLabelText("Agent of this server")).toHaveValue("a2");
+  expect(
+    screen.getByText(/echo 'ssh-ed25519 AAAAC3Nza carborewind' \| sudo tee/),
+  ).toBeInTheDocument();
   const start = screen.getByRole("button", { name: "Start the update" });
   expect(start).toBeDisabled();
 
   fireEvent.change(screen.getByLabelText("IP address"), {
     target: { value: "192.168.8.42" },
   });
-  fireEvent.change(screen.getByLabelText("Root password"), {
+  fireEvent.change(screen.getByLabelText(/Root password/), {
     target: { value: "Root-Pass-1" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Check" }));

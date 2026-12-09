@@ -1658,6 +1658,8 @@ export interface CarbonioUpgradeInfo {
   custom: string[];
   stale_accounts: number;
   replication: boolean;
+  /** Public key of CarboRewind for /root/.ssh/authorized_keys (root SSH without password). */
+  ssh_public_key: string | null;
 }
 
 export interface CarbonioUpgradeCheck {

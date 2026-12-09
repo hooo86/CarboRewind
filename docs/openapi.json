@@ -11961,9 +11961,9 @@
             "type": "string"
           },
           "password": {
+            "default": "",
             "format": "password",
             "maxLength": 256,
-            "minLength": 1,
             "title": "Password",
             "type": "string",
             "writeOnly": true
@@ -11977,8 +11977,7 @@
           }
         },
         "required": [
-          "ip",
-          "password"
+          "ip"
         ],
         "title": "Access",
         "type": "object"
@@ -11987,17 +11986,14 @@
         "additionalProperties": false,
         "properties": {
           "password": {
+            "default": "",
             "format": "password",
             "maxLength": 256,
-            "minLength": 1,
             "title": "Password",
             "type": "string",
             "writeOnly": true
           }
         },
-        "required": [
-          "password"
-        ],
         "title": "ResumeIn",
         "type": "object"
       },
@@ -12038,9 +12034,9 @@
             "type": "string"
           },
           "password": {
+            "default": "",
             "format": "password",
             "maxLength": 256,
-            "minLength": 1,
             "title": "Password",
             "type": "string",
             "writeOnly": true
@@ -12065,7 +12061,6 @@
         },
         "required": [
           "ip",
-          "password",
           "fingerprint"
         ],
         "title": "StartIn",

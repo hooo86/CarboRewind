@@ -43,7 +43,7 @@ async def _audit(
 
 
 @router.get("")
-async def get_upgrade(principal: Admin, db: DbSession) -> dict[str, Any]:
+async def get_upgrade(principal: Admin, db: DbSession, settings: AppSettings) -> dict[str, Any]:
     agents = list(
         await db.scalars(
             select(Agent).where(Agent.status == AgentStatus.ACTIVE).order_by(Agent.name)
@@ -68,6 +68,8 @@ async def get_upgrade(principal: Admin, db: DbSession) -> dict[str, Any]:
         "custom": [name for name, _ in carbonio_upgrade.custom_packages()],
         "stale_accounts": await carbonio_upgrade.stale_accounts(db),
         "replication": (await standby.load(db)).enabled,
+        # Goes into /root/.ssh/authorized_keys of the Carbonio servers: no root password.
+        "ssh_public_key": carbonio_upgrade.ssh_public_key(settings),
     }
 
 
@@ -76,7 +78,8 @@ class Access(BaseModel):
 
     ip: str = Field(max_length=64)
     port: int = Field(default=22, ge=1, le=65535)
-    password: SecretStr = Field(min_length=1, max_length=256)
+    # Empty: the SSH key of CarboRewind (root login by password is often refused).
+    password: SecretStr = Field(default=SecretStr(""), max_length=256)
 
 
 def _ip(value: str) -> str:
@@ -87,13 +90,20 @@ def _ip(value: str) -> str:
 
 
 @router.post("/check")
-async def check(body: Access, principal: Admin, db: DbSession, request: Request) -> dict[str, Any]:
+async def check(
+    body: Access, principal: Admin, db: DbSession, settings: AppSettings, request: Request
+) -> dict[str, Any]:
     """Connect once as root: host key (to confirm), version, updates on offer."""
     ip = _ip(body.ip)
-    try:
-        result = await asyncio.to_thread(
-            carbonio_upgrade.probe, ip, body.port, body.password.get_secret_value()
+    password = body.password.get_secret_value()
+    key = carbonio_upgrade.ssh_key(settings)
+    if not password and key is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "no root password and no SSH key on this server: re-run install-server.sh",
         )
+    try:
+        result = await asyncio.to_thread(carbonio_upgrade.probe, ip, body.port, password, key)
     except RebuildError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     await _audit(db, principal, request, "carbonio_upgrade.check", ip=ip, key=result["fingerprint"])
@@ -121,6 +131,11 @@ async def start(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "take a snapshot of the VM first: it is the only complete way back",
+        )
+    if not body.password.get_secret_value() and carbonio_upgrade.ssh_key(settings) is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "no root password and no SSH key on this server: re-run install-server.sh",
         )
     if body.agent and agent_update.published() is None:
         raise HTTPException(
@@ -162,7 +177,7 @@ async def start(
 class ResumeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    password: SecretStr = Field(min_length=1, max_length=256)
+    password: SecretStr = Field(default=SecretStr(""), max_length=256)
 
 
 @router.post("/resume", status_code=status.HTTP_202_ACCEPTED)

@@ -354,7 +354,9 @@ class Remote:
         password: str,
         expected_fingerprint: str | None,
         connect_timeout: float = 15.0,
+        key_filename: str | None = None,
     ) -> None:
+        """``key_filename``: private key used when ``password`` is empty."""
         import paramiko
 
         self.username = username
@@ -367,7 +369,8 @@ class Remote:
                 ip,
                 port=port,
                 username=username,
-                password=password,
+                password=password or None,
+                key_filename=key_filename if not password else None,
                 look_for_keys=False,
                 allow_agent=False,
                 timeout=connect_timeout,
@@ -377,7 +380,11 @@ class Remote:
         except RebuildError:
             raise
         except paramiko.AuthenticationException as exc:
-            raise RebuildError("SSH: user name or password refused") from exc
+            raise RebuildError(
+                "SSH: user name or password refused"
+                if password
+                else "SSH: the key of CarboRewind is refused (not in /root/.ssh/authorized_keys)"
+            ) from exc
         except (OSError, paramiko.SSHException) as exc:
             raise RebuildError(f"SSH: cannot connect to {ip}:{port} ({exc})") from exc
         transport = self.client.get_transport()

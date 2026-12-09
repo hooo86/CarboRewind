@@ -68,9 +68,11 @@ class FakeServer:
         self.fail_at: str | None = None
         self.version = "Carbonio Release 26.9.2"
         self.connections = 0
+        self.passwords: list[str] = []
 
     def connect(self, ip: str, port: int, username: str, password: str, fp: str) -> FakeServer:
-        assert (username, password, fp) == ("root", ROOT_PW, FINGERPRINT)
+        assert (username, fp) == ("root", FINGERPRINT) and password in (ROOT_PW, "")
+        self.passwords.append(password)
         self.connections += 1
         return self
 
@@ -149,12 +151,17 @@ def env(
     (custom / "install.sh").write_text("echo install\n")
     (custom / "login.png").write_bytes(b"PNG")
     monkeypatch.setattr(carbonio_upgrade, "CUSTOM_DIR", tmp_path / "carbonio")
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "carbonio-ssh.key").write_text("PRIVATE")
+    (state / "carbonio-ssh.key.pub").write_text("ssh-ed25519 AAAAC3Nza carborewind\n")
     settings = Settings(  # type: ignore[call-arg]
         environment="test",
         database_url=migrated,
         pki_dir=tmp_path / "pki",
         agent_proxy_ips=["testclient"],
         secret_key="u" * 40,
+        server_state_dir=state,
     )
     keys = ["carbonio_upgrade", "carbonio_upgrade_secret", "standby"]
     with Session(engine) as s, s.begin():
@@ -188,6 +195,7 @@ def test_update_from_the_interface(env: dict[str, Any], engine: Engine, migrated
     view = api.get("/api/carbonio-upgrade", headers=h).json()
     assert view["state"]["status"] == "idle" and view["custom"] == ["lnhc-branding"]
     assert view["agent_package"] == "0.2" and view["replication"] is True
+    assert view["ssh_public_key"] == "ssh-ed25519 AAAAC3Nza carborewind"
     assert [s["id"] for s in view["steps"]][:3] == ["check", "replication", "backup"]
 
     body = {
@@ -266,3 +274,29 @@ async def _standby_enabled(url: str) -> bool:
             return (await standby.load(db)).enabled
     finally:
         await engine.dispose()
+
+
+def test_update_with_the_ssh_key_of_carborewind(
+    env: dict[str, Any], engine: Engine, migrated: str
+) -> None:
+    """root logins by password refused (PermitRootLogin without-password): no password."""
+    api, settings = env["api"], env["settings"]
+    h = login(api, engine)
+    body = {
+        "ip": "192.168.8.40",
+        "fingerprint": FINGERPRINT,
+        "snapshot_taken": True,
+        "reboot": False,
+        "custom": False,
+    }
+    assert api.post("/api/carbonio-upgrade/start", json=body, headers=h).status_code == 202
+    server = FakeServer()
+    _run(settings, server, migrated)
+    state = api.get("/api/carbonio-upgrade", headers=h).json()["state"]
+    assert state["status"] == "done", state.get("error")
+    assert set(server.passwords) == {""}
+    assert "reboot" not in server.ran
+    api.post("/api/carbonio-upgrade/finish", headers=h)
+    (settings.server_state_dir / "carbonio-ssh.key").unlink()
+    r = api.post("/api/carbonio-upgrade/start", json=body, headers=h)
+    assert r.status_code == 422 and "SSH key" in r.json()["detail"]

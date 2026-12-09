@@ -2505,12 +2505,18 @@ export const resources = {
         procedure: "Procédure détaillée",
         serverTitle: "Serveur Carbonio",
         serverHelp:
-          "Adresse IP et mot de passe root du serveur. Le mot de passe est gardé chiffré jusqu'au départ, puis seulement en mémoire. Commencez par le serveur de secours : c'est la répétition.",
+          "Adresse IP du serveur. Connexion root par la clé SSH de CarboRewind (conseillé) ou par mot de passe, gardé chiffré jusqu'au départ puis seulement en mémoire. Commencez par le serveur de secours : c'est la répétition.",
         agent: "Agent de ce serveur",
         ip: "Adresse IP",
         port: "Port SSH",
-        password: "Mot de passe root",
+        password: "Mot de passe root (vide : clé SSH de CarboRewind)",
         test: "Vérifier",
+        keyTitle: "Clé SSH de CarboRewind (connexion root sans mot de passe)",
+        keyHelp:
+          "Les serveurs Ubuntu refusent la connexion root par mot de passe (PermitRootLogin without-password). Ajoutez une fois cette clé publique dans /root/.ssh/authorized_keys de chaque serveur Carbonio, puis laissez le mot de passe vide.",
+        keyCommand: "Sur chaque serveur Carbonio :",
+        noKey:
+          "Pas de clé SSH sur ce serveur CarboRewind : relancez install-server.sh, ou donnez le mot de passe root.",
         checkResult:
           "{{hostname}} — {{version}} · {{free}} Go libres sur /opt · agent CarboRewind : {{agent}}",
         upToDate: "Aucun paquet à mettre à jour sur ce serveur.",
@@ -5188,12 +5194,18 @@ export const resources = {
         procedure: "Detailed procedure",
         serverTitle: "Carbonio server",
         serverHelp:
-          "IP address and root password of the server. The password is kept encrypted until the start, then in memory only. Start with the standby server: it is the rehearsal.",
+          "IP address of the server. Root login with the SSH key of CarboRewind (recommended) or a password, kept encrypted until the start then in memory only. Start with the standby server: it is the rehearsal.",
         agent: "Agent of this server",
         ip: "IP address",
         port: "SSH port",
-        password: "Root password",
+        password: "Root password (empty: SSH key of CarboRewind)",
         test: "Check",
+        keyTitle: "SSH key of CarboRewind (root login without password)",
+        keyHelp:
+          "Ubuntu servers refuse root logins by password (PermitRootLogin without-password). Add this public key once to /root/.ssh/authorized_keys of each Carbonio server, then leave the password empty.",
+        keyCommand: "On each Carbonio server:",
+        noKey:
+          "No SSH key on this CarboRewind server: re-run install-server.sh, or give the root password.",
         checkResult:
           "{{hostname}} — {{version}} · {{free}} GB free on /opt · CarboRewind agent: {{agent}}",
         upToDate: "No package to update on this server.",

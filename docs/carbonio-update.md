@@ -45,8 +45,13 @@ tout de suite, lancer `sudo apt update` sur le serveur ; le bandeau se met à jo
 CarboRewind peut dérouler toute cette procédure lui-même, par SSH root : **Paramètres →
 Mise à jour Carbonio**, ou le lien « Lancer la mise à jour » du widget du tableau de bord.
 
-1. **Choisir le serveur** : l'agent du serveur (principal ou secours), son adresse IP et
-   le mot de passe root. Cliquer **Vérifier**. CarboRewind se connecte une fois et affiche :
+0. **Accès root par clé SSH (une fois par serveur)**. Ubuntu refuse la connexion root par
+   mot de passe (`PermitRootLogin without-password`). `install-server.sh` crée une clé SSH
+   propre à CarboRewind (`deploy/carbonio-ssh.key`, root seulement, incluse dans la
+   sauvegarde du serveur). La page affiche sa clé publique et la commande qui l'ajoute à
+   `/root/.ssh/authorized_keys` du serveur Carbonio. Rien d'autre à changer dans SSH.
+1. **Choisir le serveur** : l'agent du serveur (principal ou secours), son adresse IP, et
+   le mot de passe root seulement si la clé n'est pas installée (laisser vide sinon). Cliquer **Vérifier**. CarboRewind se connecte une fois et affiche :
    - l'empreinte de la clé SSH du serveur, à confirmer ;
    - la version de Carbonio et les paquets à mettre à jour (après `apt update`) ;
    - l'espace libre et la version de l'agent ;
@@ -92,7 +97,8 @@ Si Postfix interroge cbpolicyd (port 10031) alors qu'il ne tourne pas, cbpolicyd
 
 **Sécurité** :
 
-- le mot de passe root est gardé chiffré jusqu'au départ, puis seulement en mémoire. Il est masqué dans les journaux, comme le mot de passe du cluster ;
+- la connexion se fait de préférence par la clé SSH de CarboRewind : aucun mot de passe root à saisir ni à autoriser ;
+- un mot de passe root, s'il est donné, est gardé chiffré jusqu'au départ, puis seulement en mémoire. Il est masqué dans les journaux, comme le mot de passe du cluster ;
 - chaque étape envoie un script fixe dans `/var/tmp/carborewind-upgrade` (droits 0700) et lance `bash <script>`. Rien de ce qui est tapé dans le formulaire n'entre dans une commande ;
 - la clé d'hôte confirmée est exigée à chaque connexion, y compris après le redémarrage.
 

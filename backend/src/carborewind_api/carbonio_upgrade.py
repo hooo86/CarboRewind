@@ -67,6 +67,8 @@ log = logging.getLogger(__name__)
 
 KEY = "carbonio_upgrade"
 SECRETS_SETTING = "carbonio_upgrade_secret"
+# Key of CarboRewind for the root access (install-server.sh): used when no password is given.
+SSH_KEY = "carbonio-ssh.key"
 WORK = "/var/tmp/carborewind-upgrade"  # noqa: S108 - created 0700 by root, fixed name
 CUSTOM_DIR = Path("/opt/carborewind/carbonio")  # deploy/carbonio, mounted read-only
 CUSTOM_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,40}$")
@@ -255,9 +257,25 @@ class UpgradeRemote(Remote):
             sftp.close()
 
 
-def probe(ip: str, port: int, password: str) -> dict[str, Any]:
-    """The check of the form: host key, Carbonio version, updates on offer, readiness."""
-    remote = UpgradeRemote(ip, port, "root", password, None)
+def ssh_key(settings: Settings) -> Path | None:
+    path = settings.server_state_dir / SSH_KEY
+    return path if path.is_file() else None
+
+
+def ssh_public_key(settings: Settings) -> str | None:
+    path = settings.server_state_dir / f"{SSH_KEY}.pub"
+    try:
+        text = path.read_text(encoding="ascii").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return text if text.startswith("ssh-ed25519 ") and len(text) < 300 else None
+
+
+def probe(ip: str, port: int, password: str, key: Path | None = None) -> dict[str, Any]:
+    """The check of the form: host key, Carbonio version, updates on offer, readiness.
+
+    Without ``password``, the key of CarboRewind (``key``) is used."""
+    remote = UpgradeRemote(ip, port, "root", password, None, key_filename=str(key) if key else None)
     try:
         code, uid = remote.run("id -u")
         installed, _ = remote.run("test -x /opt/zextras/bin/zmcontrol")
@@ -512,12 +530,15 @@ async def run(
     factory: async_sessionmaker[AsyncSession],
     settings: Settings,
     *,
-    connect: Callable[..., Any] = UpgradeRemote,
+    connect: Callable[..., Any] | None = None,
     wait: float = 1.0,
 ) -> None:
     """Carry out (or resume) the queued update. Started by the scheduler.
 
     ``wait``: multiplier of the pauses (reboot, checks); tests pass 0."""
+    if connect is None:
+        key = ssh_key(settings)
+        connect = partial(UpgradeRemote, key_filename=str(key) if key else None)
     async with factory() as db, db.begin():
         state = await load(db)
         if state.get("status") != "queued":

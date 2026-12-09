@@ -68,7 +68,7 @@ if [ "$SRC" != "$(cd "$INSTALL_DIR" && pwd)" ]; then
         cp -a "$SRC/$part" "$INSTALL_DIR/$part.new"
         # Keep the generated secrets and TLS files of a previous installation.
         if [ "$part" = deploy ] && [ -d "$INSTALL_DIR/deploy" ]; then
-            for keep in .env tls agent-dist agent-signing.key; do
+            for keep in .env tls agent-dist agent-signing.key carbonio-ssh.key carbonio-ssh.key.pub; do
                 [ -e "$INSTALL_DIR/deploy/$keep" ] && cp -a "$INSTALL_DIR/deploy/$keep" "$INSTALL_DIR/deploy.new/"
             done
         fi
@@ -101,6 +101,10 @@ if [ -n "$RESTORE" ]; then
     chown -R root:root tls .env
     if [ -f "$RESTORE_DIR/unpacked/agent-signing.key" ]; then
         install -o root -g root -m 600 "$RESTORE_DIR/unpacked/agent-signing.key" agent-signing.key
+    fi
+    if [ -f "$RESTORE_DIR/unpacked/carbonio-ssh.key" ]; then
+        install -o root -g root -m 600 "$RESTORE_DIR/unpacked/carbonio-ssh.key" carbonio-ssh.key
+        ssh-keygen -y -f carbonio-ssh.key | sed 's/$/ carborewind/' > carbonio-ssh.key.pub
     fi
     say "secrets and certificates restored (.env, tls/)"
 fi
@@ -184,6 +188,16 @@ install -d -m 755 "$PUBKEY_DIR"
 openssl pkey -in agent-signing.key -pubout -out "$PUBKEY_DIR/agent-signing.pub"
 chmod 644 "$PUBKEY_DIR/agent-signing.pub"
 
+# SSH key of CarboRewind for the root access to the Carbonio servers (Mise à jour Carbonio):
+# its public half goes into /root/.ssh/authorized_keys there; no root password needed.
+if [ ! -f carbonio-ssh.key ]; then
+    say "generating the SSH key for the Carbonio servers (carbonio-ssh.key, mode 0600)"
+    ssh-keygen -q -t ed25519 -N '' -C carborewind -f carbonio-ssh.key
+fi
+chown root:root carbonio-ssh.key carbonio-ssh.key.pub
+chmod 600 carbonio-ssh.key
+chmod 644 carbonio-ssh.key.pub
+
 # What the API puts into the encrypted server backup (it cannot read the root-only originals).
 rm -rf server-state
 install -d -o 10001 -g 10001 -m 700 server-state
@@ -192,6 +206,8 @@ cp -a tls server-state/tls
 chown -R 10001:10001 server-state/tls
 chmod -R u=rwX,go= server-state/tls
 install -o 10001 -g 10001 -m 600 agent-signing.key server-state/agent-signing.key
+install -o 10001 -g 10001 -m 600 carbonio-ssh.key server-state/carbonio-ssh.key
+install -o 10001 -g 10001 -m 644 carbonio-ssh.key.pub server-state/carbonio-ssh.key.pub
 
 # Reconstruction (menu of the interface) installs this package on the new Carbonio VM.
 mkdir -p agent-dist
