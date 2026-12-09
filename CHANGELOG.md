@@ -7,6 +7,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- Mise à jour des agents : ils ne se mettaient pas à jour tout seuls.
+  - Lancé depuis un shell root (sans `SUDO_USER`), `install-server.sh` ne reconstruisait pas le paquet de l'agent, en silence. Les agents se voyaient proposer l'ancien paquet, déjà installé. Le paquet est maintenant construit en tant que propriétaire du clone. Un échec est signalé, avec la fin du journal de construction, et l'ancien paquet n'est plus proposé.
+  - « Mettre à jour automatiquement » est activé par défaut. On peut le désactiver sur la page Serveur de secours.
+
 - Prévision « Stockage plein dans N jours » : elle n'est plus faussée par une réplication ou une migration. Exemple : « plein dans 2,2 jours » sur la VM de secours. La consommation est maintenant calculée sur le courrier reçu et envoyé par les boîtes sur 30 jours (nombre et taille des messages).
   - L'agent mesure la taille des messages envoyés et des messages déposés dans les boîtes (migration 0034).
   - Sans ces mesures, la prévision prend la croissance médiane du disque par jour, qui écarte les jours de copie massive.

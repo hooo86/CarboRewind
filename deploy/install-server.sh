@@ -195,11 +195,21 @@ install -o 10001 -g 10001 -m 600 agent-signing.key server-state/agent-signing.ke
 
 # Reconstruction (menu of the interface) installs this package on the new Carbonio VM.
 mkdir -p agent-dist
-if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [ -d "$SRC/.git" ]; then
-    say "building the agent package for Reconstruction (as $SUDO_USER)"
-    if sudo -u "$SUDO_USER" -H env UPDATE_PUBKEY="$PUBKEY_DIR/agent-signing.pub" \
+# Built as the user who ran sudo, else as the owner of the clone (root included: a root
+# shell has no SUDO_USER, and the package must still be rebuilt, or the agents keep being
+# offered the old one and never update).
+BUILD_USER="${SUDO_USER:-}"
+if [ -z "$BUILD_USER" ] || [ "$BUILD_USER" = root ]; then
+    BUILD_USER="$(stat -c %U "$SRC")"
+fi
+BUILD_LOG="$(mktemp)"
+if [ -d "$SRC/.git" ]; then
+    say "building the agent package (updates, Reconstruction) as $BUILD_USER"
+    # shellcheck disable=SC2024  # the log is written by root, on purpose
+    if sudo -u "$BUILD_USER" -H env UPDATE_PUBKEY="$PUBKEY_DIR/agent-signing.pub" \
+            PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
             bash -c 'cd "$1" && rm -f dist/carborewind-agent_*.deb \
-            && deploy/packaging/agent/build-deb.sh dist' _ "$SRC" >/dev/null 2>&1; then
+            && deploy/packaging/agent/build-deb.sh dist' _ "$SRC" >"$BUILD_LOG" 2>&1; then
         rm -f agent-dist/carborewind-agent_*.deb agent-dist/agent-update.json
         cp "$SRC"/dist/carborewind-agent_*_amd64.deb agent-dist/
         DEB_FILE="$(ls agent-dist/carborewind-agent_*_amd64.deb)"
@@ -217,11 +227,18 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [ -d "$SRC/.git" ]; th
         rm -rf "$SIGN_DIR"
         echo "    signed for the agent updates (version $DEB_VERSION)"
     else
-        echo "    warning: the agent package could not be built (uv missing?)." >&2
-        echo "    Reconstruction needs it: build it with deploy/packaging/agent/build-deb.sh" >&2
-        echo "    and copy the .deb into $INSTALL_DIR/deploy/agent-dist/" >&2
+        # An old package would still be offered: the agents would stay on their version.
+        rm -f agent-dist/agent-update.json
+        echo "    warning: the agent package could not be built; the agents will NOT update." >&2
+        tail -5 "$BUILD_LOG" | sed 's/^/      /' >&2
+        echo "    uv missing? as $BUILD_USER: curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
+        echo "    then run install-server.sh again." >&2
     fi
+else
+    rm -f agent-dist/agent-update.json
+    echo "    warning: $SRC is not a git clone: no agent package, the agents will NOT update." >&2
 fi
+rm -f "$BUILD_LOG"
 chmod 755 agent-dist
 chmod 644 agent-dist/*.deb agent-dist/*.json 2>/dev/null || true
 

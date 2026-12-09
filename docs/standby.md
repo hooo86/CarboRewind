@@ -167,8 +167,15 @@ et celle de chaque agent :
 
 - **Mettre à jour** : l'agent télécharge le paquet à son prochain passage (10 minutes au
   plus), quand aucune sauvegarde ni restauration n'est en cours ;
-- **Mettre à jour automatiquement** : chaque agent installe une nouvelle version dès
-  qu'elle est publiée, sans clic.
+- **Mettre à jour automatiquement** (activé par défaut) : chaque agent installe une nouvelle
+  version dès qu'elle est publiée, sans clic. Décochez la case pour revenir aux mises à jour
+  manuelles.
+
+Le paquet est construit en tant qu'utilisateur qui a lancé `sudo`. Depuis un shell root, il
+est construit en tant que propriétaire du clone Git (root compris, avec le `uv` de root). Si
+la construction échoue, `install-server.sh` le dit (« the agents will NOT update ») et ne
+publie plus l'ancien paquet. Installez alors `uv` pour cet utilisateur, puis relancez le
+script.
 
 Sur le serveur Carbonio, root vérifie l'empreinte SHA-256, la signature, le nom du paquet
 et que la version est plus récente avant de lancer `dpkg -i` puis de redémarrer l'agent.

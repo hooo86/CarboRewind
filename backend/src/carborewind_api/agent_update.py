@@ -33,14 +33,16 @@ FILE = re.compile(r"carborewind-agent_[0-9A-Za-z.+~:-]{1,64}_amd64\.deb")
 
 @dataclass
 class UpdateSettings:
-    auto: bool = False  # every agent installs the published package by itself
+    # Every agent installs the published package by itself (default: yes; it can be turned
+    # off on the Serveur de secours page).
+    auto: bool = True
     requested: list[str] = field(default_factory=list)  # agent ids asked from the page
 
     @classmethod
     def from_json(cls, data: dict[str, Any] | None) -> UpdateSettings:
         data = data or {}
         return cls(
-            auto=bool(data.get("auto", False)),
+            auto=bool(data.get("auto", True)),
             requested=[str(i) for i in data.get("requested") or []][:100],
         )
 
