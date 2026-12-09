@@ -14,6 +14,25 @@ import { LoadView, errorMessage, useLoad } from "../components/common";
 import { NoticeBar, type Notice } from "../components/notices";
 import { formatDate } from "../utils/format";
 
+const USER_KEY = "carborewind.carbonioUpgrade.user";
+
+/** The SSH account typed last time (root, or a sudoer such as hb86), per browser. */
+function rememberedUser(): string {
+  try {
+    return window.localStorage.getItem(USER_KEY) || "root";
+  } catch {
+    return "root";
+  }
+}
+
+function rememberUser(value: string) {
+  try {
+    window.localStorage.setItem(USER_KEY, value.trim());
+  } catch {
+    // private window: not remembered
+  }
+}
+
 const BADGE: Record<string, string> = {
   done: "ok",
   running: "info",
@@ -133,7 +152,12 @@ function StartForm({
   onStarted: (n: Notice) => void;
 }) {
   const { t } = useTranslation();
-  const [access, setAccess] = useState({ ip: "", port: 22, password: "" });
+  const [access, setAccess] = useState({
+    ip: "",
+    port: 22,
+    username: rememberedUser(),
+    password: "",
+  });
   const [agentId, setAgentId] = useState<string>(
     info.agents.find((a) => a.role === "standby")?.id ??
       info.agents[0]?.id ??
@@ -201,7 +225,9 @@ function StartForm({
       .finally(() => setBusy(false));
   };
 
-  const keyReady = !!info.ssh_public_key;
+  // The key opens root only; another account needs its password for sudo.
+  const keyReady =
+    !!info.ssh_public_key && (access.username.trim() || "root") === "root";
   const ready =
     !!check?.fingerprint &&
     check.problems.length === 0 &&
@@ -272,8 +298,24 @@ function StartForm({
               }
             />
           </label>
+          <label>
+            {t("carbonioUpgrade.username")}
+            <input
+              value={access.username}
+              autoComplete="off"
+              style={{ width: "8rem" }}
+              onChange={(e) => {
+                setAccess({ ...access, username: e.target.value });
+                rememberUser(e.target.value);
+              }}
+            />
+          </label>
           <label className="grow">
-            {t("carbonioUpgrade.password")}
+            {keyReady
+              ? t("carbonioUpgrade.password")
+              : t("carbonioUpgrade.passwordOf", {
+                  user: access.username.trim() || "root",
+                })}
             <input
               type="password"
               autoComplete="off"
@@ -511,7 +553,13 @@ export function CarbonioUpgradePage({
                 st === "cancelled") && (
                 <>
                   <p className="small">{t("carbonioUpgrade.resumeHelp")}</p>
-                  <ResumeForm onDone={done} keyReady={!!info.ssh_public_key} />
+                  <ResumeForm
+                    onDone={done}
+                    keyReady={
+                      !!info.ssh_public_key &&
+                      (info.state.target?.username ?? "root") === "root"
+                    }
+                  />
                 </>
               )}
               <div className="actions">

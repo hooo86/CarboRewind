@@ -11974,6 +11974,12 @@
             "minimum": 1.0,
             "title": "Port",
             "type": "integer"
+          },
+          "username": {
+            "default": "root",
+            "maxLength": 32,
+            "title": "Username",
+            "type": "string"
           }
         },
         "required": [
@@ -12057,6 +12063,12 @@
             "default": false,
             "title": "Snapshot Taken",
             "type": "boolean"
+          },
+          "username": {
+            "default": "root",
+            "maxLength": 32,
+            "title": "Username",
+            "type": "string"
           }
         },
         "required": [

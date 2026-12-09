@@ -102,7 +102,10 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
   fireEvent.change(screen.getByLabelText("IP address"), {
     target: { value: "192.168.8.42" },
   });
-  fireEvent.change(screen.getByLabelText(/Root password/), {
+  fireEvent.change(screen.getByLabelText("SSH account"), {
+    target: { value: "hb86" },
+  });
+  fireEvent.change(screen.getByLabelText("Password of hb86 (for sudo)"), {
     target: { value: "Root-Pass-1" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Check" }));
@@ -120,6 +123,7 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
     ).toEqual({
       ip: "192.168.8.42",
       port: 22,
+      username: "hb86",
       password: "Root-Pass-1",
       fingerprint: "SHA256:xyz",
       agent_id: "a2",

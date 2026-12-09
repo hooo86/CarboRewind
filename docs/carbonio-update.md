@@ -45,13 +45,19 @@ tout de suite, lancer `sudo apt update` sur le serveur ; le bandeau se met à jo
 CarboRewind peut dérouler toute cette procédure lui-même, par SSH root : **Paramètres →
 Mise à jour Carbonio**, ou le lien « Lancer la mise à jour » du widget du tableau de bord.
 
-0. **Accès root par clé SSH (une fois par serveur)**. Ubuntu refuse la connexion root par
+0. **Accès root par clé SSH (une fois par serveur, facultatif)**. Ubuntu refuse la connexion root par
    mot de passe (`PermitRootLogin without-password`). `install-server.sh` crée une clé SSH
    propre à CarboRewind (`deploy/carbonio-ssh.key`, root seulement, incluse dans la
    sauvegarde du serveur). La page affiche sa clé publique et la commande qui l'ajoute à
    `/root/.ssh/authorized_keys` du serveur Carbonio. Rien d'autre à changer dans SSH.
 1. **Choisir le serveur** : l'agent du serveur (principal ou secours), son adresse IP, et
-   le mot de passe root seulement si la clé n'est pas installée (laisser vide sinon). Cliquer **Vérifier**. CarboRewind se connecte une fois et affiche :
+   le **compte SSH** :
+   - `root` avec la clé SSH de CarboRewind (laisser le mot de passe vide) ou son mot de passe ;
+   - ou un compte qui a sudo, par exemple **hb86**, avec **son** mot de passe. La
+     connexion root reste fermée (`PermitRootLogin without-password` inchangé). Chaque
+     commande passe par `sudo -k -S`. Le mot de passe est donné à sudo sur l'entrée
+     standard, jamais sur une ligne de commande. Le compte retenu est mémorisé dans le
+     navigateur. Cliquer **Vérifier**. CarboRewind se connecte une fois et affiche :
    - l'empreinte de la clé SSH du serveur, à confirmer ;
    - la version de Carbonio et les paquets à mettre à jour (après `apt update`) ;
    - l'espace libre et la version de l'agent ;

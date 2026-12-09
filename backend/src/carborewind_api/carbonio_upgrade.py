@@ -195,13 +195,17 @@ class UpgradeRemote(Remote):
         timeout: float = 3600,
     ) -> tuple[int, str]:
         """Run ``command`` in a pseudo-terminal; type ``answer`` at each ``prompt`` (at most
-        ten times). The answer never appears on a command line."""
+        ten times). The answer never appears on a command line. An account other than root
+        goes through sudo, whose password is typed first."""
         transport = self.client.get_transport()
         if transport is None:
             raise RebuildError("SSH session closed")
+        sudo = self.username != "root"
         channel = transport.open_session()
         channel.get_pty(term="dumb", width=200, height=50)
-        channel.exec_command(command)
+        channel.exec_command(f"sudo -k -S -p '' {command}" if sudo else command)
+        if sudo:
+            channel.sendall((self._password + "\n").encode())
         output: list[str] = []
         partial_line = ""
         answered = 0
@@ -271,11 +275,16 @@ def ssh_public_key(settings: Settings) -> str | None:
     return text if text.startswith("ssh-ed25519 ") and len(text) < 300 else None
 
 
-def probe(ip: str, port: int, password: str, key: Path | None = None) -> dict[str, Any]:
+def probe(
+    ip: str, port: int, password: str, key: Path | None = None, username: str = "root"
+) -> dict[str, Any]:
     """The check of the form: host key, Carbonio version, updates on offer, readiness.
 
-    Without ``password``, the key of CarboRewind (``key``) is used."""
-    remote = UpgradeRemote(ip, port, "root", password, None, key_filename=str(key) if key else None)
+    Without ``password``, the key of CarboRewind (``key``) is used. An account other than
+    root (a sudoer, such as hb86) runs every command through sudo with its password."""
+    remote = UpgradeRemote(
+        ip, port, username, password, None, key_filename=str(key) if key else None
+    )
     try:
         code, uid = remote.run("id -u")
         installed, _ = remote.run("test -x /opt/zextras/bin/zmcontrol")
@@ -298,7 +307,7 @@ def probe(ip: str, port: int, password: str, key: Path | None = None) -> dict[st
     free_gb = round(int((free.strip() or "0").splitlines()[-1] or 0) / 1024 / 1024, 1)
     problems = []
     if code != 0 or uid.strip().splitlines()[-1:] != ["0"]:
-        problems.append("this account is not root")
+        problems.append(f"{username} cannot become root (sudo refused)")
     if installed != 0:
         problems.append("Carbonio is not installed on this server")
     if mesh != 0:

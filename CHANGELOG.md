@@ -20,7 +20,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
   - vérifications (services, circuit antivirus, ports, cbpolicyd, personnalisation, agent) ;
   - reprise de la réplication.
 
-  Connexion root par une clé SSH propre à CarboRewind, créée par `install-server.sh`. La page donne la commande qui ajoute sa clé publique dans `/root/.ssh/authorized_keys`. Le mot de passe root reste possible, mais Ubuntu le refuse par défaut (`PermitRootLogin without-password`).
+  Compte SSH au choix : un compte qui a sudo, comme hb86, avec son mot de passe ; toutes les commandes passent alors par `sudo`, et la connexion root reste fermée. Ou connexion root par une clé SSH propre à CarboRewind, créée par `install-server.sh`. La page donne la commande qui ajoute sa clé publique dans `/root/.ssh/authorized_keys`. Le mot de passe root reste possible, mais Ubuntu le refuse par défaut (`PermitRootLogin without-password`).
 
   Une étape en échec s'arrête, notifie et se reprend sans refaire les étapes terminées. Il faut confirmer qu'un instantané de la VM a été pris. Deux notifications : « Mise à jour de Carbonio terminée » et « Échec de la mise à jour de Carbonio ».
 

@@ -17,7 +17,7 @@ from sqlalchemy import select
 from .. import agent_update, audit, carbonio_upgrade, standby
 from ..authz import Permission
 from ..db.models import Agent, AgentStatus, Outcome
-from ..rebuild import RebuildError
+from ..rebuild import RebuildError, check_username
 from .deps import AppSettings, DbSession, Principal, client_ip, require
 
 router = APIRouter(prefix="/api/carbonio-upgrade", tags=["carbonio-upgrade"])
@@ -78,8 +78,23 @@ class Access(BaseModel):
 
     ip: str = Field(max_length=64)
     port: int = Field(default=22, ge=1, le=65535)
+    # root, or an account that can use sudo (hb86): then its password is needed for sudo.
+    username: str = Field(default="root", max_length=32)
     # Empty: the SSH key of CarboRewind (root login by password is often refused).
     password: SecretStr = Field(default=SecretStr(""), max_length=256)
+
+
+def _username(body: Access) -> str:
+    try:
+        name = check_username(body.username.strip() or "root")
+    except RebuildError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    if name != "root" and not body.password.get_secret_value():
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"the password of {name} is needed: sudo asks for it",
+        )
+    return name
 
 
 def _ip(value: str) -> str:
@@ -95,6 +110,7 @@ async def check(
 ) -> dict[str, Any]:
     """Connect once as root: host key (to confirm), version, updates on offer."""
     ip = _ip(body.ip)
+    username = _username(body)
     password = body.password.get_secret_value()
     key = carbonio_upgrade.ssh_key(settings)
     if not password and key is None:
@@ -103,10 +119,20 @@ async def check(
             "no root password and no SSH key on this server: re-run install-server.sh",
         )
     try:
-        result = await asyncio.to_thread(carbonio_upgrade.probe, ip, body.port, password, key)
+        result = await asyncio.to_thread(
+            carbonio_upgrade.probe, ip, body.port, password, key, username
+        )
     except RebuildError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
-    await _audit(db, principal, request, "carbonio_upgrade.check", ip=ip, key=result["fingerprint"])
+    await _audit(
+        db,
+        principal,
+        request,
+        "carbonio_upgrade.check",
+        ip=ip,
+        user=username,
+        key=result["fingerprint"],
+    )
     return result
 
 
@@ -125,6 +151,7 @@ async def start(
 ) -> dict[str, Any]:
     """Queue the update; the scheduler starts it within a minute."""
     ip = _ip(body.ip)
+    username = _username(body)
     if (await carbonio_upgrade.load(db)).get("status") in BUSY:
         raise HTTPException(status.HTTP_409_CONFLICT, "an update is already in progress")
     if not body.snapshot_taken:
@@ -154,6 +181,7 @@ async def start(
         reboot=body.reboot,
         agent=body.agent,
         custom=body.custom,
+        username=username,
     )
     try:
         await carbonio_upgrade.store_secret(db, settings, body.password.get_secret_value())
@@ -167,6 +195,7 @@ async def start(
         request,
         "carbonio_upgrade.start",
         ip=ip,
+        user=username,
         reboot=body.reboot,
         agent=body.agent,
         custom=body.custom,
@@ -188,6 +217,12 @@ async def resume(
     state = await carbonio_upgrade.load(db)
     if state.get("status") not in ("failed", "interrupted", "cancelled"):
         raise HTTPException(status.HTTP_409_CONFLICT, "nothing to resume")
+    user = state.get("target", {}).get("username", "root")
+    if user != "root" and not body.password.get_secret_value():
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            f"the password of {user} is needed: sudo asks for it",
+        )
     try:
         await carbonio_upgrade.store_secret(db, settings, body.password.get_secret_value())
     except carbonio_upgrade.UpgradeError as exc:

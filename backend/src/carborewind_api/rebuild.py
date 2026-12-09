@@ -405,7 +405,8 @@ class Remote:
         """Run a fixed command; with ``as_root`` through sudo when the user is not root (the
         password goes to sudo on stdin, never on a command line)."""
         sudo = as_root and self.username != "root"
-        full = f"sudo -S -p '' {command}" if sudo else command
+        # -k: sudo always reads the password, so it never falls through to the command.
+        full = f"sudo -k -S -p '' {command}" if sudo else command
         transport = self.client.get_transport()
         if transport is None:
             raise RebuildError("SSH session closed")

@@ -1627,6 +1627,7 @@ export interface CarbonioUpgradeState {
   target?: {
     ip: string;
     port: number;
+    username?: string;
     agent_id: string | null;
     reboot: boolean;
     agent: boolean;

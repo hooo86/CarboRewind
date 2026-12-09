@@ -540,12 +540,14 @@ export const api = {
   carbonioUpgradeCheck: (body: {
     ip: string;
     port: number;
+    username: string;
     password: string;
   }) =>
     request<CarbonioUpgradeCheck>("POST", "/api/carbonio-upgrade/check", body),
   carbonioUpgradeStart: (body: {
     ip: string;
     port: number;
+    username: string;
     password: string;
     fingerprint: string;
     agent_id: string | null;

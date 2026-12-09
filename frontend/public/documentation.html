@@ -3084,13 +3084,19 @@ tout de suite, lancer <code>sudo apt update</code> sur le serveur ; le bandeau s
 <p>CarboRewind peut dérouler toute cette procédure lui-même, par SSH root : <strong>Paramètres →
 Mise à jour Carbonio</strong>, ou le lien « Lancer la mise à jour » du widget du tableau de bord.</p>
 <ol start="0">
-<li><strong>Accès root par clé SSH (une fois par serveur)</strong>. Ubuntu refuse la connexion root par
+<li><strong>Accès root par clé SSH (une fois par serveur, facultatif)</strong>. Ubuntu refuse la connexion root par
 mot de passe (<code>PermitRootLogin without-password</code>). <code>install-server.sh</code> crée une clé SSH
 propre à CarboRewind (<code>deploy/carbonio-ssh.key</code>, root seulement, incluse dans la
 sauvegarde du serveur). La page affiche sa clé publique et la commande qui l&#39;ajoute à
 <code>/root/.ssh/authorized_keys</code> du serveur Carbonio. Rien d&#39;autre à changer dans SSH.</li>
 <li><strong>Choisir le serveur</strong> : l&#39;agent du serveur (principal ou secours), son adresse IP, et
-le mot de passe root seulement si la clé n&#39;est pas installée (laisser vide sinon). Cliquer <strong>Vérifier</strong>. CarboRewind se connecte une fois et affiche :<ul>
+le <strong>compte SSH</strong> :<ul>
+<li><code>root</code> avec la clé SSH de CarboRewind (laisser le mot de passe vide) ou son mot de passe ;</li>
+<li>ou un compte qui a sudo, par exemple <strong>hb86</strong>, avec <strong>son</strong> mot de passe. La
+connexion root reste fermée (<code>PermitRootLogin without-password</code> inchangé). Chaque
+commande passe par <code>sudo -k -S</code>. Le mot de passe est donné à sudo sur l&#39;entrée
+standard, jamais sur une ligne de commande. Le compte retenu est mémorisé dans le
+navigateur. Cliquer <strong>Vérifier</strong>. CarboRewind se connecte une fois et affiche :</li>
 <li>l&#39;empreinte de la clé SSH du serveur, à confirmer ;</li>
 <li>la version de Carbonio et les paquets à mettre à jour (après <code>apt update</code>) ;</li>
 <li>l&#39;espace libre et la version de l&#39;agent ;</li>

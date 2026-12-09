@@ -2505,11 +2505,13 @@ export const resources = {
         procedure: "Procédure détaillée",
         serverTitle: "Serveur Carbonio",
         serverHelp:
-          "Adresse IP du serveur. Connexion root par la clé SSH de CarboRewind (conseillé) ou par mot de passe, gardé chiffré jusqu'au départ puis seulement en mémoire. Commencez par le serveur de secours : c'est la répétition.",
+          "Adresse IP du serveur et compte SSH : root (clé SSH de CarboRewind ou mot de passe), ou un compte qui a sudo, comme hb86, avec son mot de passe. Le mot de passe est gardé chiffré jusqu'au départ, puis seulement en mémoire. Commencez par le serveur de secours : c'est la répétition.",
         agent: "Agent de ce serveur",
         ip: "Adresse IP",
         port: "Port SSH",
         password: "Mot de passe root (vide : clé SSH de CarboRewind)",
+        username: "Compte SSH",
+        passwordOf: "Mot de passe de {{user}} (pour sudo)",
         test: "Vérifier",
         keyTitle: "Clé SSH de CarboRewind (connexion root sans mot de passe)",
         keyHelp:
@@ -5194,11 +5196,13 @@ export const resources = {
         procedure: "Detailed procedure",
         serverTitle: "Carbonio server",
         serverHelp:
-          "IP address of the server. Root login with the SSH key of CarboRewind (recommended) or a password, kept encrypted until the start then in memory only. Start with the standby server: it is the rehearsal.",
+          "IP address of the server and SSH account: root (SSH key of CarboRewind or password), or an account with sudo, such as hb86, with its password. The password is kept encrypted until the start, then in memory only. Start with the standby server: it is the rehearsal.",
         agent: "Agent of this server",
         ip: "IP address",
         port: "SSH port",
         password: "Root password (empty: SSH key of CarboRewind)",
+        username: "SSH account",
+        passwordOf: "Password of {{user}} (for sudo)",
         test: "Check",
         keyTitle: "SSH key of CarboRewind (root login without password)",
         keyHelp:

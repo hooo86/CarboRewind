@@ -69,10 +69,12 @@ class FakeServer:
         self.version = "Carbonio Release 26.9.2"
         self.connections = 0
         self.passwords: list[str] = []
+        self.users: list[str] = []
 
     def connect(self, ip: str, port: int, username: str, password: str, fp: str) -> FakeServer:
-        assert (username, fp) == ("root", FINGERPRINT) and password in (ROOT_PW, "")
+        assert fp == FINGERPRINT and password in (ROOT_PW, "")
         self.passwords.append(password)
+        self.users.append(username)
         self.connections += 1
         return self
 
@@ -300,3 +302,109 @@ def test_update_with_the_ssh_key_of_carborewind(
     (settings.server_state_dir / "carbonio-ssh.key").unlink()
     r = api.post("/api/carbonio-upgrade/start", json=body, headers=h)
     assert r.status_code == 422 and "SSH key" in r.json()["detail"]
+
+
+def test_update_with_a_sudo_account(env: dict[str, Any], engine: Engine, migrated: str) -> None:
+    """hb86 + its password: every command goes through sudo, root SSH stays closed."""
+    api, settings = env["api"], env["settings"]
+    h = login(api, engine)
+    body = {
+        "ip": "192.168.8.40",
+        "username": "hb86",
+        "fingerprint": FINGERPRINT,
+        "snapshot_taken": True,
+        "reboot": False,
+        "custom": False,
+    }
+    r = api.post("/api/carbonio-upgrade/start", json=body, headers=h)
+    assert r.status_code == 422 and "sudo" in r.json()["detail"]  # no password
+    bad = api.post(
+        "/api/carbonio-upgrade/start",
+        json={**body, "username": "hb86; reboot", "password": ROOT_PW},
+        headers=h,
+    )
+    assert bad.status_code == 422
+    r = api.post("/api/carbonio-upgrade/start", json={**body, "password": ROOT_PW}, headers=h)
+    assert r.status_code == 202 and r.json()["state"]["target"]["username"] == "hb86"
+    server = FakeServer()
+    _run(settings, server, migrated)
+    state = api.get("/api/carbonio-upgrade", headers=h).json()["state"]
+    assert state["status"] == "done", state.get("error")
+    assert set(server.users) == {"hb86"} and set(server.passwords) == {ROOT_PW}
+    api.post("/api/carbonio-upgrade/finish", headers=h)
+
+
+class FakeChannel:
+    def __init__(self, chunks: list[bytes]) -> None:
+        self.chunks = chunks
+        self.command = ""
+        self.sent: list[bytes] = []
+
+    def get_pty(self, **_: Any) -> None:
+        pass
+
+    def exec_command(self, command: str) -> None:
+        self.command = command
+
+    def sendall(self, data: bytes) -> None:
+        self.sent.append(data)
+
+    def recv_ready(self) -> bool:
+        return bool(self.chunks)
+
+    def recv(self, _: int) -> bytes:
+        return self.chunks.pop(0)
+
+    def exit_status_ready(self) -> bool:
+        return not self.chunks
+
+    def recv_exit_status(self) -> int:
+        return 0
+
+    def close(self) -> None:
+        pass
+
+
+class FakeTransport:
+    def __init__(self, channel: FakeChannel) -> None:
+        self.channel = channel
+
+    def open_session(self) -> FakeChannel:
+        return self.channel
+
+
+class FakeClient:
+    def __init__(self, channel: FakeChannel) -> None:
+        self.transport = FakeTransport(channel)
+
+    def get_transport(self) -> FakeTransport:
+        return self.transport
+
+
+def _remote(username: str, channel: FakeChannel) -> carbonio_upgrade.UpgradeRemote:
+    remote = object.__new__(carbonio_upgrade.UpgradeRemote)
+    remote.username = username
+    remote._password = ROOT_PW
+    remote.client = FakeClient(channel)  # type: ignore[assignment]
+    return remote
+
+
+def test_pending_setups_in_a_terminal() -> None:
+    prompt = re.compile(r"(password|passphrase|secret|key)[^\n]*[:?]\s*$", re.I)
+    chunks = [b"Running carbonio-mesh setup\r\n", b"Insert the cluster credential password: "]
+    chunks += [b"\r\nThere are no pending-setups to run\r\n"]
+    seen: list[str] = []
+    channel = FakeChannel(list(chunks))
+    code, out = _remote("hb86", channel).run_pty(
+        "pending-setups -a", MESH_PW, prompt=prompt, on_line=seen.append
+    )
+    assert code == 0 and "no pending-setups" in out
+    assert channel.command == "sudo -k -S -p '' pending-setups -a"
+    # The sudo password first, then the cluster password at the prompt; none on a command line.
+    assert channel.sent == [f"{ROOT_PW}\n".encode(), f"{MESH_PW}\n".encode()]
+    assert MESH_PW not in channel.command and ROOT_PW not in channel.command
+    assert any(line.endswith("********") for line in seen)
+    channel = FakeChannel(list(chunks))
+    _remote("root", channel).run_pty("pending-setups -a", MESH_PW, prompt=prompt)
+    assert channel.command == "pending-setups -a"
+    assert channel.sent == [f"{MESH_PW}\n".encode()]
