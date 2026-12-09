@@ -6,6 +6,9 @@ Read incrementally from ``/var/log/carbonio.log`` (or ``zimbra.log`` / ``mail.lo
   from=<sender>, size=…, nrcpt=N``. A message counts once per sender and Message-ID, so the
   copy re-injected by the content filter (same Message-ID, new queue id) is not counted
   twice. Only senders that are local accounts (or their aliases) are kept;
+* **received** — ``postfix/lmtp: <qid>: to=<rcpt>, … status=sent``: one delivery into a
+  local mailbox, with the size from the ``qmgr`` line of the same queue id. With the bytes
+  sent, this is what makes the mail store grow (storage forecast);
 * **spam received** — ``amavis: … Blocked|Passed SPAM|SPAMMY {…Inbound…}, [ip] <sender> ->
   <rcpt>,…``: one per local recipient, and the sender with its client IP addresses;
 * **spam sent** — the same with ``ORIGINATING`` / ``…Outbound…``: spam submitted by a local
@@ -40,7 +43,9 @@ _CLEANUP = re.compile(r"postfix/cleanup\[\d+\]: ([0-9A-Za-z]+): message-id=<?([^
 _SMTPD_AUTH = re.compile(
     r"postfix/(?:[\w-]+/)?smtpd\[\d+\]: ([0-9A-Za-z]+): client=(\S+?),.*\bsasl_username=([^,\s]+)"
 )
-_QMGR = re.compile(r"postfix/qmgr\[\d+\]: ([0-9A-Za-z]+): from=<([^>]*)>, size=\d+, nrcpt=(\d+)")
+_QMGR = re.compile(r"postfix/qmgr\[\d+\]: ([0-9A-Za-z]+): from=<([^>]*)>, size=(\d+), nrcpt=(\d+)")
+# Delivery into the Carbonio mailbox (LMTP, port 7025).
+_LMTP = re.compile(r"postfix/lmtp\[\d+\]: ([0-9A-Za-z]+): to=<([^>]*)>,.*\bstatus=sent\b")
 _AMAVIS = re.compile(
     r"amavis\[\d+\]: \([^)]*\) (?:Passed|Blocked) (SPAM|SPAMMY)\b[^{]*\{([^}]*)\},?(?P<rest>.*)"
 )
@@ -96,7 +101,9 @@ def hour_of(stamp: datetime) -> str:
 
 @dataclass
 class Bucket:
-    sent: dict[str, list[int]] = field(default_factory=dict)  # email -> [messages, recipients]
+    # email -> [messages, recipients, bytes]
+    sent: dict[str, list[int]] = field(default_factory=dict)
+    received: dict[str, list[int]] = field(default_factory=dict)  # email -> [messages, bytes]
     spam_in: dict[str, int] = field(default_factory=dict)  # local recipient -> count
     spam_out: dict[str, int] = field(default_factory=dict)  # local sender -> count
     spam_senders: dict[str, dict[str, Any]] = field(default_factory=dict)  # -> {count, ips}
@@ -107,6 +114,7 @@ class Bucket:
     def to_json(self) -> dict[str, Any]:
         return {
             "sent": self.sent,
+            "received": self.received,
             "spam_in": self.spam_in,
             "spam_out": self.spam_out,
             "spam_senders": self.spam_senders,
@@ -116,7 +124,8 @@ class Bucket:
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> Bucket:
         return cls(
-            sent={k: list(v) for k, v in data.get("sent", {}).items()},
+            sent={k: [*v, 0, 0, 0][:3] for k, v in data.get("sent", {}).items()},
+            received={k: list(v) for k, v in data.get("received", {}).items()},
             spam_in=dict(data.get("spam_in", {})),
             spam_out=dict(data.get("spam_out", {})),
             spam_senders=dict(data.get("spam_senders", {})),
@@ -135,6 +144,7 @@ class Aggregator:
         self.dirty: set[str] = set()
         self._message_ids: OrderedDict[str, str] = OrderedDict()
         self._client_ips: OrderedDict[str, str] = OrderedDict()  # queue id -> client IP
+        self._sizes: OrderedDict[str, int] = OrderedDict()  # queue id -> message size
 
     def _bucket(self, hour: str) -> Bucket:
         self.dirty.add(hour)
@@ -156,13 +166,26 @@ class Aggregator:
                 self._message_ids.popitem(last=False)
             return
         m_q = _QMGR.search(line)
-        m_a = None if m_q else _AMAVIS.search(line)
-        if m_q is None and m_a is None:
+        if m_q is not None:
+            self._sizes[m_q.group(1)] = int(m_q.group(3))
+            if len(self._sizes) > MAX_QUEUE_IDS:
+                self._sizes.popitem(last=False)
+        m_l = None if m_q else _LMTP.search(line)
+        m_a = None if m_q or m_l else _AMAVIS.search(line)
+        if m_q is None and m_l is None and m_a is None:
             return
         stamp = parse_time(line, now or datetime.now(UTC), self.tz)
         if stamp is None:
             return
         hour = hour_of(stamp)
+        if m_l is not None:
+            rcpt = self.local.get(m_l.group(2).lower())
+            if rcpt is None:
+                return
+            got = self._bucket(hour).received.setdefault(rcpt, [0, 0])
+            got[0] += 1
+            got[1] += self._sizes.get(m_l.group(1), 0)
+            return
         if m_q is not None:
             sender = self.local.get(m_q.group(2).lower())
             if sender is None:
@@ -173,9 +196,10 @@ class Aggregator:
             if key in bucket.seen:
                 return  # re-injected by the content filter
             bucket.seen.add(key)
-            counts = bucket.sent.setdefault(sender, [0, 0])
+            counts = bucket.sent.setdefault(sender, [0, 0, 0])
             counts[0] += 1
-            counts[1] += int(m_q.group(3))
+            counts[1] += int(m_q.group(4))
+            counts[2] += int(m_q.group(3))
             ip = self._client_ips.pop(m_q.group(1), None)
             if ip:
                 per_ip = bucket.sent_ips.setdefault(sender, {})

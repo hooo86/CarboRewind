@@ -90,6 +90,23 @@ def test_forecast() -> None:
     assert forecast(flat)["days_until_full"] is None
     assert forecast([])["days_until_full"] is None
     assert forecast(points[:1])["growth_per_day"] is None
+    assert result["basis"] == "trend"
+
+
+def test_forecast_ignores_bulk_copies_and_uses_the_mail_volume() -> None:
+    t0 = datetime(2026, 11, 1, 12, tzinfo=UTC)
+    # +1 GiB a day, but 300 GiB copied onto the standby on day 3 (replication).
+    used = [10, 11, 312, 313, 314, 315, 316]
+    points = [(t0 + timedelta(days=d), 500 * GIB, (500 - u) * GIB) for d, u in enumerate(used)]
+    trend = forecast(points)
+    assert trend["growth_per_day"] == pytest.approx(GIB, rel=0.01)
+    assert trend["days_until_full"] == pytest.approx(184, abs=0.1)
+    # Mail received and sent: 2 GiB a day.
+    mail = forecast(points, 2 * GIB)
+    assert mail["basis"] == "mail" and mail["growth_per_day"] == 2 * GIB
+    assert mail["days_until_full"] == pytest.approx(92, abs=0.1)
+    assert mail["trend_per_day"] == pytest.approx(GIB, rel=0.01)
+    assert forecast(points, 0)["days_until_full"] is None
 
 
 def test_overview_storage_risk_and_replica(api: TestClient, engine: Engine, migrated: str) -> None:
@@ -1015,3 +1032,80 @@ def test_carbonio_disk_and_logs_alert(api: TestClient, engine: Engine) -> None:
     assert mine == []
     body.update(server_disk_alert_percent=85, server_log_alert_gb=20)
     assert api.put("/api/monitoring/settings", json=body, headers=h).status_code == 200
+
+
+def test_replication_does_not_raise_the_storage_alert(
+    api: TestClient, engine: Engine, migrated: str
+) -> None:
+    from .test_scheduler import run_tick
+
+    h = login(api, engine)
+    standby = enroll(api, h)
+    tag = uuid.uuid4().hex[:6]
+    box = f"ana@m{tag}.test"
+    now = datetime.now(UTC)
+    hour = now.replace(minute=0, second=0, microsecond=0)
+    # The agent reports the sizes: 3 days of mail, 3 GiB received and sent in all.
+    report = {
+        "hours": [
+            {
+                "hour": (hour - timedelta(days=3)).isoformat(),
+                "sent": {box: [10, 12, GIB]},
+                "received": {box: [40, GIB]},
+            },
+            {"hour": hour.isoformat(), "sent": {box: [1, 1, 0]}, "received": {box: [5, GIB]}},
+        ]
+    }
+    assert standby.post("/mail-stats", report).status_code == 200
+    try:
+        with Session(engine) as s, s.begin():
+            row = s.get(MailStat, (hour - timedelta(days=3), box))
+            assert row is not None
+            assert (row.sent_bytes, row.received_messages, row.received_bytes) == (GIB, 40, GIB)
+            agent_id = uuid.UUID(standby.id)
+            s.execute(update(Agent).where(Agent.id == agent_id).values(role="standby"))
+            # 400 GiB copied in 2 days by the replication, 90 GiB left.
+            for d, used in enumerate([10, 210, 410, 410]):
+                s.add(
+                    StorageSample(
+                        hour=hour - timedelta(days=3 - d),
+                        agent_id=agent_id,
+                        target="server",
+                        total_bytes=500 * GIB,
+                        free_bytes=(500 - used) * GIB,
+                    )
+                )
+        ov = api.get("/api/monitoring/overview").json()
+        volume = ov["mail_volume"]
+        assert volume["received_messages"] >= 45 and volume["per_month"] >= GIB
+        mine = next(
+            x for x in ov["storage"] if x["target"] == "server" and x["free_bytes"] == 90 * GIB
+        )
+        assert mine["basis"] == "mail" and mine["days_until_full"] > 14
+        assert mine["trend_per_day"] > 0
+        run_tick(migrated, now, retention=True)
+        with Session(engine) as s:
+            bodies = [
+                n.body
+                for n in s.scalars(select(Notification).where(Notification.event == "storage_full"))
+                if mine["agent"] in n.body
+            ]
+        assert bodies == []
+        # Real consumption: 1 GiB a day with 5 GiB left, the alert says what it is based on.
+        with Session(engine) as s, s.begin():
+            s.execute(
+                update(StorageSample)
+                .where(StorageSample.agent_id == agent_id, StorageSample.hour == hour)
+                .values(free_bytes=5 * GIB)
+            )
+        run_tick(migrated, now, retention=True)
+        with Session(engine) as s:
+            bodies = [
+                n.body
+                for n in s.scalars(select(Notification).where(Notification.event == "storage_full"))
+                if mine["agent"] in n.body
+            ]
+        assert bodies and "56 messages" in bodies[0] and "{" not in bodies[0]
+    finally:
+        with Session(engine) as s, s.begin():
+            s.execute(delete(MailStat).where(MailStat.email == box))

@@ -333,8 +333,9 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "storage_full": "[CarboRewind] Stockage plein dans {days} jours ({target})",
         "storage_full_body": (
-            "Au rythme actuel, le stockage {target} de l'agent {agent} sera plein dans environ "
-            "{days} jours. Agrandissez-le ou réduisez la rétention.\n"
+            "Le stockage {target} de l'agent {agent} sera plein dans environ {days} jours : "
+            "{free} libres, consommation estimée {rate} par jour.\nBase du calcul : {basis}.\n"
+            "Agrandissez-le ou réduisez la rétention.\n"
         ),
         "server_disk": "[CarboRewind] Disque de {agent} rempli à {pct} %",
         "server_disk_body": (
@@ -474,6 +475,15 @@ TEXTS: dict[str, dict[str, str]] = {
         "action.alert_cap": "alerte seulement (trop de verrouillages automatiques dans l'heure)",
         "target.primary": "la copie 1 (dépôt)",
         "target.replica": "la copie 2 (deuxième NAS)",
+        "target.server": "disque du serveur Carbonio",
+        "basis.mail": (
+            "le courrier reçu et envoyé par {mailboxes} boîte(s) sur {period} jours ({messages} "
+            "messages, {volume}) ; la réplication et la migration ne comptent pas"
+        ),
+        "basis.trend": (
+            "la croissance médiane du disque par jour, les jours de copie massive (réplication, "
+            "migration) écartés ; l'agent ne mesure pas encore la taille des messages"
+        ),
         "test": "[CarboRewind] E-mail de test",
         "test_body": "Les notifications de CarboRewind fonctionnent.\n",
         "never": "jamais",
@@ -553,8 +563,9 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "storage_full": "[CarboRewind] Storage full in {days} days ({target})",
         "storage_full_body": (
-            "At the current rate, the {target} storage of agent {agent} will be full in about "
-            "{days} days. Enlarge it or reduce the retention.\n"
+            "The {target} storage of agent {agent} will be full in about {days} days: {free} "
+            "free, estimated consumption {rate} per day.\nBasis: {basis}.\n"
+            "Enlarge it or reduce the retention.\n"
         ),
         "server_disk": "[CarboRewind] {agent} disk {pct}% full",
         "server_disk_body": (
@@ -686,6 +697,15 @@ TEXTS: dict[str, dict[str, str]] = {
         "action.alert_cap": "alert only (too many automatic locks in the hour)",
         "target.primary": "copy 1 (repository)",
         "target.replica": "copy 2 (second NAS)",
+        "target.server": "Carbonio server disk",
+        "basis.mail": (
+            "the mail received and sent by {mailboxes} mailbox(es) over {period} days "
+            "({messages} messages, {volume}); replication and migration do not count"
+        ),
+        "basis.trend": (
+            "the median daily growth of the disk, bulk-copy days (replication, migration) "
+            "left out; the agent does not measure message sizes yet"
+        ),
         "test": "[CarboRewind] Test e-mail",
         "test_body": "CarboRewind notifications work.\n",
         "never": "never",
@@ -716,9 +736,11 @@ async def notify(db: AsyncSession, event: str, dedup_key: str | None = None, **v
         return False
     texts = TEXTS.get(cfg.language, TEXTS["fr"])
     safe = {k: _one_line(v) if k != "list" else str(v) for k, v in values.items()}
-    for key in ("metric", "action", "target", "mode"):  # codes with a translated label
+    for key in ("metric", "action", "target", "mode", "basis"):  # codes with a translated label
         if f"{key}.{safe.get(key)}" in texts:
             safe[key] = texts[f"{key}.{safe[key]}"]
+    if "basis" in values:  # the label quotes the figures it is based on
+        safe["basis"] = safe["basis"].format(**safe)
     queued = False
     for channel, recipients in channels:
         dedup: str | None = (

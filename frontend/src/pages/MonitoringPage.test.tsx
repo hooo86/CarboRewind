@@ -38,6 +38,8 @@ const overview: MonitoringOverview = {
       used_bytes: 80 * GIB,
       days_until_full: 8.4,
       growth_per_day: 2 * GIB,
+      trend_per_day: 40 * GIB,
+      basis: "mail",
       points: [
         { at: iso(now - 86400000), used_bytes: 78 * GIB },
         { at: iso(now), used_bytes: 80 * GIB },
@@ -54,6 +56,16 @@ const overview: MonitoringOverview = {
       points: [{ at: iso(now), used_bytes: 50 * GIB }],
     },
   ],
+  mail_volume: {
+    days: 30,
+    mailboxes: 12,
+    sent_messages: 300,
+    sent_bytes: 20 * GIB,
+    received_messages: 900,
+    received_bytes: 40 * GIB,
+    per_day: 2 * GIB,
+    per_month: 60 * GIB,
+  },
   at_risk: {
     never: {
       count: 2,
@@ -159,6 +171,11 @@ describe("monitoring page", () => {
     expect(within(tiles).getByText("3 d")).toBeInTheDocument(); // copy 2 lag
     expect(screen.getByText(/full in about 8 days/)).toBeInTheDocument();
     expect(screen.getByText(/no growth measured/)).toBeInTheDocument();
+    expect(screen.getByText(/of mail per day/)).toBeInTheDocument();
+    expect(screen.getByText(/disk: \+40 GB per day/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/12 mailbox\(es\) over 30 days: 1200 messages, 60 GB/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Not enough measurements/)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /Copy 1/ })).toBeInTheDocument();
     const never = screen.getByRole("link", { name: "2" });

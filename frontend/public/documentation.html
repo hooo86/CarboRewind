@@ -2254,8 +2254,8 @@ l&#39;alerte « job en échec ».</p>
 </tr>
 </thead>
 <tbody><tr>
-<td><strong>Stockage</strong> (copie 1 et copie 2)</td>
-<td>espace utilisé sur 30 jours (une mesure par heure, envoyée par l&#39;agent), croissance par jour, <strong>prévision de saturation</strong> (droite des moindres carrés sur l&#39;espace utilisé)</td>
+<td><strong>Stockage</strong> (copie 1, copie 2, disque du serveur Carbonio)</td>
+<td>espace utilisé sur 30 jours (une mesure par heure, envoyée par l&#39;agent), consommation par jour, <strong>prévision de saturation</strong> (voir <a href="#monitoring--prévision-de-saturation">ci-dessous</a>)</td>
 <td>« Stockage plein dans moins de 14 jours », une fois par jour</td>
 </tr>
 <tr>
@@ -2291,6 +2291,20 @@ l&#39;alerte « job en échec ».</p>
 </tbody></table>
 <p>Réglages : <strong>Supervision → Réglages de la supervision</strong> (seuils, seuil des boîtes presque pleines, planification cron, part des fichiers
 vérifiés, fuseau). Une vérification complète relit tout le dépôt : à réserver à une plage creuse.</p>
+<h3 id="monitoring--prevision-de-saturation">Prévision de saturation</h3>
+<p>Une réplication vers la VM de secours, une migration IMAP ou une première sauvegarde complète remplissent le disque en quelques heures. Ce n&#39;est pas la consommation normale : la prévision ne doit pas en conclure que le disque sera plein dans deux jours.</p>
+<p>La consommation est donc calculée sur <strong>le courrier reçu et envoyé par les boîtes sur 30 jours</strong> :</p>
+<ul>
+<li>l&#39;agent lit le journal du MTA (<code>/var/log/carbonio.log</code>) ;</li>
+<li>un message <strong>reçu</strong> compte quand il est déposé dans une boîte locale (ligne <code>postfix/lmtp … status=sent</code>). Sa taille vient de la ligne <code>qmgr</code> du même message. Un message adressé à trois boîtes compte trois fois ;</li>
+<li>un message <strong>envoyé</strong> compte une fois, pour la copie dans « Envoyés » ;</li>
+<li>consommation par jour = (octets reçus + octets envoyés) ÷ nombre de jours mesurés (30 au plus) ;</li>
+<li>jours avant saturation = espace libre ÷ consommation par jour.</li>
+</ul>
+<p>Le chiffre est volontairement prudent : la compression et la déduplication du dépôt, ou les suppressions faites par les utilisateurs, ne sont pas retirées.</p>
+<p>La carte Stockage du tableau de bord rappelle la base du calcul : nombre de boîtes, de messages et volume sur la période, et l&#39;estimation par mois. Chaque disque affiche aussi sa croissance réelle (« disque : +… par jour, copies comprises »), pour information.</p>
+<p>Il faut au moins une journée de mesures. Avant, ou si l&#39;agent est d&#39;une version qui ne mesure pas les tailles, la prévision prend la <strong>croissance médiane du disque par jour</strong>. La médiane écarte les quelques jours de copie massive.</p>
+<p>L&#39;alerte « Stockage plein » indique l&#39;espace libre, la consommation estimée et sa base.</p>
 <h3 id="monitoring--services-carbonio-et-file-d-39-attente">Services Carbonio et file d&#39;attente</h3>
 <p>Un fil de l&#39;agent relève chaque minute, sur le serveur Carbonio :</p>
 <ul>
@@ -2456,7 +2470,7 @@ Prometheus).</li>
 </tr>
 <tr>
 <td><code>carborewind_storage_total_bytes</code>, <code>_free_bytes</code>, <code>_days_until_full</code></td>
-<td><code>agent</code>, <code>target</code> = primary, replica</td>
+<td><code>agent</code>, <code>target</code> = primary, replica, server</td>
 </tr>
 <tr>
 <td><code>carborewind_replica_lag_seconds</code></td>

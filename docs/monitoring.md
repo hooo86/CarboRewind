@@ -6,7 +6,7 @@ Menu **Supervision** (super-administrateurs) et métriques Prometheus.
 
 | Sujet | Détail | Alerte e-mail |
 |---|---|---|
-| **Stockage** (copie 1 et copie 2) | espace utilisé sur 30 jours (une mesure par heure, envoyée par l'agent), croissance par jour, **prévision de saturation** (droite des moindres carrés sur l'espace utilisé) | « Stockage plein dans moins de 14 jours », une fois par jour |
+| **Stockage** (copie 1, copie 2, disque du serveur Carbonio) | espace utilisé sur 30 jours (une mesure par heure, envoyée par l'agent), consommation par jour, **prévision de saturation** (voir [ci-dessous](#prévision-de-saturation)) | « Stockage plein dans moins de 14 jours », une fois par jour |
 | **Comptes à risque** | jamais sauvegardés ; sans sauvegarde réussie depuis N heures (24 par défaut) ; dernière sauvegarde en échec ; dernière sauvegarde partielle ; couverts par aucune politique active. Chaque chiffre ouvre la liste des comptes filtrée | (résumé quotidien existant) |
 | **Retard de la copie 2** | dernière mise à jour réussie, retard quand des sauvegardes ou purges ont eu lieu depuis | « Copie 2 en retard » au-delà de N heures (24 par défaut), une fois par jour |
 | **Intégrité** | job `verify` planifié (par défaut le dimanche à 3 h 30) qui déchiffre et authentifie un échantillon des fichiers (10 % par défaut, un échantillon différent à chaque fois) de la copie 1 puis de la copie 2 ; vérification complète à la demande | « Corruption détectée » |
@@ -16,6 +16,27 @@ Menu **Supervision** (super-administrateurs) et métriques Prometheus.
 
 Réglages : **Supervision → Réglages de la supervision** (seuils, seuil des boîtes presque pleines, planification cron, part des fichiers
 vérifiés, fuseau). Une vérification complète relit tout le dépôt : à réserver à une plage creuse.
+
+
+## Prévision de saturation
+
+Une réplication vers la VM de secours, une migration IMAP ou une première sauvegarde complète remplissent le disque en quelques heures. Ce n'est pas la consommation normale : la prévision ne doit pas en conclure que le disque sera plein dans deux jours.
+
+La consommation est donc calculée sur **le courrier reçu et envoyé par les boîtes sur 30 jours** :
+
+- l'agent lit le journal du MTA (`/var/log/carbonio.log`) ;
+- un message **reçu** compte quand il est déposé dans une boîte locale (ligne `postfix/lmtp … status=sent`). Sa taille vient de la ligne `qmgr` du même message. Un message adressé à trois boîtes compte trois fois ;
+- un message **envoyé** compte une fois, pour la copie dans « Envoyés » ;
+- consommation par jour = (octets reçus + octets envoyés) ÷ nombre de jours mesurés (30 au plus) ;
+- jours avant saturation = espace libre ÷ consommation par jour.
+
+Le chiffre est volontairement prudent : la compression et la déduplication du dépôt, ou les suppressions faites par les utilisateurs, ne sont pas retirées.
+
+La carte Stockage du tableau de bord rappelle la base du calcul : nombre de boîtes, de messages et volume sur la période, et l'estimation par mois. Chaque disque affiche aussi sa croissance réelle (« disque : +… par jour, copies comprises »), pour information.
+
+Il faut au moins une journée de mesures. Avant, ou si l'agent est d'une version qui ne mesure pas les tailles, la prévision prend la **croissance médiane du disque par jour**. La médiane écarte les quelques jours de copie massive.
+
+L'alerte « Stockage plein » indique l'espace libre, la consommation estimée et sa base.
 
 ## Services Carbonio et file d'attente
 
@@ -155,7 +176,7 @@ Métriques principales (jauges, sans libellé par compte) :
 | `carborewind_accounts_at_risk` | `reason` = never, stale, failed, partial, no_policy |
 | `carborewind_oldest_backup_age_seconds` | |
 | `carborewind_jobs`, `carborewind_jobs_failed_24h` | `kind`, `status` |
-| `carborewind_storage_total_bytes`, `_free_bytes`, `_days_until_full` | `agent`, `target` = primary, replica |
+| `carborewind_storage_total_bytes`, `_free_bytes`, `_days_until_full` | `agent`, `target` = primary, replica, server |
 | `carborewind_replica_lag_seconds` | |
 | `carborewind_integrity_last_check_timestamp_seconds`, `carborewind_integrity_corrupted_files` | `target` |
 | `carborewind_agent_last_seen_seconds`, `carborewind_agent_certificate_expiry_seconds` | `agent` |

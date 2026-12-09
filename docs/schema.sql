@@ -957,4 +957,14 @@ ALTER TABLE org_units ADD COLUMN contact JSONB DEFAULT '{}'::jsonb NOT NULL;
 
 UPDATE alembic_version SET version_num='0033' WHERE alembic_version.version_num = '0032';
 
+-- Running upgrade 0033 -> 0034
+
+ALTER TABLE mail_stats ADD COLUMN sent_bytes BIGINT DEFAULT 0 NOT NULL;
+
+ALTER TABLE mail_stats ADD COLUMN received_messages INTEGER DEFAULT 0 NOT NULL;
+
+ALTER TABLE mail_stats ADD COLUMN received_bytes BIGINT DEFAULT 0 NOT NULL;
+
+UPDATE alembic_version SET version_num='0034' WHERE alembic_version.version_num = '0033';
+
 COMMIT;

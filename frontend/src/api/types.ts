@@ -968,7 +968,22 @@ export interface StorageSeries {
   used_bytes: number;
   days_until_full: number | null;
   growth_per_day: number | null;
+  /** Median daily growth of the disk, replication and migration days left out. */
+  trend_per_day?: number | null;
+  /** What the forecast is based on: mail received and sent, or the disk trend. */
+  basis?: "mail" | "trend" | null;
   points: { at: string; used_bytes: number }[];
+}
+
+export interface MailVolume {
+  days: number;
+  mailboxes: number;
+  sent_messages: number;
+  sent_bytes: number;
+  received_messages: number;
+  received_bytes: number;
+  per_day: number;
+  per_month: number;
 }
 
 export interface RiskCategory {
@@ -995,6 +1010,7 @@ export interface IntegrityCheck {
 export interface MonitoringOverview {
   settings: MonitoringSettings;
   storage: StorageSeries[];
+  mail_volume?: MailVolume | null;
   at_risk: Record<string, RiskCategory>;
   replica: {
     last_success_at: string | null;

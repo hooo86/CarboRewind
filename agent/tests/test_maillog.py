@@ -109,8 +109,8 @@ def test_counts_sent_mail_and_spam() -> None:
         agg.feed(line, NOW)
     ten = agg.buckets["2026-11-19T10:00:00+00:00"]
     eleven = agg.buckets["2026-11-19T11:00:00+00:00"]
-    assert ten.sent == {"ana@lnhc.dz": [2, 4], "ben@lnhc.dz": [1, 40]}
-    assert eleven.sent == {"ana@lnhc.dz": [1, 2]}
+    assert ten.sent == {"ana@lnhc.dz": [2, 4, 4096], "ben@lnhc.dz": [1, 40, 10]}
+    assert eleven.sent == {"ana@lnhc.dz": [1, 2, 2048]}
     # The SPAMMY line (to the alias) is stamped 11:05+01:00, i.e. 10:05 UTC.
     assert ten.spam_in == {"ana@lnhc.dz": 2, "ben@lnhc.dz": 1}
     assert ten.spam_out == {"ben@lnhc.dz": 1}
@@ -200,7 +200,7 @@ def test_state_round_trip(tmp_path: Path) -> None:
     reader2, agg2 = LogReader(log), Aggregator(LOCAL, UTC)
     load_state(state, reader2, agg2)
     assert reader2.offset == reader.offset and reader2.read_new() == []
-    assert agg2.buckets["2026-11-19T10:00:00+00:00"].sent == {"ana@lnhc.dz": [1, 2]}
+    assert agg2.buckets["2026-11-19T10:00:00+00:00"].sent == {"ana@lnhc.dz": [1, 2, 2048]}
     assert agg2.dirty == agg.dirty
     load_state(tmp_path / "missing.json", LogReader(log), Aggregator())  # no crash
 
@@ -252,7 +252,7 @@ def test_monitor_sends_counters_and_locks(setup: tuple[Any, ...]) -> None:
     assert out == {"lines": 3, "actions": 0}
     path, body = server.calls[-1]
     assert path == "/mail-stats" and body["log"] == str(log)
-    assert body["hours"][0]["sent"] == {"ana@lnhc.dz": [1, 5]}
+    assert body["hours"][0]["sent"] == {"ana@lnhc.dz": [1, 5, 2048]}
     # Nothing new: an empty report still fetches pending actions.
     ben = next(m for m in fake.mailboxes.values() if m.name == "ben@lnhc.dz")
     server.actions = [
@@ -398,7 +398,7 @@ def test_monitor_keeps_counters_when_the_server_is_down(setup: tuple[Any, ...]) 
     assert monitor.agg.dirty  # not lost: sent again once the server answers
     server.down = False
     monitor.tick()
-    assert server.calls[-1][1]["hours"][0]["sent"] == {"ana@lnhc.dz": [1, 1]}
+    assert server.calls[-1][1]["hours"][0]["sent"] == {"ana@lnhc.dz": [1, 1, 2048]}
     assert not monitor.agg.dirty
 
 
@@ -445,7 +445,7 @@ def test_client_ip_of_authenticated_submissions() -> None:
     for line in lines:
         agg.feed(line, now)
     bucket = agg.payload()[0]
-    assert bucket["sent"]["ana@lnhc.dz"] == [3, 42]
+    assert bucket["sent"]["ana@lnhc.dz"] == [3, 42, 2700]
     assert bucket["sent_ips"] == {"ana@lnhc.dz": {"203.0.113.9": 1, "198.51.100.4": 1}}
 
 
@@ -547,3 +547,28 @@ def test_signature_html_first_and_managed_signatures(setup: tuple[Any, ...]) -> 
     assert done["/account-actions/m1/done"] == {"error": None, "note": "created"}
     long_id = next(k for k, v in ana.signatures.items() if v["name"] == "Longue")
     assert ana.prefs["zimbraPrefForwardReplySignatureId"] == long_id
+
+
+def test_counts_received_bytes_per_local_mailbox() -> None:
+    agg = Aggregator(LOCAL, tz=UTC)
+    lines = [
+        # From outside, two recipients: one local, one not.
+        "Nov 19 10:12:01 mail postfix/qmgr[13]: R1: from=<friend@ext.example>, size=5000, "
+        "nrcpt=2 (queue active)",
+        "Nov 19 10:12:02 mail postfix/lmtp[20]: R1: to=<contact@lnhc.dz>, orig_to=<x@lnhc.dz>, "
+        "relay=mail.lnhc.dz[10.0.0.1]:7025, delay=0.2, dsn=2.1.5, status=sent (250 2.1.5 OK)",
+        "Nov 19 10:12:02 mail postfix/lmtp[20]: R1: to=<nobody@ext.example>, "
+        "relay=mail.lnhc.dz[10.0.0.1]:7025, delay=0.2, dsn=2.1.5, status=sent (250 OK)",
+        # Deferred: not in the mailbox yet.
+        "Nov 19 10:13:00 mail postfix/qmgr[13]: R2: from=<friend@ext.example>, size=700, "
+        "nrcpt=1 (queue active)",
+        "Nov 19 10:13:01 mail postfix/lmtp[20]: R2: to=<ben@lnhc.dz>, relay=none, "
+        "delay=1, dsn=4.4.1, status=deferred (connect refused)",
+        "Nov 19 10:14:00 mail postfix/lmtp[20]: R3: to=<ben@lnhc.dz>, "
+        "relay=mail.lnhc.dz[10.0.0.1]:7025, dsn=2.1.5, status=sent (250 OK)",
+    ]
+    for line in lines:
+        agg.feed(line, NOW)
+    bucket = agg.buckets["2026-11-19T10:00:00+00:00"]
+    assert bucket.received == {"ana@lnhc.dz": [1, 5000], "ben@lnhc.dz": [1, 0]}
+    assert bucket.sent == {}

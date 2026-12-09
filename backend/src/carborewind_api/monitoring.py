@@ -19,6 +19,8 @@ from dataclasses import asdict, dataclass
 
 __all__ = ["asdict", "storage_settings"]
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
+from statistics import median
 from typing import Any
 
 from sqlalchemy import and_, exists, false, func, or_, select
@@ -36,6 +38,7 @@ from .db.models import (
     Job,
     JobKind,
     JobStatus,
+    MailStat,
     Policy,
     PolicyAccount,
     Snapshot,
@@ -484,29 +487,100 @@ async def record_storage(db: AsyncSession, agent: Agent, report: dict[str, Any])
         )
 
 
-def forecast(points: list[tuple[datetime, int, int]]) -> dict[str, Any]:
-    """Least squares on used bytes; ``points`` = (time, total, free), oldest first."""
+def _daily_rate(points: list[tuple[datetime, int, int]]) -> float | None:
+    """Median growth per day of the used bytes, from the last sample of each UTC day.
+
+    The median ignores the days of bulk copies (replication onto the standby, IMAP
+    migration, first full backup): they are not the regular consumption."""
+    last_of_day: dict[Any, tuple[datetime, int]] = {}
+    for at, total, free in points:
+        last_of_day[at.astimezone(UTC).date()] = (at, total - free)
+    days = [last_of_day[d] for d in sorted(last_of_day)]
+    rates = [
+        (u2 - u1) / ((t2 - t1).total_seconds() / 86400)
+        for (t1, u1), (t2, u2) in pairwise(days)
+        if t2 > t1
+    ]
+    return median(rates) if rates else None
+
+
+def forecast(
+    points: list[tuple[datetime, int, int]], mail_per_day: int | None = None
+) -> dict[str, Any]:
+    """When the space runs out; ``points`` = (time, total, free), oldest first.
+
+    ``mail_per_day``: bytes of mail received and sent per day (``mail_volume``). When known,
+    it is the consumption (basis ``mail``); otherwise the median daily growth of the disk
+    (basis ``trend``). A disk that grows because of a replication or a migration is shown
+    (``trend_per_day``) but does not make the forecast."""
+    out: dict[str, Any] = {
+        "days_until_full": None,
+        "growth_per_day": None,
+        "trend_per_day": None,
+        "basis": None,
+    }
     if not points:
-        return {"days_until_full": None, "growth_per_day": None}
-    t0 = points[0][0]
-    xs = [(t - t0).total_seconds() / 86400 for t, _, _ in points]
-    ys = [float(total - free) for _, total, free in points]
-    last_total, last_used = points[-1][1], ys[-1]
-    if len(points) < 2 or max(xs) - min(xs) < 1 / 24:
-        return {"days_until_full": None, "growth_per_day": None}
-    n = len(xs)
-    mx, my = sum(xs) / n, sum(ys) / n
-    var = sum((x - mx) ** 2 for x in xs)
-    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys, strict=True)) / var if var else 0.0
-    days = (last_total - last_used) / slope if slope > 0 else None
+        return out
+    trend = _daily_rate(points)
+    out["trend_per_day"] = int(trend) if trend is not None else None
+    if mail_per_day is not None:
+        rate: float | None = float(mail_per_day)
+        out["basis"] = "mail"
+    else:
+        rate = trend
+        out["basis"] = "trend" if trend is not None else None
+    if rate is None:
+        return out
+    free = points[-1][2]
+    out["growth_per_day"] = int(rate)
+    out["days_until_full"] = round(free / rate, 1) if rate > 0 else None
+    return out
+
+
+async def mail_volume(db: AsyncSession, days: int = TREND_DAYS) -> dict[str, Any] | None:
+    """Mail received (delivered into the mailboxes) and sent over the last ``days`` days.
+
+    None while the agent has not measured the sizes for at least a day (agents before
+    this version send no sizes)."""
+    now = datetime.now(UTC)
+    measured = or_(MailStat.sent_bytes > 0, MailStat.received_bytes > 0)
+    row = (
+        await db.execute(
+            select(
+                func.coalesce(func.sum(MailStat.sent_messages), 0),
+                func.coalesce(func.sum(MailStat.sent_bytes), 0),
+                func.coalesce(func.sum(MailStat.received_messages), 0),
+                func.coalesce(func.sum(MailStat.received_bytes), 0),
+                func.min(MailStat.hour).filter(measured),
+                func.count(func.distinct(MailStat.email)).filter(measured),
+            ).where(MailStat.hour >= now - timedelta(days=days))
+        )
+    ).one()
+    sent_messages, sent_bytes, received_messages, received_bytes, first, mailboxes = row
+    if first is None:
+        return None
+    period = min(float(days), (now - first).total_seconds() / 86400)
+    if period < 1:
+        return None
+    total = int(sent_bytes) + int(received_bytes)
     return {
-        "days_until_full": round(days, 1) if days is not None else None,
-        "growth_per_day": int(slope),
+        "days": round(period, 1),
+        "mailboxes": int(mailboxes),
+        "sent_messages": int(sent_messages),
+        "sent_bytes": int(sent_bytes),
+        "received_messages": int(received_messages),
+        "received_bytes": int(received_bytes),
+        "per_day": int(total / period),
+        "per_month": int(total / period * 30),
     }
 
 
-async def storage_trend(db: AsyncSession, days: int = TREND_DAYS) -> list[dict[str, Any]]:
+async def storage_trend(
+    db: AsyncSession, days: int = TREND_DAYS, mail: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
     since = datetime.now(UTC) - timedelta(days=days)
+    if mail is None:
+        mail = await mail_volume(db, days)
     rows = (
         await db.execute(
             select(Agent.name, StorageSample)
@@ -529,7 +603,7 @@ async def storage_trend(db: AsyncSession, days: int = TREND_DAYS) -> list[dict[s
                 "total_bytes": last.total_bytes,
                 "free_bytes": last.free_bytes,
                 "used_bytes": last.total_bytes - last.free_bytes,
-                **forecast(points),
+                **forecast(points, mail["per_day"] if mail else None),
                 "points": [
                     {"at": s.hour, "used_bytes": s.total_bytes - s.free_bytes} for s in samples
                 ],
@@ -886,7 +960,8 @@ async def periodic_alerts(db: AsyncSession, now: datetime) -> int:
             hours=replica["lag_seconds"] // 3600,
             limit=cfg.replica_max_lag_hours,
         )
-    for series in await storage_trend(db):
+    mail = await mail_volume(db)
+    for series in await storage_trend(db, mail=mail):
         days = series["days_until_full"]
         if days is not None and days < FORECAST_ALERT_DAYS:
             queued += await notify(
@@ -896,6 +971,13 @@ async def periodic_alerts(db: AsyncSession, now: datetime) -> int:
                 agent=series["agent"],
                 target=series["target"],
                 days=days,
+                free=_gb(series["free_bytes"]),
+                rate=_gb(series["growth_per_day"]),
+                basis=series["basis"],
+                messages=(mail["sent_messages"] + mail["received_messages"]) if mail else 0,
+                mailboxes=mail["mailboxes"] if mail else 0,
+                period=round(mail["days"]) if mail else TREND_DAYS,
+                volume=_gb(mail["sent_bytes"] + mail["received_bytes"]) if mail else "",
             )
     return queued
 

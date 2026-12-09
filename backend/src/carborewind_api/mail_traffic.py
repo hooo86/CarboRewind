@@ -124,6 +124,7 @@ async def record(db: AsyncSession, hours: list[dict[str, Any]]) -> set[str]:
     emails: set[str] = set()
     for h in hours:
         emails |= set(h.get("sent", {})) | set(h.get("spam_in", {})) | set(h.get("spam_out", {}))
+        emails |= set(h.get("received", {}))
     ids = (
         {
             e: i
@@ -141,6 +142,7 @@ async def record(db: AsyncSession, hours: list[dict[str, Any]]) -> set[str]:
         hour = hour_start(datetime.fromisoformat(h["hour"]))
         sent, spam_in, spam_out = h.get("sent", {}), h.get("spam_in", {}), h.get("spam_out", {})
         sent_ips = h.get("sent_ips", {})
+        received = h.get("received", {})
         rows = [
             {
                 "hour": hour,
@@ -148,11 +150,14 @@ async def record(db: AsyncSession, hours: list[dict[str, Any]]) -> set[str]:
                 "account_id": ids.get(email),
                 "sent_messages": int((sent.get(email) or [0, 0])[0]),
                 "sent_recipients": int((sent.get(email) or [0, 0])[1]),
+                "sent_bytes": int([*(sent.get(email) or []), 0, 0, 0][2]),
+                "received_messages": int((received.get(email) or [0, 0])[0]),
+                "received_bytes": int((received.get(email) or [0, 0])[1]),
                 "spam_received": int(spam_in.get(email, 0)),
                 "spam_sent": int(spam_out.get(email, 0)),
                 "client_ips": _ips(sent_ips.get(email)),
             }
-            for email in set(sent) | set(spam_in) | set(spam_out)
+            for email in set(sent) | set(spam_in) | set(spam_out) | set(received)
         ]
         senders |= set(sent) | set(spam_out)
         if rows:
@@ -164,6 +169,9 @@ async def record(db: AsyncSession, hours: list[dict[str, Any]]) -> set[str]:
                         "account_id": stmt.excluded.account_id,
                         "sent_messages": stmt.excluded.sent_messages,
                         "sent_recipients": stmt.excluded.sent_recipients,
+                        "sent_bytes": stmt.excluded.sent_bytes,
+                        "received_messages": stmt.excluded.received_messages,
+                        "received_bytes": stmt.excluded.received_bytes,
                         "spam_received": stmt.excluded.spam_received,
                         "spam_sent": stmt.excluded.spam_sent,
                         "client_ips": stmt.excluded.client_ips,

@@ -551,6 +551,8 @@ async def storage_status(body: StorageIn, agent: CurrentAgent, db: DbSession) ->
 class MailHourIn(BaseModel):
     hour: datetime
     sent: dict[str, list[int]] = Field(default_factory=dict, max_length=100_000)
+    # Local recipient -> [messages, bytes] delivered into its mailbox (newer agents).
+    received: dict[str, list[int]] = Field(default_factory=dict, max_length=100_000)
     spam_in: dict[str, int] = Field(default_factory=dict, max_length=100_000)
     spam_out: dict[str, int] = Field(default_factory=dict, max_length=100_000)
     spam_senders: dict[str, dict[str, Any]] = Field(default_factory=dict, max_length=1000)
@@ -565,8 +567,15 @@ class MailHourIn(BaseModel):
     @field_validator("sent")
     @classmethod
     def _pairs(cls, value: dict[str, list[int]]) -> dict[str, list[int]]:
+        if any(len(v) not in (2, 3) or min(v) < 0 for v in value.values()):
+            raise ValueError("sent counters are [messages, recipients(, bytes)]")
+        return {k.lower()[:320]: v for k, v in value.items()}
+
+    @field_validator("received")
+    @classmethod
+    def _received(cls, value: dict[str, list[int]]) -> dict[str, list[int]]:
         if any(len(v) != 2 or min(v) < 0 for v in value.values()):
-            raise ValueError("sent counters are [messages, recipients]")
+            raise ValueError("received counters are [messages, bytes]")
         return {k.lower()[:320]: v for k, v in value.items()}
 
 

@@ -5460,6 +5460,17 @@
             "title": "Hour",
             "type": "string"
           },
+          "received": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "maxProperties": 100000,
+            "title": "Received",
+            "type": "object"
+          },
           "sent": {
             "additionalProperties": {
               "items": {
@@ -12324,6 +12335,18 @@
             },
             "title": "Jobs Failed 24H",
             "type": "object"
+          },
+          "mail_volume": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mail Volume"
           },
           "metrics_token_configured": {
             "title": "Metrics Token Configured",

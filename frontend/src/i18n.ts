@@ -1818,11 +1818,18 @@ export const resources = {
         target: {
           primary: "Copie 1 (dépôt)",
           replica: "Copie 2 (deuxième NAS)",
+          server: "Disque du serveur Carbonio",
         },
         used: "{{used}} utilisés sur {{total}} ({{pct}} %)",
         fullIn: "plein dans environ {{days}} jours au rythme actuel",
         notGrowing: "pas de croissance mesurée",
         growth: "+{{size}} par jour",
+        growthMail: "+{{size}} par jour de courrier",
+        growthDisk: "disque : +{{size}} par jour (copies comprises)",
+        basisMail:
+          "Prévision calculée sur le courrier reçu et envoyé par {{mailboxes}} boîte(s) sur {{days}} jours : {{messages}} messages, {{size}}, soit environ {{month}} par mois. La réplication et la migration ne sont pas comptées comme de la consommation.",
+        basisTrend:
+          "Prévision calculée sur la croissance médiane du disque par jour : les jours de copie massive (réplication, migration) sont écartés. Mettez l'agent à jour pour la calculer sur le courrier reçu et envoyé.",
         chartLabel: "Espace utilisé de {{target}} sur 30 jours",
         notEnough:
           "Pas encore assez de mesures pour une courbe (une par heure).",
@@ -4442,6 +4449,12 @@ export const resources = {
         fullIn: "full in about {{days}} days at the current rate",
         notGrowing: "no growth measured",
         growth: "+{{size}} per day",
+        growthMail: "+{{size}} of mail per day",
+        growthDisk: "disk: +{{size}} per day (copies included)",
+        basisMail:
+          "Forecast based on the mail received and sent by {{mailboxes}} mailbox(es) over {{days}} days: {{messages}} messages, {{size}}, about {{month}} a month. Replication and migration are not counted as consumption.",
+        basisTrend:
+          "Forecast based on the median daily growth of the disk: bulk-copy days (replication, migration) are left out. Update the agent to base it on the mail received and sent.",
         chartLabel: "Used space of {{target}} over 30 days",
         notEnough: "Not enough measurements for a curve yet (one per hour).",
         riskTitle: "Accounts at risk",

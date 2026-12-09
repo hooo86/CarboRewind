@@ -7,6 +7,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- Prévision « Stockage plein dans N jours » : elle n'est plus faussée par une réplication ou une migration. Exemple : « plein dans 2,2 jours » sur la VM de secours. La consommation est maintenant calculée sur le courrier reçu et envoyé par les boîtes sur 30 jours (nombre et taille des messages).
+  - L'agent mesure la taille des messages envoyés et des messages déposés dans les boîtes (migration 0034).
+  - Sans ces mesures, la prévision prend la croissance médiane du disque par jour, qui écarte les jours de copie massive.
+  - L'alerte indique l'espace libre, la consommation estimée et sa base.
+  - Le tableau de bord affiche le volume de courrier pris en compte.
+
 - Trafic mail, alertes : la colonne « Valeur / seuil » affiche le seuil actuel des limites d'envoi. Quand il a changé depuis l'alerte, le seuil d'alors est rappelé en petit, avec « sous le seuil actuel » si la valeur ne le dépasse plus.
 
 - Sauvegarde du serveur : « /etc/carborewind-server/env is missing » alors que le fichier existe. `install-server.sh` remplace `deploy/` et `server-state/` ; un conteneur `api` gardé de l'installation précédente voyait encore les dossiers supprimés. L'API et le planificateur sont maintenant toujours recréés, avant le reste de la pile, et l'installation vérifie que l'API voit `server-state/env`.

@@ -95,11 +95,25 @@ function StorageChart({ series }: { series: StorageSeries }) {
           <span className="muted">
             {" "}
             ·{" "}
-            {t("monitoring.growth", {
-              size: formatBytes(series.growth_per_day),
-            })}
+            {t(
+              series.basis === "mail"
+                ? "monitoring.growthMail"
+                : "monitoring.growth",
+              { size: formatBytes(series.growth_per_day) },
+            )}
           </span>
         )}
+        {series.basis === "mail" &&
+          series.trend_per_day != null &&
+          series.trend_per_day > 0 && (
+            <span className="muted">
+              {" "}
+              ·{" "}
+              {t("monitoring.growthDisk", {
+                size: formatBytes(series.trend_per_day),
+              })}
+            </span>
+          )}
       </p>
       {pts.length > 1 ? (
         <svg
@@ -598,6 +612,24 @@ export function MonitoringPage() {
               <RestoreTestPanel />
 
               <h2>{t("monitoring.storage")}</h2>
+              {d.storage.length > 0 && (
+                <p className="muted">
+                  {d.mail_volume
+                    ? t("monitoring.basisMail", {
+                        days: Math.round(d.mail_volume.days),
+                        messages:
+                          d.mail_volume.received_messages +
+                          d.mail_volume.sent_messages,
+                        mailboxes: d.mail_volume.mailboxes,
+                        size: formatBytes(
+                          d.mail_volume.received_bytes +
+                            d.mail_volume.sent_bytes,
+                        ),
+                        month: formatBytes(d.mail_volume.per_month),
+                      })
+                    : t("monitoring.basisTrend")}
+                </p>
+              )}
               {d.storage.length === 0 ? (
                 <p className="muted">{t("monitoring.noStorage")}</p>
               ) : (

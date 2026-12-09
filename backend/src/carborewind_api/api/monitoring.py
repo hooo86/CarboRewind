@@ -68,6 +68,8 @@ class SettingsIn(BaseModel):
 class Overview(BaseModel):
     settings: SettingsIn
     storage: list[dict[str, Any]]
+    # Mail received and sent over 30 days: the consumption the forecast is based on.
+    mail_volume: dict[str, Any] | None = None
     at_risk: dict[str, dict[str, Any]]
     replica: dict[str, Any] | None
     integrity: dict[str, Any]
@@ -118,9 +120,11 @@ async def overview(principal: Admin, db: DbSession, settings: AppSettings) -> Ov
             nxt = Cron.parse(cfg.integrity_cron).next_slot(now, zone(cfg.integrity_timezone))
         except CronError:
             nxt = None
+    mail = await monitoring.mail_volume(db)
     return Overview(
         settings=_settings_out(cfg),
-        storage=await monitoring.storage_trend(db),
+        storage=await monitoring.storage_trend(db, mail=mail),
+        mail_volume=mail,
         at_risk=await monitoring.accounts_at_risk(
             db,
             cfg.stale_hours,
