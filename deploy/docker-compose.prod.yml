@@ -47,6 +47,7 @@ services:
       - ./server-state:/etc/carborewind-server:ro
       # Agent package for Reconstruction (the page checks it is there).
       - ./agent-dist:/opt/carborewind/agent-dist:ro
+      - ./carbonio:/opt/carborewind/carbonio:ro
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -66,6 +67,7 @@ services:
       # Reconstruction: the agent package to install on the new VM, and the HTTPS
       # authority the new agent must trust.
       - ./agent-dist:/opt/carborewind/agent-dist:ro
+      - ./carbonio:/opt/carborewind/carbonio:ro
       - ./server-state:/etc/carborewind-server:ro
     depends_on:
       db: { condition: service_healthy }

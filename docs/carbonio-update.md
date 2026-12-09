@@ -40,6 +40,66 @@ lire : il ne lance jamais `apt update` ni aucune installation. Les listes de paq
 qu'Ubuntu rafraîchit lui-même deux fois par jour (`apt-daily.timer`). Pour forcer une vérification
 tout de suite, lancer `sudo apt update` sur le serveur ; le bandeau se met à jour dans l'heure.
 
+## Mise à jour automatique depuis CarboRewind
+
+CarboRewind peut dérouler toute cette procédure lui-même, par SSH root : **Paramètres →
+Mise à jour Carbonio**, ou le lien « Lancer la mise à jour » du widget du tableau de bord.
+
+1. **Choisir le serveur** : l'agent du serveur (principal ou secours), son adresse IP et
+   le mot de passe root. Cliquer **Vérifier**. CarboRewind se connecte une fois et affiche :
+   - l'empreinte de la clé SSH du serveur, à confirmer ;
+   - la version de Carbonio et les paquets à mettre à jour (après `apt update`) ;
+   - l'espace libre et la version de l'agent ;
+   - les problèmes bloquants, par exemple le mot de passe du cluster illisible.
+2. **Options** :
+   - réinstaller l'agent CarboRewind avec le paquet publié par le serveur ;
+   - installer les scripts de personnalisation, c'est-à-dire chaque dossier de
+     `deploy/carbonio/` qui contient un `install.sh` (`lnhc-branding`) ;
+   - redémarrer le serveur à la fin (conseillé).
+3. **Instantané de la VM** : cocher la case qui confirme qu'il est pris. CarboRewind ne peut
+   pas le prendre lui-même, et c'est le seul retour arrière complet.
+4. **Lancer la mise à jour**. Le planificateur démarre dans la minute. Chaque étape affiche
+   son état et son journal :
+
+| Étape | Ce qui est fait |
+|---|---|
+| Connexion et vérification | même clé d'hôte que confirmée ; Carbonio installé ; `/var/lib/service-discover/password` lisible |
+| Suspension de la réplication | le rejeu vers le secours est désactivé, puis réactivé à la fin |
+| Sauvegarde de la configuration | `/root/avant-maj-<date>` : `conf.tgz`, `postconf -n` et `-M`, version, paquets, sources APT ; nombre de lignes du circuit antivirus |
+| Arrêt de Carbonio | `zmcontrol stop` |
+| Mise à jour des paquets | `apt-get update`, puis `full-upgrade` en gardant les fichiers de configuration modifiés (`--force-confold`, la réponse « N ») |
+| pending-setups | `pending-setups -a` dans un pseudo-terminal. CarboRewind tape le mot de passe du cluster à l'invite, sans le mettre sur une ligne de commande, puis relance jusqu'à « no pending-setups » |
+| Contrôle de Postfix | circuit antivirus absent alors qu'il existait avant : le `master.cf` sauvegardé est remis (correction « master.cf écrasé ») |
+| Agent CarboRewind | `dpkg -i` du paquet publié, en gardant `/etc/carborewind` |
+| Personnalisation | envoi et `install.sh` de chaque dossier de `deploy/carbonio/` (images, script, déclencheur APT) |
+| Redémarrage | `systemctl reboot`. CarboRewind attend le retour du SSH (même clé d'hôte, 15 min au plus), puis `zmcontrol status` (20 min au plus) |
+| Vérifications | voir ci-dessous |
+| Reprise de la réplication | le rejeu vers le secours est réactivé |
+
+Les vérifications reprennent les contrôles de la section « Contrôles après mise à jour » :
+
+- la version de Carbonio ;
+- aucun service arrêté ni unité `carbonio-*` en échec ;
+- le circuit antivirus (2 lignes ou plus) ;
+- les ports 25, 465, 587 et 10025 à l'écoute ;
+- `lnhc-branding.sh --check`, qui réapplique si besoin ;
+- le service `carborewind-agent` actif ;
+- la différence avec le `master.cf` sauvegardé, pour information.
+
+Si Postfix interroge cbpolicyd (port 10031) alors qu'il ne tourne pas, cbpolicyd est désactivé : c'est la correction « cbpolicyd ». Les vérifications sont refaites jusqu'à 4 fois, à une minute d'intervalle, le temps que les services démarrent. CarboRewind attend enfin que l'agent du serveur se manifeste à nouveau (10 min au plus).
+
+**En cas d'échec**, la mise à jour s'arrête à l'étape en cause et une notification est envoyée (« Échec de la mise à jour de Carbonio »). Le journal de l'étape dit ce qui manque. Corrigez, puis cliquez **Reprendre** avec le mot de passe root : les étapes terminées ne sont pas refaites. Si rien ne marche, restaurez l'instantané (section Retour arrière). **Terminer** oublie la mise à jour et réactive la réplication si elle était suspendue.
+
+**Sécurité** :
+
+- le mot de passe root est gardé chiffré jusqu'au départ, puis seulement en mémoire. Il est masqué dans les journaux, comme le mot de passe du cluster ;
+- chaque étape envoie un script fixe dans `/var/tmp/carborewind-upgrade` (droits 0700) et lance `bash <script>`. Rien de ce qui est tapé dans le formulaire n'entre dans une commande ;
+- la clé d'hôte confirmée est exigée à chaque connexion, y compris après le redémarrage.
+
+Le script communautaire `carbonio_customLogo.sh` du logo du webmail n'est pas dans le dépôt. Placez-le une fois dans `deploy/carbonio/lnhc-branding/` du clone sur vm-carborewind (il est ignoré par Git). Sinon `install.sh` garde celui déjà installé dans `/usr/local/share/lnhc-branding`.
+
+Ordre conseillé : **le serveur de secours d'abord** (répétition), puis le principal dans le créneau prévu.
+
 ## Serveur de secours : le mettre à jour aussi
 
 **Oui : chaque mise à jour de Carbonio se fait sur les deux serveurs**, le principal

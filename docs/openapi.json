@@ -1,43 +1,6 @@
 {
   "components": {
     "schemas": {
-      "Access": {
-        "additionalProperties": false,
-        "properties": {
-          "ip": {
-            "maxLength": 64,
-            "title": "Ip",
-            "type": "string"
-          },
-          "password": {
-            "format": "password",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Password",
-            "type": "string",
-            "writeOnly": true
-          },
-          "port": {
-            "default": 22,
-            "maximum": 65535.0,
-            "minimum": 1.0,
-            "title": "Port",
-            "type": "integer"
-          },
-          "username": {
-            "default": "root",
-            "maxLength": 32,
-            "title": "Username",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ip",
-          "password"
-        ],
-        "title": "Access",
-        "type": "object"
-      },
       "AccountDetail": {
         "properties": {
           "domain": {
@@ -8785,38 +8748,6 @@
         "title": "RestoreTestOut",
         "type": "object"
       },
-      "ResumeIn": {
-        "additionalProperties": false,
-        "properties": {
-          "password": {
-            "format": "password",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Password",
-            "type": "string",
-            "writeOnly": true
-          },
-          "repository_key": {
-            "anyOf": [
-              {
-                "format": "password",
-                "maxLength": 200,
-                "type": "string",
-                "writeOnly": true
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repository Key"
-          }
-        },
-        "required": [
-          "password"
-        ],
-        "title": "ResumeIn",
-        "type": "object"
-      },
       "RetentionIn": {
         "additionalProperties": false,
         "properties": {
@@ -10245,92 +10176,6 @@
           "snapshot_id"
         ],
         "title": "StandbyResultIn",
-        "type": "object"
-      },
-      "StartIn": {
-        "additionalProperties": false,
-        "properties": {
-          "api_ip": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Api Ip"
-          },
-          "fingerprint": {
-            "maxLength": 100,
-            "minLength": 10,
-            "title": "Fingerprint",
-            "type": "string"
-          },
-          "hostname": {
-            "maxLength": 253,
-            "title": "Hostname",
-            "type": "string"
-          },
-          "ip": {
-            "maxLength": 64,
-            "title": "Ip",
-            "type": "string"
-          },
-          "packages": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "maxItems": 100,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Packages"
-          },
-          "password": {
-            "format": "password",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Password",
-            "type": "string",
-            "writeOnly": true
-          },
-          "port": {
-            "default": 22,
-            "maximum": 65535.0,
-            "minimum": 1.0,
-            "title": "Port",
-            "type": "integer"
-          },
-          "repository_key": {
-            "format": "password",
-            "maxLength": 200,
-            "minLength": 10,
-            "title": "Repository Key",
-            "type": "string",
-            "writeOnly": true
-          },
-          "username": {
-            "default": "root",
-            "maxLength": 32,
-            "title": "Username",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ip",
-          "password",
-          "hostname",
-          "fingerprint",
-          "repository_key"
-        ],
-        "title": "StartIn",
         "type": "object"
       },
       "StartRequest": {
@@ -12107,6 +11952,125 @@
         "title": "VerifyOut",
         "type": "object"
       },
+      "carborewind_api__api__carbonio_upgrade_api__Access": {
+        "additionalProperties": false,
+        "properties": {
+          "ip": {
+            "maxLength": 64,
+            "title": "Ip",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "port": {
+            "default": 22,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ip",
+          "password"
+        ],
+        "title": "Access",
+        "type": "object"
+      },
+      "carborewind_api__api__carbonio_upgrade_api__ResumeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "ResumeIn",
+        "type": "object"
+      },
+      "carborewind_api__api__carbonio_upgrade_api__StartIn": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "default": true,
+            "title": "Agent",
+            "type": "boolean"
+          },
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "custom": {
+            "default": true,
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "fingerprint": {
+            "maxLength": 100,
+            "minLength": 10,
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "ip": {
+            "maxLength": 64,
+            "title": "Ip",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "port": {
+            "default": 22,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          },
+          "reboot": {
+            "default": true,
+            "title": "Reboot",
+            "type": "boolean"
+          },
+          "snapshot_taken": {
+            "default": false,
+            "title": "Snapshot Taken",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ip",
+          "password",
+          "fingerprint"
+        ],
+        "title": "StartIn",
+        "type": "object"
+      },
       "carborewind_api__api__firewall__BlockIn": {
         "additionalProperties": false,
         "properties": {
@@ -12812,6 +12776,161 @@
           }
         },
         "title": "PolicyPatch",
+        "type": "object"
+      },
+      "carborewind_api__api__rebuild_api__Access": {
+        "additionalProperties": false,
+        "properties": {
+          "ip": {
+            "maxLength": 64,
+            "title": "Ip",
+            "type": "string"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "port": {
+            "default": 22,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          },
+          "username": {
+            "default": "root",
+            "maxLength": 32,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ip",
+          "password"
+        ],
+        "title": "Access",
+        "type": "object"
+      },
+      "carborewind_api__api__rebuild_api__ResumeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "repository_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 200,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repository Key"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "title": "ResumeIn",
+        "type": "object"
+      },
+      "carborewind_api__api__rebuild_api__StartIn": {
+        "additionalProperties": false,
+        "properties": {
+          "api_ip": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Ip"
+          },
+          "fingerprint": {
+            "maxLength": 100,
+            "minLength": 10,
+            "title": "Fingerprint",
+            "type": "string"
+          },
+          "hostname": {
+            "maxLength": 253,
+            "title": "Hostname",
+            "type": "string"
+          },
+          "ip": {
+            "maxLength": 64,
+            "title": "Ip",
+            "type": "string"
+          },
+          "packages": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Packages"
+          },
+          "password": {
+            "format": "password",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string",
+            "writeOnly": true
+          },
+          "port": {
+            "default": 22,
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Port",
+            "type": "integer"
+          },
+          "repository_key": {
+            "format": "password",
+            "maxLength": 200,
+            "minLength": 10,
+            "title": "Repository Key",
+            "type": "string",
+            "writeOnly": true
+          },
+          "username": {
+            "default": "root",
+            "maxLength": 32,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ip",
+          "password",
+          "hostname",
+          "fingerprint",
+          "repository_key"
+        ],
+        "title": "StartIn",
         "type": "object"
       },
       "carborewind_api__api__server_backup_api__RunOut": {
@@ -16838,6 +16957,209 @@
         ]
       }
     },
+    "/api/carbonio-upgrade": {
+      "get": {
+        "operationId": "get_upgrade_api_carbonio_upgrade_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Upgrade Api Carbonio Upgrade Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Upgrade",
+        "tags": [
+          "carbonio-upgrade"
+        ]
+      }
+    },
+    "/api/carbonio-upgrade/cancel": {
+      "post": {
+        "description": "Stop after the step in progress (a command running on the server is not killed).",
+        "operationId": "cancel_api_carbonio_upgrade_cancel_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Api Carbonio Upgrade Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "carbonio-upgrade"
+        ]
+      }
+    },
+    "/api/carbonio-upgrade/check": {
+      "post": {
+        "description": "Connect once as root: host key (to confirm), version, updates on offer.",
+        "operationId": "check_api_carbonio_upgrade_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/carborewind_api__api__carbonio_upgrade_api__Access"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Check Api Carbonio Upgrade Check Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "carbonio-upgrade"
+        ]
+      }
+    },
+    "/api/carbonio-upgrade/finish": {
+      "post": {
+        "description": "Forget the update; puts the standby replication back if it was suspended.",
+        "operationId": "finish_api_carbonio_upgrade_finish_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Finish Api Carbonio Upgrade Finish Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Finish",
+        "tags": [
+          "carbonio-upgrade"
+        ]
+      }
+    },
+    "/api/carbonio-upgrade/resume": {
+      "post": {
+        "description": "Start again at the step that did not finish (the finished ones are skipped).",
+        "operationId": "resume_api_carbonio_upgrade_resume_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/carborewind_api__api__carbonio_upgrade_api__ResumeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Resume Api Carbonio Upgrade Resume Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resume",
+        "tags": [
+          "carbonio-upgrade"
+        ]
+      }
+    },
+    "/api/carbonio-upgrade/start": {
+      "post": {
+        "description": "Queue the update; the scheduler starts it within a minute.",
+        "operationId": "start_api_carbonio_upgrade_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/carborewind_api__api__carbonio_upgrade_api__StartIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Start Api Carbonio Upgrade Start Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "carbonio-upgrade"
+        ]
+      }
+    },
     "/api/contacts/export": {
       "post": {
         "operationId": "export_contacts_api_contacts_export_post",
@@ -20605,7 +20927,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Access"
+                "$ref": "#/components/schemas/carborewind_api__api__rebuild_api__Access"
               }
             }
           },
@@ -20673,7 +20995,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ResumeIn"
+                "$ref": "#/components/schemas/carborewind_api__api__rebuild_api__ResumeIn"
               }
             }
           },
@@ -20717,7 +21039,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StartIn"
+                "$ref": "#/components/schemas/carborewind_api__api__rebuild_api__StartIn"
               }
             }
           },

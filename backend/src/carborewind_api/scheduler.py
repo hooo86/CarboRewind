@@ -33,6 +33,7 @@ from . import (
     audit,
     backup_runs,
     blacklist,
+    carbonio_upgrade,
     firewall,
     mail_traffic,
     migration_jobs,
@@ -443,6 +444,7 @@ async def run_forever(
     stop = stop or asyncio.Event()
     count = 0
     rebuild_task: asyncio.Task[None] | None = None
+    upgrade_task: asyncio.Task[None] | None = None
     if settings is not None:
         # A rebuild cut by a restart of the scheduler cannot resume by itself: its password
         # was only in memory.
@@ -451,6 +453,10 @@ async def run_forever(
             if state.get("status") == "running":
                 state["status"], state["error"] = "interrupted", "scheduler restarted"
                 await rebuild.save(db, state)
+            state = await carbonio_upgrade.load(db)
+            if state.get("status") == "running":
+                state["status"], state["error"] = "interrupted", "scheduler restarted"
+                await carbonio_upgrade.save(db, state)
     while not stop.is_set():
         if settings is not None and (rebuild_task is None or rebuild_task.done()):
             try:
@@ -460,6 +466,14 @@ async def run_forever(
                     rebuild_task = asyncio.create_task(rebuild.run(factory, settings))
             except Exception:
                 log.exception("rebuild: cannot start")
+        if settings is not None and (upgrade_task is None or upgrade_task.done()):
+            try:
+                async with factory() as db:
+                    queued = (await carbonio_upgrade.load(db)).get("status") == "queued"
+                if queued:
+                    upgrade_task = asyncio.create_task(carbonio_upgrade.run(factory, settings))
+            except Exception:
+                log.exception("carbonio upgrade: cannot start")
         try:
             async with factory() as db, db.begin():
                 report = await tick(db, datetime.now(UTC), retention=count % retention_every == 0)

@@ -22,6 +22,7 @@ import {
 import { StorageSettingsSection } from "../components/StorageSettingsForm";
 import { formatDate } from "../utils/format";
 import { TimezoneSelect } from "../components/TimezoneSelect";
+import { CarbonioUpgradePage } from "./CarbonioUpgradePage";
 import { RebuildPage } from "./RebuildPage";
 import { StandbyPage } from "./StandbyPage";
 
@@ -50,6 +51,8 @@ export const EVENTS = [
   "blacklist_cleared",
   "restore_test_failed",
   "ip_blocked",
+  "carbonio_upgrade_done",
+  "carbonio_upgrade_failed",
 ];
 
 type Form = Omit<
@@ -588,6 +591,7 @@ const TABS = [
   "serverBackup",
   "agent",
   "standby",
+  "carbonioUpgrade",
   "rebuild",
 ] as const;
 type Tab = (typeof TABS)[number];
@@ -657,6 +661,7 @@ export function SettingsPage() {
       {tab === "serverBackup" && <ServerBackupTab />}
       {tab === "agent" && <AgentTab />}
       {tab === "standby" && <StandbyPage embedded />}
+      {tab === "carbonioUpgrade" && <CarbonioUpgradePage embedded />}
       {tab === "rebuild" && <RebuildPage embedded />}
     </>
   );

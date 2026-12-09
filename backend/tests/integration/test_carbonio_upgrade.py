@@ -1,0 +1,268 @@
+"""Update of Carbonio over root SSH: scripts, the run against a fake server, the API."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+import subprocess
+import uuid
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, delete, select
+from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.orm import Session
+
+from carborewind_api import agent_update, carbonio_upgrade, standby
+from carborewind_api.config import Settings
+from carborewind_api.db.models import Agent, AppSetting, AuditEvent
+from carborewind_api.db.session import make_engine
+from carborewind_api.main import create_app
+from carborewind_api.pki import init_ca
+
+from .test_migrations import enroll, login
+
+pytestmark = pytest.mark.integration
+FINGERPRINT = "SHA256:abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG"
+ROOT_PW = "Root-Pass-7c1e"
+MESH_PW = "Mesh-Secret-55aa"
+
+
+def test_scripts_are_valid_bash(tmp_path: Path) -> None:
+    for step in carbonio_upgrade.SCRIPT_STEPS:
+        text = carbonio_upgrade.script(step, ["lnhc-branding"])
+        path = tmp_path / f"{step}.sh"
+        path.write_text(text)
+        assert subprocess.run(["/bin/bash", "-n", str(path)], check=False).returncode == 0  # noqa: S603
+        assert text.rstrip().endswith(f'echo "step {step}: done"')
+    assert "force-confold" in carbonio_upgrade.script("upgrade")
+    assert "master.cf" in carbonio_upgrade.script("postfix")
+
+
+def test_custom_packages(tmp_path: Path) -> None:
+    good = tmp_path / "lnhc-branding"
+    good.mkdir()
+    (good / "install.sh").write_text("echo ok\n")
+    (good / "logo.png").write_bytes(b"png")
+    (tmp_path / "no-installer").mkdir()
+    (tmp_path / "Bad Name").mkdir()
+    (tmp_path / "Bad Name" / "install.sh").write_text("x")
+    found = carbonio_upgrade.custom_packages(tmp_path)
+    assert [(n, [f.name for f in files]) for n, files in found] == [
+        ("lnhc-branding", ["install.sh", "logo.png"])
+    ]
+    assert carbonio_upgrade.custom_packages(tmp_path / "missing") == []
+
+
+class FakeServer:
+    """Answers like an up-to-date Carbonio; records what the update does."""
+
+    def __init__(self) -> None:
+        self.ran: list[str] = []
+        self.files: dict[str, bytes] = {}
+        self.typed: list[str] = []
+        self.fail_at: str | None = None
+        self.version = "Carbonio Release 26.9.2"
+        self.connections = 0
+
+    def connect(self, ip: str, port: int, username: str, password: str, fp: str) -> FakeServer:
+        assert (username, password, fp) == ("root", ROOT_PW, FINGERPRINT)
+        self.connections += 1
+        return self
+
+    def workdir(self) -> None:
+        pass
+
+    def close(self) -> None:
+        pass
+
+    def mkdirs(self, path: str) -> None:
+        pass
+
+    def put(self, path: str, data: bytes, mode: int = 0o600) -> None:
+        self.files[path.removeprefix(carbonio_upgrade.WORK + "/")] = data
+
+    def put_file(self, path: str, source: Path) -> None:
+        self.files[os.path.basename(path)] = source.read_bytes()
+
+    def run(
+        self,
+        command: str,
+        *,
+        as_root: bool = True,
+        on_line: Callable[[str], None] | None = None,
+        timeout: float = 0,
+    ) -> tuple[int, str]:
+        if command.startswith("bash "):
+            step = os.path.basename(command.split()[-1]).removesuffix(".sh")
+            self.ran.append(step)
+            if on_line:
+                on_line(f"{step} output, password {ROOT_PW}")
+            if step == "upgrade":
+                self.version = "Carbonio Release 26.12.0"
+            return (1, "boom") if step == self.fail_at else (0, "")
+        if command.startswith("systemd-run"):
+            self.ran.append("reboot")
+            return 0, ""
+        if "zmcontrol -v" in command:
+            return 0, self.version
+        if "zmcontrol status" in command:
+            return 0, "mailbox Running"
+        if command == "hostname -f":
+            return 0, "mail.lnhc.dz"
+        if command.startswith("cat /var/lib/service-discover"):
+            return 0, MESH_PW
+        return 0, ""
+
+    def run_pty(
+        self,
+        command: str,
+        answer: str,
+        *,
+        prompt: re.Pattern[str],
+        on_line: Callable[[str], None] | None = None,
+        timeout: float = 0,
+    ) -> tuple[int, str]:
+        assert prompt.search("Insert the cluster credential password: ")
+        self.typed.append(answer)
+        if on_line:
+            on_line(f"echo of {answer}")
+        return 0, "There are no pending-setups to run"
+
+
+@pytest.fixture
+def env(
+    migrated: str, tmp_path: Path, engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[dict[str, Any]]:
+    init_ca(tmp_path / "pki")
+    deb = tmp_path / "carborewind-agent_0.2_amd64.deb"
+    deb.write_bytes(b"DEB")
+    monkeypatch.setattr(
+        agent_update, "published", lambda directory=None: {"path": deb, "version": "0.2"}
+    )
+    custom = tmp_path / "carbonio" / "lnhc-branding"
+    custom.mkdir(parents=True)
+    (custom / "install.sh").write_text("echo install\n")
+    (custom / "login.png").write_bytes(b"PNG")
+    monkeypatch.setattr(carbonio_upgrade, "CUSTOM_DIR", tmp_path / "carbonio")
+    settings = Settings(  # type: ignore[call-arg]
+        environment="test",
+        database_url=migrated,
+        pki_dir=tmp_path / "pki",
+        agent_proxy_ips=["testclient"],
+        secret_key="u" * 40,
+    )
+    keys = ["carbonio_upgrade", "carbonio_upgrade_secret", "standby"]
+    with Session(engine) as s, s.begin():
+        s.execute(delete(AppSetting).where(AppSetting.key.in_(keys)))
+    with TestClient(create_app(settings), base_url="https://testserver") as client:
+        yield {"api": client, "settings": settings}
+    with Session(engine) as s, s.begin():
+        s.execute(delete(AppSetting).where(AppSetting.key.in_(keys)))
+
+
+def _run(settings: Settings, server: FakeServer, url: str) -> None:
+    async def go() -> None:
+        engine = make_engine(url)
+        factory = async_sessionmaker(engine, expire_on_commit=False)
+        try:
+            await asyncio.wait_for(
+                carbonio_upgrade.run(factory, settings, connect=server.connect, wait=0), 30
+            )
+        finally:
+            await engine.dispose()
+
+    asyncio.run(go())
+
+
+def test_update_from_the_interface(env: dict[str, Any], engine: Engine, migrated: str) -> None:
+    api, settings = env["api"], env["settings"]
+    h = login(api, engine)
+    agent = enroll(api, h)
+    with Session(engine) as s, s.begin():
+        s.add(AppSetting(key="standby", value={"enabled": True, "interval_minutes": 15}))
+    view = api.get("/api/carbonio-upgrade", headers=h).json()
+    assert view["state"]["status"] == "idle" and view["custom"] == ["lnhc-branding"]
+    assert view["agent_package"] == "0.2" and view["replication"] is True
+    assert [s["id"] for s in view["steps"]][:3] == ["check", "replication", "backup"]
+
+    body = {
+        "ip": "192.168.8.40",
+        "password": ROOT_PW,
+        "fingerprint": FINGERPRINT,
+        "agent_id": agent.id,
+    }
+    r = api.post("/api/carbonio-upgrade/start", json=body, headers=h)
+    assert r.status_code == 422 and "snapshot" in r.json()["detail"]
+    bad = api.post(
+        "/api/carbonio-upgrade/start",
+        json={**body, "ip": "x; reboot", "snapshot_taken": True},
+        headers=h,
+    )
+    assert bad.status_code == 422
+    r = api.post("/api/carbonio-upgrade/start", json={**body, "snapshot_taken": True}, headers=h)
+    assert r.status_code == 202, r.text
+    assert (
+        api.post(
+            "/api/carbonio-upgrade/start", json={**body, "snapshot_taken": True}, headers=h
+        ).status_code
+        == 409
+    )
+
+    # The agent reports during the run (heartbeat after the reboot).
+    with Session(engine) as s, s.begin():
+        from datetime import UTC, datetime, timedelta
+
+        a = s.get(Agent, uuid.UUID(agent.id))
+        assert a is not None
+        a.last_heartbeat_at = datetime.now(UTC) + timedelta(minutes=5)
+    server = FakeServer()
+    server.fail_at = "postfix"
+    _run(settings, server, migrated)
+    state = api.get("/api/carbonio-upgrade", headers=h).json()["state"]
+    assert state["status"] == "failed" and "Postfix" in state["error"]
+    assert server.ran == ["backup", "stop", "upgrade", "postfix"]
+    assert server.typed == [MESH_PW]
+    assert state["replication_paused"] is True
+    logs = "\n".join(line for st in state["steps"].values() for line in st["log"])
+    assert ROOT_PW not in logs and MESH_PW not in logs and "********" in logs
+
+    # Resume: the finished steps are skipped.
+    r = api.post("/api/carbonio-upgrade/resume", json={"password": ROOT_PW}, headers=h)
+    assert r.status_code == 202
+    server.fail_at = None
+    server.ran.clear()
+    _run(settings, server, migrated)
+    state = api.get("/api/carbonio-upgrade", headers=h).json()["state"]
+    assert state["status"] == "done", state.get("error")
+    assert server.ran == ["postfix", "agent", "custom", "reboot", "verify"]
+    assert server.files["agent.deb"] == b"DEB"
+    assert server.files["custom/lnhc-branding/login.png"] == b"PNG"
+    assert "lnhc-branding" in server.files["custom.sh"].decode()
+    assert state["version_before"] == "Carbonio Release 26.9.2"
+    assert state["version_after"] == "Carbonio Release 26.12.0"
+    assert all(st["status"] == "done" for st in state["steps"].values())
+    assert state["replication_paused"] is False
+    with Session(engine) as s:
+        cfg = asyncio.run(_standby_enabled(migrated))
+        assert cfg is True
+        actions = set(
+            s.scalars(select(AuditEvent.action).where(AuditEvent.action.like("carbonio_upgrade.%")))
+        )
+        assert {"carbonio_upgrade.start", "carbonio_upgrade.resume"} <= actions
+        secrets_left = s.get(AppSetting, "carbonio_upgrade_secret")
+        assert secrets_left is None
+    assert api.post("/api/carbonio-upgrade/finish", headers=h).json()["state"] == {"status": "idle"}
+
+
+async def _standby_enabled(url: str) -> bool:
+    engine = make_engine(url)
+    try:
+        async with async_sessionmaker(engine)() as db:
+            return (await standby.load(db)).enabled
+    finally:
+        await engine.dispose()

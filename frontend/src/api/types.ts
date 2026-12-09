@@ -1620,3 +1620,55 @@ export interface SignaturePreview {
   removed: string[];
   samples: { email: string; html: string; text: string; length: number }[];
 }
+
+export interface CarbonioUpgradeState {
+  status: string;
+  id?: string;
+  target?: {
+    ip: string;
+    port: number;
+    agent_id: string | null;
+    reboot: boolean;
+    agent: boolean;
+    custom: boolean;
+  };
+  steps?: Record<string, RebuildStep>;
+  current?: string | null;
+  error?: string | null;
+  created_by?: string;
+  created_at?: string;
+  finished_at?: string;
+  hostname?: string;
+  version_before?: string | null;
+  version_after?: string | null;
+  replication_paused?: boolean;
+}
+
+export interface CarbonioUpgradeInfo {
+  state: CarbonioUpgradeState;
+  steps: { id: string; label: string }[];
+  agents: {
+    id: string;
+    name: string;
+    hostname: string;
+    role: string;
+    version: string | null;
+  }[];
+  agent_package: string | null;
+  custom: string[];
+  stale_accounts: number;
+  replication: boolean;
+}
+
+export interface CarbonioUpgradeCheck {
+  fingerprint: string | null;
+  key_type: string | null;
+  hostname: string;
+  version: string | null;
+  packages: { name: string; from: string; to: string }[];
+  carbonio_packages: number;
+  free_gb: number;
+  branding: boolean;
+  agent_version: string | null;
+  problems: string[];
+}

@@ -1461,6 +1461,7 @@ export const resources = {
           serverBackup: "Sauvegarde du serveur",
           standby: "Serveur de secours",
           rebuild: "Reconstruction",
+          carbonioUpgrade: "Mise à jour Carbonio",
           agent: "Agent",
         },
         otherHelp:
@@ -1508,6 +1509,8 @@ export const resources = {
             "Corruption détectée par la vérification d'intégrité",
           replica_lag: "Copie 2 en retard",
           storage_full: "Stockage plein dans moins de 14 jours (prévision)",
+          carbonio_upgrade_done: "Mise à jour de Carbonio terminée",
+          carbonio_upgrade_failed: "Échec de la mise à jour de Carbonio",
           server_disk: "Disque d'un serveur Carbonio presque plein",
           server_logs: "Journaux d'un serveur Carbonio trop volumineux",
           mailbox_quota:
@@ -2494,6 +2497,70 @@ export const resources = {
         requested:
           "{{agent}} installera {{version}} d'ici dix minutes, dès qu'aucun job ne tourne.",
         help: "L'agent télécharge le paquet par sa connexion chiffrée ; root l'installe seulement si sa signature est celle de ce serveur (clé publique intégrée au paquet installé). Un agent installé avant cette fonction se met à jour une première fois à la main.",
+      },
+      carbonioUpgrade: {
+        title: "Mise à jour Carbonio",
+        intro:
+          "Met à jour Carbonio CE sur un serveur (principal ou secours) par SSH root, sans rien taper sur le serveur : sauvegarde de la configuration, mise à jour des paquets, pending-setups, contrôle de Postfix, réinstallation de l'agent, personnalisation, redémarrage et vérifications.",
+        procedure: "Procédure détaillée",
+        serverTitle: "Serveur Carbonio",
+        serverHelp:
+          "Adresse IP et mot de passe root du serveur. Le mot de passe est gardé chiffré jusqu'au départ, puis seulement en mémoire. Commencez par le serveur de secours : c'est la répétition.",
+        agent: "Agent de ce serveur",
+        ip: "Adresse IP",
+        port: "Port SSH",
+        password: "Mot de passe root",
+        test: "Vérifier",
+        checkResult:
+          "{{hostname}} — {{version}} · {{free}} Go libres sur /opt · agent CarboRewind : {{agent}}",
+        upToDate: "Aucun paquet à mettre à jour sur ce serveur.",
+        packages: "Paquets à mettre à jour",
+        whatTitle: "Ce qui sera fait",
+        replication:
+          "La réplication vers le serveur de secours est suspendue pendant la mise à jour et réactivée à la fin.",
+        optAgent: "Réinstaller l'agent CarboRewind (paquet {{version}})",
+        noPackage:
+          "Pas de paquet de l'agent sur ce serveur : relancez install-server.sh",
+        optCustom: "Installer les scripts de personnalisation ({{list}})",
+        noCustom: "Aucun script de personnalisation (deploy/carbonio/)",
+        optReboot: "Redémarrer le serveur à la fin (conseillé)",
+        snapshot:
+          "J'ai pris un instantané de la VM (VMware, Veeam) : c'est le seul retour arrière complet",
+        warning:
+          "La messagerie de ce serveur est coupée pendant la mise à jour (15 à 30 minutes, plus le redémarrage). Choisissez un créneau hors activité et prévenez les utilisateurs.",
+        stale_one:
+          "{{count}} boîte n'a pas de sauvegarde de moins de 26 heures. Lancez une sauvegarde complète avant la mise à jour.",
+        stale_other:
+          "{{count}} boîtes n'ont pas de sauvegarde de moins de 26 heures. Lancez une sauvegarde complète avant la mise à jour.",
+        start: "Lancer la mise à jour",
+        confirm:
+          "Mettre à jour Carbonio sur {{hostname}} ({{ip}}) ? La messagerie de ce serveur sera coupée pendant l'intervention.",
+        started:
+          "Mise à jour programmée : elle démarre dans la minute. Suivez les étapes ici.",
+        progressTitle: "Mise à jour de {{server}}",
+        status: {
+          queued: "en attente",
+          running: "en cours",
+          done: "terminée",
+          failed: "échec",
+          interrupted: "interrompue",
+          cancelled: "annulée",
+        },
+        paused:
+          "La réplication vers le secours est suspendue. Elle sera réactivée à la fin de la mise à jour, ou par « Terminer ».",
+        doneHelp:
+          "Mise à jour terminée et vérifiée. Testez l'envoi et la réception depuis le webmail (navigation privée). Supprimez l'instantané après 7 jours sans incident.",
+        resumeHelp:
+          "Corrigez le problème (voir le journal de l'étape), puis reprenez : les étapes terminées ne sont pas refaites. Sinon, restaurez l'instantané de la VM.",
+        resume: "Reprendre",
+        resumed: "Reprise programmée.",
+        cancel: "Annuler",
+        cancelConfirm:
+          "Arrêter après l'étape en cours ? La commande en cours sur le serveur n'est pas interrompue.",
+        finish: "Terminer",
+        finishConfirm:
+          "Oublier cette mise à jour ? La réplication vers le secours est réactivée si elle était suspendue.",
+        launch: "Lancer la mise à jour",
       },
       carbonioUpdate: {
         title: "Mise à jour Carbonio CE disponible",
@@ -4105,6 +4172,7 @@ export const resources = {
           serverBackup: "Server backup",
           standby: "Standby server",
           rebuild: "Rebuild",
+          carbonioUpgrade: "Carbonio update",
           agent: "Agent",
         },
         otherHelp: "The other settings sit with the feature they belong to:",
@@ -4147,6 +4215,8 @@ export const resources = {
           integrity_failed: "Corruption found by the integrity check",
           replica_lag: "Copy 2 is late",
           storage_full: "Storage full in less than 14 days (forecast)",
+          carbonio_upgrade_done: "Carbonio update finished",
+          carbonio_upgrade_failed: "Carbonio update failed",
           server_disk: "Carbonio server disk nearly full",
           server_logs: "Carbonio server logs too large",
           mailbox_quota: "Mailboxes nearly full (daily summary)",
@@ -5110,6 +5180,69 @@ export const resources = {
         requested:
           "{{agent}} will install {{version}} within ten minutes, once no job is running.",
         help: "The agent downloads the package over its encrypted connection; root installs it only if it is signed by this server (public key built into the installed package). An agent installed before this feature is updated by hand once.",
+      },
+      carbonioUpgrade: {
+        title: "Carbonio update",
+        intro:
+          "Updates Carbonio CE on a server (primary or standby) over root SSH, without typing anything on the server: configuration backup, package update, pending-setups, Postfix check, agent reinstall, customisation, reboot and checks.",
+        procedure: "Detailed procedure",
+        serverTitle: "Carbonio server",
+        serverHelp:
+          "IP address and root password of the server. The password is kept encrypted until the start, then in memory only. Start with the standby server: it is the rehearsal.",
+        agent: "Agent of this server",
+        ip: "IP address",
+        port: "SSH port",
+        password: "Root password",
+        test: "Check",
+        checkResult:
+          "{{hostname}} — {{version}} · {{free}} GB free on /opt · CarboRewind agent: {{agent}}",
+        upToDate: "No package to update on this server.",
+        packages: "Packages to update",
+        whatTitle: "What will be done",
+        replication:
+          "The replication to the standby server is suspended during the update and turned back on at the end.",
+        optAgent: "Reinstall the CarboRewind agent (package {{version}})",
+        noPackage: "No agent package on this server: re-run install-server.sh",
+        optCustom: "Install the customisation scripts ({{list}})",
+        noCustom: "No customisation script (deploy/carbonio/)",
+        optReboot: "Reboot the server at the end (recommended)",
+        snapshot:
+          "I took a snapshot of the VM (VMware, Veeam): it is the only complete way back",
+        warning:
+          "Mail on this server is down during the update (15 to 30 minutes, plus the reboot). Pick a quiet time and tell the users.",
+        stale_one:
+          "{{count}} mailbox has no backup younger than 26 hours. Run a full backup before the update.",
+        stale_other:
+          "{{count}} mailboxes have no backup younger than 26 hours. Run a full backup before the update.",
+        start: "Start the update",
+        confirm:
+          "Update Carbonio on {{hostname}} ({{ip}})? Mail on this server will be down during the work.",
+        started:
+          "Update queued: it starts within a minute. Follow the steps here.",
+        progressTitle: "Update of {{server}}",
+        status: {
+          queued: "queued",
+          running: "running",
+          done: "finished",
+          failed: "failed",
+          interrupted: "interrupted",
+          cancelled: "cancelled",
+        },
+        paused:
+          "The replication to the standby is suspended. It is turned back on at the end of the update, or by « Finish ».",
+        doneHelp:
+          "Update finished and checked. Test sending and receiving from the webmail (private window). Delete the snapshot after 7 days without incident.",
+        resumeHelp:
+          "Fix the problem (see the log of the step), then resume: the finished steps are not done again. Otherwise restore the snapshot of the VM.",
+        resume: "Resume",
+        resumed: "Resume queued.",
+        cancel: "Cancel",
+        cancelConfirm:
+          "Stop after the step in progress? The command running on the server is not interrupted.",
+        finish: "Finish",
+        finishConfirm:
+          "Forget this update? The replication to the standby is turned back on if it was suspended.",
+        launch: "Start the update",
       },
       carbonioUpdate: {
         title: "Carbonio CE update available",

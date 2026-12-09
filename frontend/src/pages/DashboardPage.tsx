@@ -946,6 +946,13 @@ export function CarbonioUpdateWidget({
           {t("alerts.carbonioUpdateHow")}
           <Icon name="chevronRight" size={16} />
         </Link>
+        <Link
+          className="carbonio-update-link"
+          to="/settings?tab=carbonioUpgrade"
+        >
+          {t("carbonioUpgrade.launch")}
+          <Icon name="chevronRight" size={16} />
+        </Link>
       </div>
       {versionsDiffer && (
         <p role="alert" className="alert warn small">

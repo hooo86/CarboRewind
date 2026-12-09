@@ -1,0 +1,132 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { App } from "../App";
+import i18n from "../i18n";
+import { fakeApi, user } from "../test/fakeApi";
+
+beforeEach(async () => {
+  await i18n.changeLanguage("en");
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const steps = [
+  { id: "check", label: "Connexion et vérification du serveur" },
+  { id: "upgrade", label: "Mise à jour des paquets (apt full-upgrade)" },
+  { id: "verify", label: "Vérifications après mise à jour" },
+];
+
+it("checks the server, confirms its key and the snapshot, then starts", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  let state: Record<string, unknown> = { status: "idle" };
+  const calls = fakeApi({
+    "GET /api/auth/me": user("super_admin"),
+    "GET /api/carbonio-upgrade": () => ({
+      body: {
+        state,
+        steps,
+        agents: [
+          {
+            id: "a1",
+            name: "mx1",
+            hostname: "mail.lnhc.dz",
+            role: "primary",
+            version: "0.1",
+          },
+          {
+            id: "a2",
+            name: "secours-vm",
+            hostname: "secours.lnhc.dz",
+            role: "standby",
+            version: "0.1",
+          },
+        ],
+        agent_package: "0.2",
+        custom: ["lnhc-branding"],
+        stale_accounts: 3,
+        replication: true,
+      },
+    }),
+    "POST /api/carbonio-upgrade/check": {
+      fingerprint: "SHA256:xyz",
+      key_type: "ssh-ed25519",
+      hostname: "secours.lnhc.dz",
+      version: "Carbonio Release 26.9.2",
+      packages: [{ name: "carbonio-appserver", from: "4.19.0", to: "4.20.1" }],
+      carbonio_packages: 1,
+      free_gb: 40,
+      branding: true,
+      agent_version: "0.1",
+      problems: [],
+    },
+    "POST /api/carbonio-upgrade/start": () => {
+      state = {
+        status: "running",
+        hostname: "secours.lnhc.dz",
+        target: { ip: "192.168.8.42" },
+        current: "upgrade",
+        created_by: "admin",
+        created_at: "2026-12-09T20:00:00Z",
+        version_before: "Carbonio Release 26.9.2",
+        replication_paused: true,
+        steps: {
+          check: { status: "done", log: [], error: null },
+          upgrade: {
+            status: "running",
+            log: ["Unpacking carbonio-appserver"],
+            error: null,
+          },
+        },
+      };
+      return { status: 202, body: { state } };
+    },
+  });
+  window.history.pushState({}, "", "/settings?tab=carbonioUpgrade");
+  render(<App />);
+  expect(
+    await screen.findByRole("heading", { name: "Carbonio server" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/3 mailboxes have no backup/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Agent of this server")).toHaveValue("a2");
+  const start = screen.getByRole("button", { name: "Start the update" });
+  expect(start).toBeDisabled();
+
+  fireEvent.change(screen.getByLabelText("IP address"), {
+    target: { value: "192.168.8.42" },
+  });
+  fireEvent.change(screen.getByLabelText("Root password"), {
+    target: { value: "Root-Pass-1" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Check" }));
+  expect(await screen.findByText("SHA256:xyz")).toBeInTheDocument();
+  expect(screen.getByText("carbonio-appserver")).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText(/I checked that this is/));
+  expect(start).toBeDisabled(); // no snapshot confirmed
+  fireEvent.click(screen.getByLabelText(/I took a snapshot of the VM/));
+  fireEvent.click(screen.getByLabelText(/Reboot the server/));
+  expect(start).toBeEnabled();
+  fireEvent.click(start);
+  await waitFor(() =>
+    expect(
+      calls.find((c) => c.url === "/api/carbonio-upgrade/start")?.body,
+    ).toEqual({
+      ip: "192.168.8.42",
+      port: 22,
+      password: "Root-Pass-1",
+      fingerprint: "SHA256:xyz",
+      agent_id: "a2",
+      reboot: false,
+      agent: true,
+      custom: true,
+      snapshot_taken: true,
+    }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Update of secours.lnhc.dz" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Unpacking carbonio-appserver")).toBeInTheDocument();
+});

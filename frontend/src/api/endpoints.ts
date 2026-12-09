@@ -26,6 +26,9 @@ import type {
   PolicyRun,
   SavedView,
   ArchivedMailbox,
+  CarbonioUpgradeCheck,
+  CarbonioUpgradeInfo,
+  CarbonioUpgradeState,
   RebuildCheck,
   RebuildInfo,
   RebuildState,
@@ -531,6 +534,46 @@ export const api = {
     request<{ id: string; title: string; type: string }[]>(
       "GET",
       "/api/settings/telegram/chats",
+    ),
+  carbonioUpgrade: () =>
+    request<CarbonioUpgradeInfo>("GET", "/api/carbonio-upgrade"),
+  carbonioUpgradeCheck: (body: {
+    ip: string;
+    port: number;
+    password: string;
+  }) =>
+    request<CarbonioUpgradeCheck>("POST", "/api/carbonio-upgrade/check", body),
+  carbonioUpgradeStart: (body: {
+    ip: string;
+    port: number;
+    password: string;
+    fingerprint: string;
+    agent_id: string | null;
+    reboot: boolean;
+    agent: boolean;
+    custom: boolean;
+    snapshot_taken: boolean;
+  }) =>
+    request<{ state: CarbonioUpgradeState }>(
+      "POST",
+      "/api/carbonio-upgrade/start",
+      body,
+    ),
+  carbonioUpgradeResume: (password: string) =>
+    request<{ state: CarbonioUpgradeState }>(
+      "POST",
+      "/api/carbonio-upgrade/resume",
+      { password },
+    ),
+  carbonioUpgradeCancel: () =>
+    request<{ state: CarbonioUpgradeState }>(
+      "POST",
+      "/api/carbonio-upgrade/cancel",
+    ),
+  carbonioUpgradeFinish: () =>
+    request<{ state: CarbonioUpgradeState }>(
+      "POST",
+      "/api/carbonio-upgrade/finish",
     ),
   rebuild: () => request<RebuildInfo>("GET", "/api/rebuild"),
   rebuildCheck: (body: {

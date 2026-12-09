@@ -5,6 +5,23 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+### Added
+
+- Mise à jour de Carbonio automatisée, depuis Paramètres → Mise à jour Carbonio, ou depuis le widget « Mise à jour Carbonio CE disponible ». CarboRewind déroule toute la procédure par SSH root, sur le principal ou le secours :
+  - vérification, avec la clé d'hôte à confirmer et les paquets proposés ;
+  - suspension de la réplication vers le secours ;
+  - sauvegarde de la configuration Carbonio et Postfix dans `/root/avant-maj-<date>` ;
+  - `zmcontrol stop`, puis `apt full-upgrade` en gardant les fichiers de configuration ;
+  - `pending-setups -a`, dans un pseudo-terminal qui tape le mot de passe du cluster ;
+  - remise du `master.cf` s'il a été écrasé ;
+  - réinstallation de l'agent ;
+  - installation des scripts de personnalisation de `deploy/carbonio/` ;
+  - redémarrage ;
+  - vérifications (services, circuit antivirus, ports, cbpolicyd, personnalisation, agent) ;
+  - reprise de la réplication.
+
+  Une étape en échec s'arrête, notifie et se reprend sans refaire les étapes terminées. Il faut confirmer qu'un instantané de la VM a été pris. Deux notifications : « Mise à jour de Carbonio terminée » et « Échec de la mise à jour de Carbonio ».
+
 ### Fixed
 
 - Mise à jour des agents : ils ne se mettaient pas à jour tout seuls.

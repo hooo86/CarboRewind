@@ -39,3 +39,6 @@ secrets/
 .idea/
 .vscode/
 .DS_Store
+
+# Community script of the webmail logo (not ours): kept in the clone only.
+deploy/carbonio/*/carbonio_customLogo.sh

@@ -83,10 +83,14 @@ EVENTS = (
     "certificate_expired",
     "certificate_renewed",
     "certificate_renew_failed",
+    "carbonio_upgrade_done",
+    "carbonio_upgrade_failed",
 )
 # Events sent to Telegram by default: the ones someone must act on now.
 URGENT_EVENTS = {
     "job_failed",
+    "carbonio_upgrade_done",
+    "carbonio_upgrade_failed",
     "backup_run",
     "restore_run",
     "agent_offline",
@@ -331,6 +335,20 @@ TEXTS: dict[str, dict[str, str]] = {
             "La copie 2 (deuxième NAS) n'a pas été mise à jour depuis {hours} heures (seuil : "
             "{limit} h). Vérifiez que le partage est accessible.\n"
         ),
+        "carbonio_upgrade_done": "[CarboRewind] Carbonio mis à jour sur {server} ({version})",
+        "carbonio_upgrade_done_body": (
+            "La mise à jour de Carbonio sur {server} est terminée : {before} → {version}. "
+            "Sauvegarde de la configuration, paquets, pending-setups, Postfix, agent, "
+            "personnalisation, redémarrage et vérifications : tout est bon.\n"
+            "Testez l'envoi et la réception depuis le webmail.\n"
+        ),
+        "carbonio_upgrade_failed": "[CarboRewind] Échec de la mise à jour de Carbonio sur {server}",
+        "carbonio_upgrade_failed_body": (
+            "La mise à jour de Carbonio sur {server} s'est arrêtée à l'étape « {step} » : "
+            "{error}\nRéplication vers le secours suspendue : {paused}.\n"
+            "Corrigez puis reprenez depuis la page Mise à jour Carbonio, ou restaurez "
+            "l'instantané de la VM (docs/carbonio-update.md).\n"
+        ),
         "storage_full": "[CarboRewind] Stockage plein dans {days} jours ({target})",
         "storage_full_body": (
             "Le stockage {target} de l'agent {agent} sera plein dans environ {days} jours : "
@@ -560,6 +578,19 @@ TEXTS: dict[str, dict[str, str]] = {
         "replica_lag_body": (
             "Copy 2 (second NAS) has not been refreshed for {hours} hours (limit: {limit} h). "
             "Check that the share is reachable.\n"
+        ),
+        "carbonio_upgrade_done": "[CarboRewind] Carbonio updated on {server} ({version})",
+        "carbonio_upgrade_done_body": (
+            "The update of Carbonio on {server} is finished: {before} → {version}. "
+            "Configuration backup, packages, pending-setups, Postfix, agent, customisation, "
+            "reboot and checks: all good.\nTest sending and receiving from the webmail.\n"
+        ),
+        "carbonio_upgrade_failed": "[CarboRewind] Carbonio update failed on {server}",
+        "carbonio_upgrade_failed_body": (
+            "The update of Carbonio on {server} stopped at the step « {step} »: {error}\n"
+            "Standby replication suspended: {paused}.\n"
+            "Fix it and resume from the Carbonio update page, or restore the snapshot of "
+            "the VM (docs/carbonio-update.md).\n"
         ),
         "storage_full": "[CarboRewind] Storage full in {days} days ({target})",
         "storage_full_body": (
