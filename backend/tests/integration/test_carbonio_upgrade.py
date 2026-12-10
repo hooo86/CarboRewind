@@ -578,3 +578,19 @@ def test_pending_setups_in_a_terminal() -> None:
     _remote("root", channel).run_pty("pending-setups -a", MESH_PW, prompt=prompt)
     assert channel.command == "pending-setups -a"
     assert channel.sent == [f"{MESH_PW}\n".encode()]
+
+
+def test_check_lists_what_the_dashboard_counts() -> None:
+    """apt list --upgradable left a Carbonio package out: the candidate of APT (what the
+    agent compares, widget of the dashboard) adds it."""
+    listed = [{"name": "openssl", "to": "3.0.2-0ubuntu1.19", "from": "3.0.2-0ubuntu1.18"}]
+    out = carbonio_upgrade.merge_candidates(
+        listed,
+        "CAND carbonio-appserver 4.19.0 4.20.1\nCAND bad;name 1 2\nnoise\n"
+        "CAND openssl 3.0.2-0ubuntu1.18 3.0.2-0ubuntu1.19\n",
+    )
+    assert out == [
+        {"name": "carbonio-appserver", "to": "4.20.1", "from": "4.19.0"},
+        listed[0],
+    ]
+    assert "'" not in carbonio_upgrade.CARBONIO_CANDIDATES[9:-1]  # one quoted bash -c

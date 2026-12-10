@@ -39,6 +39,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- Mise à jour Carbonio, bouton « Vérifier » : « Aucun paquet à mettre à jour » alors que le tableau de bord en annonçait. La vérification ne lisait que `apt list --upgradable`, dont elle ne gardait que les 200 dernières lignes. Elle compare maintenant aussi, comme l'agent, la version installée et la version proposée par APT de chaque paquet `carbonio*`, sur toute la sortie.
 - Alerte « Adresse IP bloquée par Carbonio » : une seule alerte par adresse et par 24 heures. Un attaquant qui continue d'essayer pendant son blocage fait écrire à Carbonio une nouvelle suspension à chaque tentative ; chacune était alertée comme un nouveau blocage (une notification Telegram par minute).
 - `install-server.sh` s'arrêtait sur « container carborewind-scheduler-1 is unhealthy » et ne redémarrait ni l'interface ni le proxy. Le planificateur héritait du contrôle de santé de l'image API, qui interroge le port 8000, qu'il n'écoute pas. Il a désormais son propre contrôle : un fichier témoin, touché à chaque tour de boucle, de moins de 15 minutes.
 - Mise à jour des agents : ils ne se mettaient pas à jour tout seuls.

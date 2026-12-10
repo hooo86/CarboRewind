@@ -401,9 +401,11 @@ class Remote:
         as_root: bool = True,
         on_line: Callable[[str], None] | None = None,
         timeout: float = 4 * 3600,
+        keep: int = 200,
     ) -> tuple[int, str]:
         """Run a fixed command; with ``as_root`` through sudo when the user is not root (the
-        password goes to sudo on stdin, never on a command line)."""
+        password goes to sudo on stdin, never on a command line). Returns the exit code and
+        the last ``keep`` lines of the output."""
         sudo = as_root and self.username != "root"
         # -k: sudo always reads the password, so it never falls through to the command.
         full = f"sudo -k -S -p '' {command}" if sudo else command
@@ -440,7 +442,7 @@ class Remote:
                 raise RebuildError(f"timeout after {int(timeout)} s")
             else:
                 time.sleep(0.2)
-        return channel.recv_exit_status(), "\n".join(output[-200:])
+        return channel.recv_exit_status(), "\n".join(output[-keep:])
 
     def put(self, path: str, data: bytes, mode: int = 0o600) -> None:
         sftp = self.client.open_sftp()

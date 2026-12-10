@@ -350,7 +350,10 @@ def probe(
         _, hostname = remote.run("hostname -f")
         mesh, _ = remote.run(f"test -s {MESH_PASSWORD}")
         remote.run("apt-get update -q", timeout=600)
-        _, upgradable = remote.run("apt list --upgradable", timeout=300)
+        _, upgradable = remote.run("apt list --upgradable", timeout=300, keep=20000)
+        # Same comparison as the agent (widget of the dashboard): installed version and APT
+        # candidate of each Carbonio package. Fixed command; the names come from dpkg.
+        _, carbonio = remote.run(CARBONIO_CANDIDATES, timeout=300, keep=20000)
         _, free = remote.run("df -Pk /opt | awk 'NR==2 {print $4}'")
         branding, _ = remote.run("test -x /usr/local/sbin/lnhc-branding.sh")
         _, agent_version = remote.run("dpkg-query -W -f='${Version}' carborewind-agent")
@@ -362,6 +365,7 @@ def probe(
         m = re.match(r"^([a-z0-9][a-z0-9.+-]*)/\S+ (\S+) \S+ \[upgradable from: ([^\]]+)\]", line)
         if m:
             packages.append({"name": m.group(1), "to": m.group(2), "from": m.group(3)})
+    packages = merge_candidates(packages, carbonio)
     free_gb = round(int((free.strip() or "0").splitlines()[-1] or 0) / 1024 / 1024, 1)
     problems = []
     if code != 0 or uid.strip().splitlines()[-1:] != ["0"]:
@@ -384,6 +388,33 @@ def probe(
         "agent_version": agent_version.strip() or None,
         "problems": problems,
     }
+
+
+# Each installed carbonio* package whose APT candidate differs from the installed version:
+# « name installed candidate ». Only double quotes inside: it runs as bash -c '…'.
+CARBONIO_CANDIDATES = (
+    "bash -c '"
+    'for p in $(dpkg-query -W -f="\\${db:Status-Abbrev} \\${Package}\\n" "carbonio*" 2>/dev/null'
+    ' | sed -n "s/^ii *//p"); do'
+    ' i=$(dpkg-query -W -f="\\${Version}" "$p");'
+    ' c=$(apt-cache policy "$p" | sed -n "s/^ *Candidate: *//p");'
+    ' if [ -n "$c" ] && [ "$c" != "(none)" ] && [ "$c" != "$i" ]; then echo "CAND $p $i $c"; fi;'
+    " done'"
+)
+_CANDIDATE = re.compile(r"^CAND ([a-z0-9][a-z0-9.+-]*) (\S+) (\S+)$")
+
+
+def merge_candidates(packages: list[dict[str, str]], carbonio: str) -> list[dict[str, str]]:
+    """``apt list --upgradable`` plus the Carbonio packages it left out but whose candidate
+    differs (what the dashboard counts)."""
+    known = {p["name"] for p in packages}
+    out = list(packages)
+    for line in carbonio.splitlines():
+        m = _CANDIDATE.match(line.strip())
+        if m and m.group(1) not in known:
+            out.append({"name": m.group(1), "to": m.group(3), "from": m.group(2)})
+            known.add(m.group(1))
+    return sorted(out, key=lambda p: p["name"])
 
 
 # --------------------------------------------------------------------------- scripts
