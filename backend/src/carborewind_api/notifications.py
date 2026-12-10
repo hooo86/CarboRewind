@@ -401,7 +401,8 @@ TEXTS: dict[str, dict[str, str]] = {
             "({failed} échec(s) dans l'heure ; comptes visés : {accounts}).\nSi c'est une "
             "attaque, rien à faire : le blocage se lève seul à la fin du délai. Si c'est une "
             "adresse légitime (réseau de l'entreprise), débloquez-la dans CarboRewind : Trafic "
-            "mail → Connexions échouées et IP bloquées.\n"
+            "mail → Connexions échouées et IP bloquées.\nPas d'autre alerte pour cette adresse "
+            "pendant 24 heures, même si elle continue d'essayer.\n"
         ),
         "blacklist_cleared": "[CarboRewind] Adresse {ip} retirée de {zone}",
         "blacklist_cleared_body": "L'adresse {ip} n'apparaît plus dans la liste noire {zone}.\n",
@@ -642,7 +643,8 @@ TEXTS: dict[str, dict[str, str]] = {
             "({failed} failure(s) in the hour; targeted accounts: {accounts}).\nIf it is an "
             "attack, nothing to do: the block ends with its delay. If it is a legitimate "
             "address (company network), unblock it in CarboRewind: Mail traffic → Failed "
-            "logins and blocked IPs.\n"
+            "logins and blocked IPs.\nNo other alert for this address for 24 hours, even if "
+            "it keeps trying.\n"
         ),
         "blacklist_cleared": "[CarboRewind] Address {ip} removed from {zone}",
         "blacklist_cleared_body": "The address {ip} is no longer listed in {zone}.\n",

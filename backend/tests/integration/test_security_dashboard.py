@@ -369,5 +369,16 @@ def test_alert_on_new_blocks(api: TestClient, engine: Engine) -> None:
     report("198.51.100.7", now - timedelta(hours=3))  # old block (first read of the log)
     [alert] = alerts()
     assert "203.0.113.9" in alert.subject and "ana@lnhc.dz" in alert.body
-    report("203.0.113.9", now)  # blocked again
+    # Still trying while blocked: Carbonio logs a suspension at each attempt. No new alert
+    # for this address within 24 hours (the Telegram flood of 50, 54… failures).
+    report("203.0.113.9", now)
+    assert len(alerts()) == 1
+    # A day later, a new block is alerted again.
+    with Session(engine) as s, s.begin():
+        s.execute(
+            update(Notification)
+            .where(Notification.event == "ip_blocked")
+            .values(created_at=now - timedelta(hours=25))
+        )
+    report("203.0.113.9", now + timedelta(minutes=1))
     assert len(alerts()) == 2

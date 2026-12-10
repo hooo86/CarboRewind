@@ -42,6 +42,7 @@ from .db.models import (
     LoginFailure,
     MailAlert,
     MailStat,
+    Notification,
     Outcome,
     SpamSender,
 )
@@ -499,6 +500,21 @@ async def pending_ip_actions(db: AsyncSession) -> list[dict[str, Any]]:
 # Blocks older than this when first reported (e.g. the first read of an old log) are not
 # alerted: the alert is about what happens now.
 ALERT_RECENT = timedelta(hours=2)
+# One alert per address and per day: an attacker that keeps trying while blocked makes
+# Carbonio log a new suspension at each attempt, which is not a new block worth a message.
+ALERT_COOLDOWN = timedelta(hours=24)
+
+
+async def _alerted_recently(db: AsyncSession, ip: str, now: datetime) -> bool:
+    return bool(
+        await db.scalar(
+            select(func.count()).where(
+                Notification.event == "ip_blocked",
+                Notification.dedup_key.like(f"ip_blocked:{ip}:%"),
+                Notification.created_at >= now - ALERT_COOLDOWN,
+            )
+        )
+    )
 
 
 async def record_logins(
@@ -538,7 +554,12 @@ async def record_logins(
         for row in rows:
             last = row["last_suspended_at"]
             before = known.get(row["ip"])
-            if last and (before is None or last > before) and last >= now - ALERT_RECENT:
+            if (
+                last
+                and (before is None or last > before)
+                and last >= now - ALERT_RECENT
+                and not await _alerted_recently(db, row["ip"], now)
+            ):
                 await notify(
                     db,
                     "ip_blocked",
