@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+### Changed
+
+- Pare-feu (pfSense) : tout blocage est définitif, jusqu'à « Débloquer ».
+  - Les adresses publiques que Carbonio suspend sont ajoutées à la liste Blocages → Pare-feu, au lieu d'y figurer seulement 7 jours après leur suspension. Celles suspendues ces 7 derniers jours sont reprises au premier téléchargement de la liste.
+  - Plus de durée pour un blocage manuel ni pour les adresses d'un envoi massif ; les blocages existants deviennent permanents, y compris ceux arrivés à expiration (migration 0036).
+  - Mettre une adresse en confiance dans Carbonio la retire aussi de la liste.
+
 ### Added
 
 - Mise à jour de Carbonio : le serveur se choisit par son agent, sans taper d'IP. L'adresse est celle d'où l'agent se connecte à CarboRewind (nouvelle colonne `agents.last_ip`, migration 0035).

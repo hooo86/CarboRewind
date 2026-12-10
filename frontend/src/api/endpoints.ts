@@ -756,17 +756,15 @@ export const api = {
     }),
   loginFilter: () => request<LoginFilter>("GET", "/api/mail/login-filter"),
   firewall: () => request<Firewall>("GET", "/api/firewall"),
-  firewallBlock: (ip: string, reason?: string, days?: number | null) =>
+  firewallBlock: (ip: string, reason?: string) =>
     request<FirewallBlock>("POST", "/api/firewall/blocks", {
       ip,
       reason: reason || null,
-      days: days || null,
     }),
   firewallUnblock: (ip: string) =>
     request<undefined>("POST", "/api/firewall/blocks/remove", { ip }),
   firewallSettings: (body: {
     include_suspended: boolean;
-    suspended_days: number;
     exclude: string[];
     allowed_sources: string[];
   }) => request<FirewallFeedSettings>("PUT", "/api/firewall/settings", body),

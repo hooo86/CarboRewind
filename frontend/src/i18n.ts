@@ -1252,7 +1252,7 @@ export const resources = {
       },
       firewall: {
         title: "Adresses bloquées sur le pare-feu",
-        help: "Ces adresses sont publiées dans une liste que pfBlockerNG (pfSense) télécharge régulièrement : c'est le pare-feu qui les bloque, avant même qu'elles atteignent Carbonio. Les adresses de la liste blanche (adresses de confiance de Carbonio et exclusions ci-dessous) n'y figurent jamais.",
+        help: "Ces adresses sont publiées dans une liste que pfBlockerNG (pfSense) télécharge régulièrement : c'est le pare-feu qui les bloque, avant même qu'elles atteignent Carbonio. Les adresses de la liste blanche (adresses de confiance de Carbonio et exclusions ci-dessous) n'y figurent jamais. Le blocage est définitif : une adresse reste bloquée jusqu'à ce que vous cliquiez sur « Débloquer ».",
         add: "Bloquer",
         block: "Bloquer",
         blockTitle: "Bloquer {{ip}} sur le pare-feu",
@@ -1266,15 +1266,9 @@ export const resources = {
         inFeed: "Dans la liste pfBlockerNG",
         ip: "Adresse ou réseau",
         reason: "Motif",
-        duration: "Durée",
-        permanent: "Permanent",
-        days_one: "{{count}} jour",
-        days_other: "{{count}} jours",
         by: "Ajoutée par",
-        until: "Jusqu'au",
-        expired: "Expirée",
         whitelisted: "En liste blanche : ignorée",
-        empty: "Aucune adresse bloquée à la main.",
+        empty: "Aucune adresse bloquée.",
         counts:
           "{{manual}} bloquée(s) à la main, {{automatic}} bloquée(s) par Carbonio, {{excluded}} ignorée(s) (liste blanche) — publiées : {{ipv4}} IPv4, {{ipv6}} IPv6.",
         fromSpam: "Origine de spam",
@@ -1310,8 +1304,7 @@ export const resources = {
         },
         settingsTitle: "Contenu de la liste et liste blanche",
         includeSuspended:
-          "Ajouter les adresses publiques bloquées par Carbonio (trop de mots de passe erronés)",
-        suspendedDays: "sur les derniers (jours)",
+          "Bloquer définitivement les adresses publiques que Carbonio suspend (trop de mots de passe erronés)",
         whitelistHelp:
           "Liste blanche : ces adresses ne sont jamais publiées. Un réseau bloqué qui en contient une est découpé autour. Les adresses privées (192.168.x, 10.x…) ne sont jamais ajoutées automatiquement.",
         carbonioWhitelist: "Adresses de confiance de Carbonio :",
@@ -1936,9 +1929,8 @@ export const resources = {
           "Alerter et verrouiller la boîte (plus d'envoi ni de connexion)",
         blockIps:
           "Bloquer aussi l'adresse IP d'où part l'envoi (pare-feu pfSense)",
-        blockDays: "pendant (jours)",
         blockIpsHelp:
-          "Les adresses publiques depuis lesquelles la boîte a envoyé en SMTP authentifié (Outlook, robot qui a volé le mot de passe) sont ajoutées à Blocages → Pare-feu. Jamais le réseau local, le VPN ni la liste blanche. Le webmail n'a pas d'adresse IP à bloquer. Effet au prochain téléchargement de pfBlockerNG.",
+          "Les adresses publiques depuis lesquelles la boîte a envoyé en SMTP authentifié (Outlook, robot qui a volé le mot de passe) sont ajoutées à Blocages → Pare-feu. Jamais le réseau local, le VPN ni la liste blanche. Le webmail n'a pas d'adresse IP à bloquer. Blocage définitif, effectif au prochain téléchargement de pfBlockerNG.",
         ipsBlocked: "IP bloquées : {{list}}",
         exempt:
           "Boîtes exemptées (une par ligne : listes de diffusion, applications…)",
@@ -3988,7 +3980,7 @@ export const resources = {
       },
       firewall: {
         title: "Addresses blocked on the firewall",
-        help: "These addresses are published in a list that pfBlockerNG (pfSense) downloads regularly: the firewall blocks them before they reach Carbonio. Whitelisted addresses (Carbonio's trusted addresses and the exclusions below) are never in it.",
+        help: "These addresses are published in a list that pfBlockerNG (pfSense) downloads regularly: the firewall blocks them before they reach Carbonio. Whitelisted addresses (Carbonio's trusted addresses and the exclusions below) are never in it. Blocks are permanent: an address stays blocked until you click « Unblock ».",
         add: "Block",
         block: "Block",
         blockTitle: "Block {{ip}} on the firewall",
@@ -4002,15 +3994,9 @@ export const resources = {
         inFeed: "In the pfBlockerNG list",
         ip: "Address or network",
         reason: "Reason",
-        duration: "Duration",
-        permanent: "Permanent",
-        days_one: "{{count}} day",
-        days_other: "{{count}} days",
         by: "Added by",
-        until: "Until",
-        expired: "Expired",
         whitelisted: "Whitelisted: ignored",
-        empty: "No address blocked by hand.",
+        empty: "No address blocked.",
         counts:
           "{{manual}} blocked by hand, {{automatic}} blocked by Carbonio, {{excluded}} ignored (whitelist) — published: {{ipv4}} IPv4, {{ipv6}} IPv6.",
         fromSpam: "Spam origin",
@@ -4045,8 +4031,7 @@ export const resources = {
         },
         settingsTitle: "List content and whitelist",
         includeSuspended:
-          "Add the public addresses Carbonio blocked (too many wrong passwords)",
-        suspendedDays: "over the last (days)",
+          "Block for good the public addresses Carbonio suspends (too many wrong passwords)",
         whitelistHelp:
           "Whitelist: these addresses are never published. A blocked network that contains one is split around it. Private addresses (192.168.x, 10.x…) are never added automatically.",
         carbonioWhitelist: "Carbonio's trusted addresses:",
@@ -4646,9 +4631,8 @@ export const resources = {
         actionLock: "Alert and lock the mailbox (no more sending or login)",
         blockIps:
           "Also block the IP address the sending comes from (pfSense firewall)",
-        blockDays: "for (days)",
         blockIpsHelp:
-          "The public addresses the mailbox sent from with authenticated SMTP (Outlook, a robot that stole the password) are added to Blocking → Firewall. Never the local network, the VPN or the whitelist. Webmail has no IP address to block. Effective at pfBlockerNG's next download.",
+          "The public addresses the mailbox sent from with authenticated SMTP (Outlook, a robot that stole the password) are added to Blocking → Firewall. Never the local network, the VPN or the whitelist. Webmail has no IP address to block. Permanent block, effective at pfBlockerNG's next download.",
         ipsBlocked: "IPs blocked: {{list}}",
         exempt:
           "Exempted mailboxes (one per line: mailing lists, applications…)",

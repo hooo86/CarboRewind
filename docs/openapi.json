@@ -3802,13 +3802,6 @@
             "default": true,
             "title": "Include Suspended",
             "type": "boolean"
-          },
-          "suspended_days": {
-            "default": 7,
-            "maximum": 90.0,
-            "minimum": 1.0,
-            "title": "Suspended Days",
-            "type": "integer"
           }
         },
         "title": "FeedSettingsIn",
@@ -3846,10 +3839,6 @@
             ],
             "title": "Last Fetch"
           },
-          "suspended_days": {
-            "title": "Suspended Days",
-            "type": "integer"
-          },
           "token_created_at": {
             "anyOf": [
               {
@@ -3880,7 +3869,6 @@
         },
         "required": [
           "include_suspended",
-          "suspended_days",
           "exclude",
           "allowed_sources",
           "token_set",
@@ -4852,13 +4840,6 @@
             ],
             "title": "Action",
             "type": "string"
-          },
-          "block_days": {
-            "default": 7,
-            "maximum": 365.0,
-            "minimum": 1.0,
-            "title": "Block Days",
-            "type": "integer"
           },
           "block_ips": {
             "default": false,
@@ -12119,19 +12100,6 @@
       "carborewind_api__api__firewall__BlockIn": {
         "additionalProperties": false,
         "properties": {
-          "days": {
-            "anyOf": [
-              {
-                "maximum": 3650.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Days"
-          },
           "ip": {
             "maxLength": 64,
             "minLength": 2,

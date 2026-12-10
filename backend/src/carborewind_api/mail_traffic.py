@@ -30,7 +30,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import audit
+from . import audit, firewall
 from .config import Settings
 from .db.models import (
     Account,
@@ -76,7 +76,6 @@ class MailLimits:
     # Put the public addresses the excess came from (authenticated SMTP) on the firewall
     # list (pfBlockerNG), for this many days. Never the whitelist nor private addresses.
     block_ips: bool = False
-    block_days: int = 7
 
     @classmethod
     def from_json(cls, data: dict[str, Any] | None) -> MailLimits:
@@ -367,7 +366,6 @@ async def _block_ips(
                 db,
                 ip,
                 reason=f"Envoi massif : {email} ({metric})",
-                days=max(1, int(limits.block_days)),
                 by_id=None,
                 by_name="limites d'envoi",
                 now=now,
@@ -554,6 +552,15 @@ async def record_logins(
         for row in rows:
             last = row["last_suspended_at"]
             before = known.get(row["ip"])
+            if last and (before is None or last > before) and last >= now - ALERT_RECENT:
+                # A new suspension: the address is blocked on the firewall for good.
+                await firewall.block_suspended(
+                    db,
+                    row["ip"],
+                    failed=row["failed_mailbox"] + row["failed_smtp"],
+                    accounts=row["accounts"],
+                    now=now,
+                )
             if (
                 last
                 and (before is None or last > before)

@@ -5,9 +5,13 @@ network per line, that pfBlockerNG downloads on its own schedule (an IPv4 or IPv
 Firewall → pfBlockerNG → IP). The list holds:
 
 - the addresses blocked by hand (menu Blocages → Pare-feu, or the « Bloquer » button next to
-  an address), until removed or until their expiry date;
-- optionally, the public addresses Carbonio's invalid login filter suspended during the last
-  ``suspended_days`` days.
+  an address);
+- the public addresses Carbonio's invalid login filter suspended (option, on by default):
+  each new suspension adds the address to the same list (``block_suspended``);
+- the addresses a mailbox sent a mass mailing from (sending limits, option).
+
+Every block is permanent: an address stays on the firewall until it is removed from the list
+by hand. Removing an address suspended by Carbonio is kept, unless Carbonio suspends it again.
 
 The whitelist is always taken out: Carbonio's trusted addresses
 (``zimbraHttpThrottleSafeIPs``) and the feed's own exclusions. A blocked network that
@@ -40,6 +44,8 @@ MAX_EXCLUDES = 500
 # Wider than this is refused: a typo must not cut off a whole continent.
 MIN_PREFIX = {4: 8, 6: 32}
 KEEP_EXPIRED = timedelta(days=30)
+# created_by_name of the addresses added because Carbonio suspended them.
+AUTO_NAME = "Carbonio (connexions échouées)"
 
 Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 
@@ -51,7 +57,10 @@ class FirewallError(ValueError):
 @dataclass
 class FeedSettings:
     include_suspended: bool = True
+    # Before blocks were permanent, the feed carried the addresses suspended in the last
+    # ``suspended_days`` days; they are copied once into the list (``convert_suspended``).
     suspended_days: int = 7
+    suspended_converted: bool = False
     exclude: list[str] = field(default_factory=list)
     allowed_sources: list[str] = field(default_factory=list)
     token_hash: str | None = None
@@ -238,15 +247,32 @@ class Feed:
     excluded: int
 
 
+async def convert_suspended(db: AsyncSession, now: datetime) -> int:
+    """Once: the addresses the feed carried as « suspended in the last days » become
+    permanent blocks, so that they do not leave the firewall when that window passes."""
+    cfg = await load(db)
+    if cfg.suspended_converted:
+        return 0
+    added = 0
+    for net in await suspended_ips(db, cfg, now):
+        if await block_suspended(db, label(net), failed=None, accounts=[], now=now):
+            added += 1
+    cfg = await load(db)
+    cfg.suspended_converted = True
+    await save(db, cfg)
+    return added
+
+
 async def build(db: AsyncSession, now: datetime) -> Feed:
+    await convert_suspended(db, now)
     cfg = await load(db)
     allow = await whitelist(db, cfg)
-    manual = [n for n in networks(b.network for b in await active_blocks(db, now))]
-    auto = await suspended_ips(db, cfg, now)
-    wanted = [*manual, *auto]
+    blocks = await active_blocks(db, now)
+    wanted = networks(b.network for b in blocks)
+    auto = sum(1 for b in blocks if b.created_by_name == AUTO_NAME)
     entries = subtract(wanted, allow)
     excluded = sum(1 for n in wanted if covering(n, allow) is not None)
-    return Feed(entries=entries, manual=len(manual), automatic=len(auto), excluded=excluded)
+    return Feed(entries=entries, manual=len(blocks) - auto, automatic=auto, excluded=excluded)
 
 
 def render(feed: Feed, version: int | None, now: datetime) -> str:
@@ -279,7 +305,6 @@ async def add(
     value: str,
     *,
     reason: str | None,
-    days: int | None,
     by_id: Any,
     by_name: str | None,
     now: datetime,
@@ -291,7 +316,6 @@ async def add(
             f"{label(net)} is in the whitelist ({label(allowed)}): remove it there first"
         )
     key = label(net)
-    expires = now + timedelta(days=days) if days else None
     row = await db.scalar(select(FirewallBlock).where(FirewallBlock.network == key))
     if row is None:
         count = await db.scalar(select(func.count()).select_from(FirewallBlock)) or 0
@@ -300,12 +324,54 @@ async def add(
         row = FirewallBlock(network=key, created_by=by_id)
         db.add(row)
     row.reason = (reason or "").strip()[:300] or None
-    row.expires_at = expires
+    row.expires_at = None  # permanent: until removed by hand
     row.created_by = by_id
     row.created_by_name = by_name
     row.created_at = now
     await db.flush()
     return row
+
+
+async def block_suspended(
+    db: AsyncSession,
+    ip: str,
+    *,
+    failed: int | None,
+    accounts: list[str],
+    now: datetime,
+) -> bool:
+    """Carbonio suspended ``ip``: block it on the firewall for good (option
+    ``include_suspended``). Private and whitelisted addresses are never added; an address
+    already in the list keeps its entry. True when added."""
+    cfg = await load(db)
+    if not cfg.include_suspended:
+        return False
+    try:
+        net = ipaddress.ip_network(ip.strip(), strict=False)
+    except ValueError:
+        return False
+    if not is_public(net) or covering(net, await whitelist(db, cfg)) is not None:
+        return False
+    key = label(net)
+    if await db.scalar(select(FirewallBlock.id).where(FirewallBlock.network == key)):
+        return False
+    if (await db.scalar(select(func.count()).select_from(FirewallBlock)) or 0) >= MAX_BLOCKS:
+        return False
+    detail = f"{failed} échec(s)" if failed is not None else "suspendue"
+    if accounts:
+        detail += " ; comptes : " + ", ".join(accounts[:5])
+    db.add(
+        FirewallBlock(
+            network=key,
+            reason=f"Bloquée par Carbonio ({detail})"[:300],
+            created_by=None,
+            created_by_name=AUTO_NAME,
+            created_at=now,
+            expires_at=None,
+        )
+    )
+    await db.flush()
+    return True
 
 
 async def remove(db: AsyncSession, value: str) -> str:

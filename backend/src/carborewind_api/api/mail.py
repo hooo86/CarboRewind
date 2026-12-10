@@ -8,6 +8,7 @@ be locked or unlocked by hand (the agent applies it within a minute).
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import json
 import uuid
@@ -60,7 +61,6 @@ class LimitsIn(BaseModel):
     max_auto_locks_per_hour: int = Field(default=3, ge=0, le=1000)
     # Also block, on the firewall list, the public addresses the excess came from.
     block_ips: bool = False
-    block_days: int = Field(default=7, ge=1, le=365)
 
 
 @router.get("/limits", response_model=LimitsIn)
@@ -577,6 +577,10 @@ async def queue_ip_action(
         db.add(item)
         await db.flush()
         await db.refresh(item)
+        if action == "trust":
+            # A trusted address leaves the firewall list too (blocks are permanent).
+            with contextlib.suppress(firewall.FirewallError):
+                await firewall.remove(db, body.ip)
         await audit.record(
             db,
             action=f"mail.ip_{action}",

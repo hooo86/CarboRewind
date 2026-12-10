@@ -59,7 +59,11 @@ Pour bloquer une adresse **sur le pare-feu**, avant qu'elle atteigne le serveur 
 
 - bouton **Bloquer** à côté d'une adresse (IP bloquées, Origine du spam), ou
 - menu **Blocages → Pare-feu (pfSense)** : une adresse ou un réseau (CIDR, au plus large /8 en
-  IPv4, /32 en IPv6), un motif, une durée (permanente, ou 1 à 90 jours).
+  IPv4, /32 en IPv6) et un motif.
+
+**Tout blocage est définitif** : une adresse reste dans la liste, donc bloquée par pfSense,
+jusqu'à ce que vous cliquiez sur **Débloquer**. Il n'y a pas de durée, y compris pour les
+adresses ajoutées automatiquement.
 
 CarboRewind ne se connecte pas à pfSense : il publie une liste texte (une adresse ou un réseau
 par ligne) que **pfBlockerNG télécharge** à son rythme :
@@ -76,9 +80,18 @@ https://carborewind.lnhc.dz/api/feeds/firewall/<jeton>/ipv6.txt
   CarboRewind la voit** — celle affichée dans « Dernier téléchargement », souvent l'adresse de
   pfSense sur le réseau du serveur plutôt que celle de son interface d'administration. Laissez
   vide pour le premier téléchargement, puis renseignez-la.
-- **Contenu** : les adresses bloquées à la main non expirées, et (option, active par défaut) les
-  adresses **publiques** que Carbonio a suspendues ces 7 derniers jours (réglable). Les adresses
-  privées, de bouclage ou réservées ne sont jamais ajoutées automatiquement.
+- **Contenu** : toutes les adresses de la liste **Blocages → Pare-feu** :
+  - celles bloquées à la main ;
+  - (option, active par défaut) chaque adresse **publique** que Carbonio suspend après des
+    connexions échouées. Elle est ajoutée à la liste dès que l'agent remonte la suspension,
+    avec le motif « Bloquée par Carbonio (N échec(s) ; comptes : …) » et l'auteur
+    « Carbonio (connexions échouées) ». Une adresse débloquée à la main ne revient que si
+    Carbonio la suspend de nouveau ;
+  - celles d'un envoi massif (limites d'envoi, option).
+
+  Les adresses privées, de bouclage ou réservées ne sont jamais ajoutées automatiquement.
+  Mettre une adresse en confiance dans Carbonio (Trafic mail → IP bloquées) la retire aussi
+  de la liste.
 - **Liste blanche, toujours exclue** : les adresses de confiance de Carbonio
   (`zimbraHttpThrottleSafeIPs`) et les exclusions de l'onglet Pare-feu. Une adresse en liste
   blanche ne peut pas être bloquée ; un réseau bloqué qui contient une adresse en liste blanche

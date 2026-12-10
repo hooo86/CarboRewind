@@ -99,8 +99,11 @@ def test_blocks_whitelist_and_feed(api: TestClient, engine: Engine) -> None:
     r = api.post("/api/firewall/blocks", json={"ip": "198.51.100.7/24"}, headers=h)
     assert r.status_code == 422
     assert api.post("/api/firewall/blocks", json={"ip": "1.0.0.0/2"}, headers=h).status_code == 422
+    # No duration any more: every block stays until removed by hand.
     r = api.post("/api/firewall/blocks", json={"ip": "203.0.113.8/30", "days": 7}, headers=h)
-    assert r.status_code == 201 and r.json()["expires_at"] is not None
+    assert r.status_code == 422
+    r = api.post("/api/firewall/blocks", json={"ip": "203.0.113.8/30"}, headers=h)
+    assert r.status_code == 201 and r.json()["expires_at"] is None
     api.post("/api/firewall/blocks", json={"ip": "2001:db8::1"}, headers=h)
     # The login security list shows which addresses are in the firewall list.
     api.post("/api/firewall/blocks", json={"ip": "192.0.2.77"}, headers=h)
@@ -117,8 +120,8 @@ def test_blocks_whitelist_and_feed(api: TestClient, engine: Engine) -> None:
     r = api.get(f"/api/feeds/firewall/{token}/ipv4.txt")
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/plain")
     lines = [x for x in r.text.splitlines() if not x.startswith("#")]
-    # 203.0.113.8/30 minus 203.0.113.10; 8.8.4.4 suspended (public); 192.168.3.15 is private,
-    # 9.9.9.9 too old.
+    # 203.0.113.8/30 minus 203.0.113.10; 8.8.4.4 suspended (public), now a permanent block;
+    # 192.168.3.15 is private, 9.9.9.9 too old.
     assert lines == [
         "8.8.4.4",
         "45.1.2.3",
@@ -136,7 +139,6 @@ def test_blocks_whitelist_and_feed(api: TestClient, engine: Engine) -> None:
         "/api/firewall/settings",
         json={
             "include_suspended": False,
-            "suspended_days": 7,
             "exclude": ["45.1.2.0/24"],
             "allowed_sources": ["192.168.3.254"],
         },
@@ -150,25 +152,24 @@ def test_blocks_whitelist_and_feed(api: TestClient, engine: Engine) -> None:
         headers=h,
     )
     lines = api.get(f"/api/feeds/firewall/{token}/ipv4.txt").text.splitlines()
-    assert "8.8.4.4" not in lines and "45.1.2.3" not in lines
+    # The suspended address was turned into a permanent block: it stays.
+    assert "8.8.4.4" in lines and "45.1.2.3" not in lines
     overview = api.get("/api/firewall", headers=h).json()
+    auto = {b["network"]: b for b in overview["blocks"]}["8.8.4.4"]
+    assert auto["created_by"] == firewall.AUTO_NAME and auto["expires_at"] is None
+    assert overview["counts"]["automatic"] == 1
     assert overview["settings"]["last_fetch"]["family"] == "ipv4"
     assert {b["network"]: b["whitelisted"] for b in overview["blocks"]}["45.1.2.3"] is True
     assert "203.0.113.10" in overview["whitelist"]
     assert overview["counts"]["ipv6"] == 1
 
-    # Remove, expire, revoke.
+    # Remove (also an address Carbonio had suspended: it does not come back), revoke.
     gone = {"ip": "45.1.2.3"}
     assert api.post("/api/firewall/blocks/remove", json=gone, headers=h).status_code == 204
     assert api.post("/api/firewall/blocks/remove", json=gone, headers=h).status_code == 404
-    with Session(engine) as s, s.begin():
-        s.execute(
-            update(FirewallBlock)
-            .where(FirewallBlock.network == "203.0.113.8/30")
-            .values(expires_at=datetime.now(UTC) - timedelta(minutes=1))
-        )
+    api.post("/api/firewall/blocks/remove", json={"ip": "8.8.4.4"}, headers=h)
     lines = api.get(f"/api/feeds/firewall/{token}/all.txt").text.splitlines()
-    assert "203.0.113.11" not in lines and "2001:db8::1" in lines
+    assert "8.8.4.4" not in lines and "203.0.113.11" in lines and "2001:db8::1" in lines
     assert api.delete("/api/firewall/token", headers=h).status_code == 204
     assert api.get(f"/api/feeds/firewall/{token}/ipv4.txt").status_code == 404
     with Session(engine) as s:

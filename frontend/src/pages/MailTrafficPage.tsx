@@ -214,21 +214,6 @@ export function LimitsForm({
           />
           {t("mail.blockIps")}
         </label>
-        {form.block_ips && (
-          <label className="inline">
-            {t("mail.blockDays")}
-            <input
-              type="number"
-              min={1}
-              max={365}
-              value={form.block_days ?? 7}
-              style={{ width: "5rem" }}
-              onChange={(e) =>
-                setForm({ ...form, block_days: Number(e.target.value) || 7 })
-              }
-            />
-          </label>
-        )}
         <p className="muted small">{t("mail.blockIpsHelp")}</p>
       </fieldset>
       <label>

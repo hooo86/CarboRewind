@@ -40,7 +40,6 @@ class BlockOut(BaseModel):
 
 class FeedSettingsOut(BaseModel):
     include_suspended: bool
-    suspended_days: int
     exclude: list[str]
     allowed_sources: list[str]
     token_set: bool
@@ -61,7 +60,6 @@ class FirewallOut(BaseModel):
 def _settings_out(cfg: firewall.FeedSettings) -> FeedSettingsOut:
     return FeedSettingsOut(
         include_suspended=cfg.include_suspended,
-        suspended_days=cfg.suspended_days,
         exclude=cfg.exclude,
         allowed_sources=cfg.allowed_sources,
         token_set=bool(cfg.token_hash),
@@ -138,8 +136,7 @@ class BlockIn(BaseModel):
 
     ip: str = Field(min_length=2, max_length=64)
     reason: str | None = Field(default=None, max_length=300)
-    # None: until removed by hand.
-    days: int | None = Field(default=None, ge=1, le=3650)
+    # No duration: a block stays until it is removed by hand.
 
 
 @router.post("/blocks", response_model=BlockOut, status_code=status.HTTP_201_CREATED)
@@ -151,14 +148,13 @@ async def block(body: BlockIn, principal: Admin, db: DbSession, request: Request
             db,
             body.ip,
             reason=body.reason,
-            days=body.days,
             by_id=principal.user.id,
             by_name=principal.user.username,
             now=now,
         )
     except firewall.FirewallError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
-    await _audit(db, principal, request, "firewall.block", row.network, days=body.days)
+    await _audit(db, principal, request, "firewall.block", row.network)
     return BlockOut(
         id=row.id,
         network=row.network,
@@ -190,7 +186,6 @@ class FeedSettingsIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     include_suspended: bool = True
-    suspended_days: int = Field(default=7, ge=1, le=90)
     exclude: list[str] = Field(default_factory=list, max_length=firewall.MAX_EXCLUDES)
     allowed_sources: list[str] = Field(default_factory=list, max_length=50)
 
@@ -216,7 +211,6 @@ async def update_settings(
 ) -> FeedSettingsOut:
     cfg = await firewall.load(db)
     cfg.include_suspended = body.include_suspended
-    cfg.suspended_days = body.suspended_days
     cfg.exclude = body.exclude
     cfg.allowed_sources = body.allowed_sources
     await firewall.save(db, cfg)

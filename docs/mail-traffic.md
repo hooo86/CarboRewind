@@ -36,8 +36,8 @@ encore partir (`postqueue -p` / `postsuper` sur le serveur Carbonio pour les ret
 
 **Bloquer aussi l'adresse IP** (option, désactivée par défaut) : au dépassement, les adresses
 publiques depuis lesquelles la boîte a envoyé en SMTP authentifié pendant la période (Outlook,
-téléphone, robot qui a volé le mot de passe) sont ajoutées à **Blocages → Pare-feu** pour le nombre
-de jours choisi (7 par défaut), avec le motif « Envoi massif : <boîte> (<mesure>) ». pfSense les
+téléphone, robot qui a volé le mot de passe) sont ajoutées **définitivement** à **Blocages → Pare-feu**
+(jusqu'à « Débloquer »), avec le motif « Envoi massif : <boîte> (<mesure>) ». pfSense les
 bloque au prochain téléchargement de la liste par pfBlockerNG (voir [security-logins.md](security-logins.md)).
 Ne sont jamais bloquées : les adresses privées (réseau local, VPN) et celles couvertes par la
 **liste blanche** du pare-feu. Ajoutez-y l'adresse publique de vos sites (sortie NAT) : sinon, une

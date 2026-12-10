@@ -212,9 +212,7 @@ describe("mail traffic page", () => {
     });
     expect(screen.queryByLabelText("for (days)")).toBeNull();
     fireEvent.click(screen.getByLabelText(/Also block the IP address/));
-    fireEvent.change(screen.getByLabelText("for (days)"), {
-      target: { value: "3" },
-    });
+    expect(screen.queryByLabelText("for (days)")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
@@ -223,7 +221,6 @@ describe("mail traffic page", () => {
         action: "alert",
         exempt: ["news@lnhc.dz", "app@lnhc.dz"],
         block_ips: true,
-        block_days: 3,
       }),
     );
   });

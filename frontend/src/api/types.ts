@@ -722,7 +722,6 @@ export interface MailLimits {
   action: "alert" | "lock";
   exempt: string[];
   block_ips?: boolean;
-  block_days?: number;
 }
 
 export interface MailAlert {
@@ -1378,7 +1377,6 @@ export interface FirewallBlock {
 
 export interface FirewallFeedSettings {
   include_suspended: boolean;
-  suspended_days: number;
   exclude: string[];
   allowed_sources: string[];
   token_set: boolean;

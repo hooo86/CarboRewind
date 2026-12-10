@@ -13,12 +13,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session
 
-from carborewind_api import rdns
+from carborewind_api import firewall, rdns
 from carborewind_api.config import Settings
 from carborewind_api.db.models import (
     Agent,
     AgentStatus,
     AppSetting,
+    FirewallBlock,
     IpAction,
     LoginFailure,
     Notification,
@@ -60,6 +61,7 @@ def api(
     with Session(engine) as s, s.begin():
         s.execute(delete(LoginFailure))
         s.execute(delete(IpAction))
+        s.execute(delete(FirewallBlock))
         s.execute(delete(Notification).where(Notification.event == "ip_blocked"))
         s.execute(delete(AppSetting).where(AppSetting.key == "smtp"))
         s.execute(delete(SpamSender))
@@ -382,3 +384,12 @@ def test_alert_on_new_blocks(api: TestClient, engine: Engine) -> None:
         )
     report("203.0.113.9", now + timedelta(minutes=1))
     assert len(alerts()) == 2
+    # Each new suspension of a public address blocks it on the firewall for good; not an
+    # old suspension, nor an address of a documentation range (not public).
+    report("45.33.12.7", now)
+    with Session(engine) as s:
+        blocks = {b.network: b for b in s.scalars(select(FirewallBlock))}
+    assert set(blocks) == {"45.33.12.7"}
+    auto = blocks["45.33.12.7"]
+    assert auto.expires_at is None and auto.created_by_name == firewall.AUTO_NAME
+    assert auto.reason is not None and "ana@lnhc.dz" in auto.reason

@@ -973,4 +973,10 @@ ALTER TABLE agents ADD COLUMN last_ip VARCHAR(45);
 
 UPDATE alembic_version SET version_num='0035' WHERE alembic_version.version_num = '0034';
 
+-- Running upgrade 0035 -> 0036
+
+UPDATE firewall_blocks SET expires_at = NULL;
+
+UPDATE alembic_version SET version_num='0036' WHERE alembic_version.version_num = '0035';
+
 COMMIT;

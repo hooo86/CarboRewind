@@ -528,7 +528,6 @@ def test_limit_blocks_the_sending_ips(api: TestClient, engine: Engine) -> None:
         "sent_messages_hour": 10,
         "action": "alert",
         "block_ips": True,
-        "block_days": 3,
     }
     assert api.put("/api/mail/limits", json=limits, headers=h).json()["block_ips"] is True
     report = {
@@ -546,7 +545,7 @@ def test_limit_blocks_the_sending_ips(api: TestClient, engine: Engine) -> None:
         blocks = {b.network: b for b in s.scalars(select(FirewallBlock))}
         assert set(blocks) == {"45.10.20.30"}
         assert blocks["45.10.20.30"].reason == f"Envoi massif : {e['ana']} (sent_messages_hour)"
-        assert blocks["45.10.20.30"].expires_at is not None
+        assert blocks["45.10.20.30"].expires_at is None  # permanent
         alert = s.scalar(select(MailAlert).where(MailAlert.email == e["ana"]))
         assert alert is not None and alert.blocked_ips == ["45.10.20.30"]
         note = s.scalars(

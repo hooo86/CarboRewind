@@ -2682,8 +2682,8 @@ passe si la boîte a été piratée. Les messages déjà en file d&#39;attente a
 encore partir (<code>postqueue -p</code> / <code>postsuper</code> sur le serveur Carbonio pour les retirer).</p>
 <p><strong>Bloquer aussi l&#39;adresse IP</strong> (option, désactivée par défaut) : au dépassement, les adresses
 publiques depuis lesquelles la boîte a envoyé en SMTP authentifié pendant la période (Outlook,
-téléphone, robot qui a volé le mot de passe) sont ajoutées à <strong>Blocages → Pare-feu</strong> pour le nombre
-de jours choisi (7 par défaut), avec le motif « Envoi massif : &lt;boîte&gt; (<mesure>) ». pfSense les
+téléphone, robot qui a volé le mot de passe) sont ajoutées <strong>définitivement</strong> à <strong>Blocages → Pare-feu</strong>
+(jusqu&#39;à « Débloquer »), avec le motif « Envoi massif : &lt;boîte&gt; (<mesure>) ». pfSense les
 bloque au prochain téléchargement de la liste par pfBlockerNG (voir <a href="#security-logins">security-logins.md</a>).
 Ne sont jamais bloquées : les adresses privées (réseau local, VPN) et celles couvertes par la
 <strong>liste blanche</strong> du pare-feu. Ajoutez-y l&#39;adresse publique de vos sites (sortie NAT) : sinon, une
@@ -2795,30 +2795,48 @@ Pour bloquer une adresse <strong>sur le pare-feu</strong>, avant qu&#39;elle att
 <ul>
 <li>bouton <strong>Bloquer</strong> à côté d&#39;une adresse (IP bloquées, Origine du spam), ou</li>
 <li>menu <strong>Blocages → Pare-feu (pfSense)</strong> : une adresse ou un réseau (CIDR, au plus large /8 en
-IPv4, /32 en IPv6), un motif, une durée (permanente, ou 1 à 90 jours).</li>
+IPv4, /32 en IPv6) et un motif.</li>
 </ul>
+<p><strong>Tout blocage est définitif</strong> : une adresse reste dans la liste, donc bloquée par pfSense,
+jusqu&#39;à ce que vous cliquiez sur <strong>Débloquer</strong>. Il n&#39;y a pas de durée, y compris pour les
+adresses ajoutées automatiquement.</p>
 <p>CarboRewind ne se connecte pas à pfSense : il publie une liste texte (une adresse ou un réseau
 par ligne) que <strong>pfBlockerNG télécharge</strong> à son rythme :</p>
 <pre><code>https://carborewind.lnhc.dz/api/feeds/firewall/&lt;jeton&gt;/ipv4.txt
 https://carborewind.lnhc.dz/api/feeds/firewall/&lt;jeton&gt;/ipv6.txt
 </code></pre>
 <ul>
-<li><strong>Jeton</strong> : généré dans l&#39;onglet Pare-feu, affiché une seule fois ; CarboRewind n&#39;en garde que
+<li><p><strong>Jeton</strong> : généré dans l&#39;onglet Pare-feu, affiché une seule fois ; CarboRewind n&#39;en garde que
 le SHA-256. En générer un nouveau invalide l&#39;ancien. Un jeton faux, absent ou une adresse
-source non autorisée reçoivent la même réponse 404.</li>
-<li><strong>Adresses autorisées</strong> : limitez le téléchargement à l&#39;adresse de pfSense <strong>telle que
+source non autorisée reçoivent la même réponse 404.</p>
+</li>
+<li><p><strong>Adresses autorisées</strong> : limitez le téléchargement à l&#39;adresse de pfSense <strong>telle que
 CarboRewind la voit</strong> — celle affichée dans « Dernier téléchargement », souvent l&#39;adresse de
 pfSense sur le réseau du serveur plutôt que celle de son interface d&#39;administration. Laissez
-vide pour le premier téléchargement, puis renseignez-la.</li>
-<li><strong>Contenu</strong> : les adresses bloquées à la main non expirées, et (option, active par défaut) les
-adresses <strong>publiques</strong> que Carbonio a suspendues ces 7 derniers jours (réglable). Les adresses
-privées, de bouclage ou réservées ne sont jamais ajoutées automatiquement.</li>
-<li><strong>Liste blanche, toujours exclue</strong> : les adresses de confiance de Carbonio
+vide pour le premier téléchargement, puis renseignez-la.</p>
+</li>
+<li><p><strong>Contenu</strong> : toutes les adresses de la liste <strong>Blocages → Pare-feu</strong> :</p>
+<ul>
+<li>celles bloquées à la main ;</li>
+<li>(option, active par défaut) chaque adresse <strong>publique</strong> que Carbonio suspend après des
+connexions échouées. Elle est ajoutée à la liste dès que l&#39;agent remonte la suspension,
+avec le motif « Bloquée par Carbonio (N échec(s) ; comptes : …) » et l&#39;auteur
+« Carbonio (connexions échouées) ». Une adresse débloquée à la main ne revient que si
+Carbonio la suspend de nouveau ;</li>
+<li>celles d&#39;un envoi massif (limites d&#39;envoi, option).</li>
+</ul>
+<p>Les adresses privées, de bouclage ou réservées ne sont jamais ajoutées automatiquement.
+Mettre une adresse en confiance dans Carbonio (Trafic mail → IP bloquées) la retire aussi
+de la liste.</p>
+</li>
+<li><p><strong>Liste blanche, toujours exclue</strong> : les adresses de confiance de Carbonio
 (<code>zimbraHttpThrottleSafeIPs</code>) et les exclusions de l&#39;onglet Pare-feu. Une adresse en liste
 blanche ne peut pas être bloquée ; un réseau bloqué qui contient une adresse en liste blanche
-est découpé autour d&#39;elle.</li>
-<li>La date, l&#39;adresse et le nombre d&#39;entrées du <strong>dernier téléchargement</strong> sont affichés : ils
-permettent de vérifier que pfBlockerNG lit bien la liste.</li>
+est découpé autour d&#39;elle.</p>
+</li>
+<li><p>La date, l&#39;adresse et le nombre d&#39;entrées du <strong>dernier téléchargement</strong> sont affichés : ils
+permettent de vérifier que pfBlockerNG lit bien la liste.</p>
+</li>
 </ul>
 <p>Configuration de pfBlockerNG :</p>
 <ol>

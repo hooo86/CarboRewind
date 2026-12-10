@@ -116,7 +116,6 @@ it("blocks an address on the firewall and gives the pfBlockerNG URL", async () =
     ],
     settings: {
       include_suspended: true,
-      suspended_days: 7,
       exclude: [],
       allowed_sources: [],
       token_set: false,
@@ -146,9 +145,8 @@ it("blocks an address on the firewall and gives the pfBlockerNG URL", async () =
   fireEvent.change(screen.getByLabelText("Address or network"), {
     target: { value: "203.0.113.0/24" },
   });
-  fireEvent.change(screen.getByLabelText("Duration"), {
-    target: { value: "7" },
-  });
+  // No duration to choose: every block is permanent.
+  expect(screen.queryByLabelText("Duration")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Block" }));
   expect(
     await screen.findByText(/203.0.113.0\/24 is added to the firewall list/),
@@ -156,7 +154,6 @@ it("blocks an address on the firewall and gives the pfBlockerNG URL", async () =
   expect(calls.find((c) => c.url === "/api/firewall/blocks")?.body).toEqual({
     ip: "203.0.113.0/24",
     reason: null,
-    days: 7,
   });
   fireEvent.click(screen.getByRole("button", { name: "Generate the URL" }));
   const url = (await screen.findByLabelText("IPv4 URL")) as HTMLInputElement;
@@ -171,7 +168,6 @@ it("blocks an address on the firewall and gives the pfBlockerNG URL", async () =
   await waitFor(() =>
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
       include_suspended: true,
-      suspended_days: 7,
       exclude: [],
       allowed_sources: ["192.168.3.254"],
     }),

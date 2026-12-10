@@ -8,7 +8,6 @@ import { formatDate, formatRelative } from "../utils/format";
 import { LoadView, errorMessage, useLoad } from "./common";
 import { NoticeBar, type Notice } from "./notices";
 
-const DURATIONS = [0, 1, 7, 30, 90] as const;
 const STEPS = [1, 2, 3, 4, 5, 6] as const;
 
 const lines = (text: string) =>
@@ -73,7 +72,6 @@ export function FirewallPanel() {
   const [load, reload] = useLoad<Firewall>(() => api.firewall(), [], 60000);
   const [ip, setIp] = useState("");
   const [reason, setReason] = useState("");
-  const [days, setDays] = useState(0);
   const [token, setToken] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
@@ -101,7 +99,7 @@ export function FirewallPanel() {
     if (!v) return;
     void run(
       async () => {
-        await api.firewallBlock(v, reason.trim(), days || null);
+        await api.firewallBlock(v, reason.trim());
         setIp("");
         setReason("");
       },
@@ -133,21 +131,6 @@ export function FirewallPanel() {
                   onChange={(e) => setReason(e.target.value)}
                 />
               </label>
-              <label>
-                {t("firewall.duration")}
-                <select
-                  value={days}
-                  onChange={(e) => setDays(Number(e.target.value))}
-                >
-                  {DURATIONS.map((n) => (
-                    <option key={n} value={n}>
-                      {n === 0
-                        ? t("firewall.permanent")
-                        : t("firewall.days", { count: n })}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <button type="submit" disabled={busy || !ip.trim()}>
                 {t("firewall.add")}
               </button>
@@ -172,7 +155,6 @@ export function FirewallPanel() {
                       <th>{t("firewall.ip")}</th>
                       <th>{t("firewall.reason")}</th>
                       <th>{t("firewall.by")}</th>
-                      <th>{t("firewall.until")}</th>
                       <th />
                     </tr>
                   </thead>
@@ -193,17 +175,6 @@ export function FirewallPanel() {
                         <td className="small wrap">{b.reason ?? "—"}</td>
                         <td className="small">
                           {b.created_by ?? "—"} — {formatDate(b.created_at)}
-                        </td>
-                        <td className="small">
-                          {b.expired ? (
-                            <span className="badge warn">
-                              {t("firewall.expired")}
-                            </span>
-                          ) : b.expires_at ? (
-                            formatDate(b.expires_at)
-                          ) : (
-                            t("firewall.permanent")
-                          )}
                         </td>
                         <td>
                           <button
@@ -353,15 +324,13 @@ function FeedSettingsCard({
   const { t } = useTranslation();
   const s = data.settings;
   const [include, setInclude] = useState(s.include_suspended);
-  const [daysBack, setDaysBack] = useState(String(s.suspended_days));
   const [exclude, setExclude] = useState(s.exclude.join("\n"));
   const [sources, setSources] = useState(s.allowed_sources.join("\n"));
   const [notice, setNotice] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     setInclude(s.include_suspended);
-    setDaysBack(String(s.suspended_days));
-  }, [s.include_suspended, s.suspended_days]);
+  }, [s.include_suspended]);
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -370,7 +339,6 @@ function FeedSettingsCard({
     try {
       await api.firewallSettings({
         include_suspended: include,
-        suspended_days: Number(daysBack) || 7,
         exclude: lines(exclude),
         allowed_sources: lines(sources),
       });
@@ -399,18 +367,6 @@ function FeedSettingsCard({
               onChange={(e) => setInclude(e.target.checked)}
             />
             {t("firewall.includeSuspended")}
-          </label>
-          <label>
-            {t("firewall.suspendedDays")}
-            <input
-              type="number"
-              min={1}
-              max={90}
-              value={daysBack}
-              disabled={!include}
-              onChange={(e) => setDaysBack(e.target.value)}
-              style={{ width: "6rem" }}
-            />
           </label>
         </div>
         <p className="muted small">{t("firewall.whitelistHelp")}</p>
