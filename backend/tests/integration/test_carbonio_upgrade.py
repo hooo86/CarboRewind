@@ -569,14 +569,14 @@ def test_pending_setups_in_a_terminal() -> None:
         "pending-setups -a", MESH_PW, prompt=prompt, on_line=seen.append
     )
     assert code == 0 and "no pending-setups" in out
-    assert channel.command == "sudo -k -S -p '' pending-setups -a"
+    assert channel.command == "sudo -k -S -p '' env LANGUAGE= LC_ALL=C.UTF-8 pending-setups -a"
     # The sudo password first, then the cluster password at the prompt; none on a command line.
     assert channel.sent == [f"{ROOT_PW}\n".encode(), f"{MESH_PW}\n".encode()]
     assert MESH_PW not in channel.command and ROOT_PW not in channel.command
     assert any(line.endswith("********") for line in seen)
     channel = FakeChannel(list(chunks))
     _remote("root", channel).run_pty("pending-setups -a", MESH_PW, prompt=prompt)
-    assert channel.command == "pending-setups -a"
+    assert channel.command == "env LANGUAGE= LC_ALL=C.UTF-8 pending-setups -a"
     assert channel.sent == [f"{MESH_PW}\n".encode()]
 
 
@@ -594,3 +594,5 @@ def test_check_lists_what_the_dashboard_counts() -> None:
         listed[0],
     ]
     assert "'" not in carbonio_upgrade.CARBONIO_CANDIDATES[9:-1]  # one quoted bash -c
+    # A French server: the commands run in English, whose output is parsed.
+    assert carbonio_upgrade.ENGLISH == "env LANGUAGE= LC_ALL=C.UTF-8 "
