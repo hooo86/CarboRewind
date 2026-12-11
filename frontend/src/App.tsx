@@ -29,6 +29,13 @@ import { SignaturesPage } from "./pages/SignaturesPage";
 import { DocumentationPage } from "./pages/DocumentationPage";
 import { OrgUnitsPage } from "./pages/OrgUnitsPage";
 import { UsersPage } from "./pages/UsersPage";
+import { MailboxesPage } from "./pages/MailboxesPage";
+
+/** The dashboard, or the mailboxes for an entity manager (nothing else is theirs). */
+function Home() {
+  const { entityOnly } = useAuth();
+  return entityOnly ? <Navigate to="/mailboxes" replace /> : <DashboardPage />;
+}
 
 export function AppRoutes() {
   const { t } = useTranslation();
@@ -39,7 +46,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<DashboardPage />} />
+        <Route index element={<Home />} />
+        <Route path="mailboxes" element={<MailboxesPage />} />
         <Route path="accounts" element={<AccountsPage />} />
         <Route path="accounts/:id" element={<AccountPage />} />
         <Route

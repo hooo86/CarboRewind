@@ -26,6 +26,30 @@ STATUSES = {"lock": "locked", "unlock": "active"}
 DEFAULT_NEW = "zimbraPrefDefaultSignatureId"
 DEFAULT_REPLY = "zimbraPrefForwardReplySignatureId"
 MAX_SIGNATURE = 1_000_000
+# Attributes a mailbox created from CarboRewind may carry (the server sends nothing else).
+CREATE_ATTRS = frozenset(
+    {
+        "givenName",
+        "sn",
+        "displayName",
+        "title",
+        "company",
+        "ou",
+        "employeeNumber",
+        "telephoneNumber",
+        "mobile",
+        "street",
+        "postalCode",
+        "l",
+        "st",
+        "co",
+        "description",
+        "zimbraNotes",
+        "zimbraMailQuota",
+        "zimbraPrefLocale",
+        "zimbraHideInGal",
+    }
+)
 
 
 def apply_signature(carbonio: CarbonioClient, account_id: str, spec: dict[str, Any]) -> str:
@@ -320,6 +344,9 @@ class MailMonitor:
                     action.pop("password", None)
             self._api.mail_action_done(str(action["id"]), error)
             return
+        if kind == "create":
+            self._create(action)
+            return
         if kind == "delete":
             if protected:
                 error = "protected account (used by CarboRewind itself): not deleted"
@@ -344,6 +371,36 @@ class MailMonitor:
             except SoapFaultError as exc:
                 error = f"{exc.code}: {exc}"[:500]
         self._api.mail_action_done(str(action["id"]), error)
+
+    def _create(self, action: dict[str, Any]) -> None:
+        """New mailbox asked from CarboRewind (creation form): reports its zimbraId."""
+        error = note = None
+        try:
+            spec = dict(action["create"])
+            password = str(action["password"])
+            if not 1 <= len(password) <= 128:
+                raise ValueError("bad password length")
+            attrs = {
+                k: str(v)
+                for k, v in dict(spec.get("attrs") or {}).items()
+                if k in CREATE_ATTRS and v not in (None, "")
+            }
+            must_change = action.get("must_change", True)
+            attrs["zimbraPasswordMustChange"] = "TRUE" if must_change else "FALSE"
+            if cos := spec.get("cos"):
+                cos_id = self._carbonio.cos_id(str(cos))
+                if cos_id is None:
+                    raise ValueError(f"unknown class of service {cos!r}")
+                attrs["zimbraCOSId"] = cos_id
+            note = self._carbonio.create_account(str(action["email"]), password, attrs)
+            log.warning("account %s created", action.get("email"))
+        except (KeyError, TypeError, ValueError) as exc:
+            error = f"invalid creation request: {exc}"[:500]
+        except SoapFaultError as exc:
+            error = f"{exc.code}: {exc.reason}"[:500]
+        finally:
+            action.pop("password", None)  # never kept nor logged
+        self._api.mail_action_done(str(action["id"]), error, note)
 
     enabled = True  # Settings → Agent can turn the watcher off and on again
 

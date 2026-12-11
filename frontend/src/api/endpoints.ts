@@ -1,5 +1,9 @@
 import { downloadFile, request } from "./client";
 import type {
+  Mailbox,
+  MailboxInput,
+  MailboxOptions,
+  MailboxRequest,
   SignaturePreview,
   SignatureTarget,
   SignatureTemplate,
@@ -167,10 +171,16 @@ export const api = {
     },
   ) => request<User>("PATCH", `/api/users/${id}`, body),
   deleteUser: (id: string) => request<undefined>("DELETE", `/api/users/${id}`),
-  grantRole: (id: string, role: Role, domainId: string | null) =>
+  grantRole: (
+    id: string,
+    role: Role,
+    domainId: string | null,
+    orgUnitId: string | null = null,
+  ) =>
     request<User>("POST", `/api/users/${id}/roles`, {
       role,
       domain_id: domainId,
+      org_unit_id: orgUnitId,
     }),
   revokeRole: (id: string, assignmentId: string) =>
     request<User>("DELETE", `/api/users/${id}/roles/${assignmentId}`),
@@ -668,6 +678,46 @@ export const api = {
       { template_id: templateId, target, op, expected },
     ),
   orgUnits: () => request<OrgTree>("GET", "/api/org-units"),
+  mailboxOptions: () =>
+    request<MailboxOptions>("GET", "/api/mailboxes/options"),
+  mailboxes: (params: {
+    q?: string;
+    unit_id?: string;
+    limit?: number;
+    offset?: number;
+  }) =>
+    request<Page<Mailbox>>("GET", "/api/mailboxes", undefined, {
+      q: params.q || undefined,
+      unit_id: params.unit_id || undefined,
+      limit: params.limit ?? 50,
+      offset: params.offset ?? 0,
+    }),
+  createMailbox: (body: MailboxInput) =>
+    request<{ id: string; email: string; action_id: string }>(
+      "POST",
+      "/api/mailboxes",
+      body,
+    ),
+  mailboxPassword: (id: string, password: string, mustChange: boolean) =>
+    request<{ id: string | null; action: string; queued: boolean }>(
+      "POST",
+      `/api/mailboxes/${id}/password`,
+      { password, must_change: mustChange },
+    ),
+  mailboxQuota: (id: string, quotaBytes: number, reason?: string) =>
+    request<{ id: string | null; action: string; queued: boolean }>(
+      "POST",
+      `/api/mailboxes/${id}/quota`,
+      { quota_bytes: quotaBytes, reason: reason || null },
+    ),
+  mailboxArchiving: (id: string, policyId: string, include: boolean) =>
+    request<{ archive_policies: string[] }>(
+      "POST",
+      `/api/mailboxes/${id}/archiving`,
+      { policy_id: policyId, include },
+    ),
+  mailboxRequests: () =>
+    request<MailboxRequest[]>("GET", "/api/mailboxes/requests"),
   createOrgUnit: (body: {
     code: string;
     name: string;

@@ -96,6 +96,8 @@ class Role(enum.StrEnum):
     DOMAIN_ADMIN = "domain_admin"
     RESTORE_OPERATOR = "restore_operator"
     VIEWER = "viewer"
+    # IT staff of a structure (a DR): its mailboxes only (password, quota, archiving, new).
+    ENTITY_ADMIN = "entity_admin"
 
 
 class AccountStatus(enum.StrEnum):
@@ -254,7 +256,8 @@ class UserSession(Base):
 
 
 class RoleAssignment(Base):
-    """Grants a role to a user, globally (``domain_id`` NULL) or on one domain."""
+    """Grants a role to a user, globally (``domain_id`` NULL), on one domain, or on one
+    structure and the structures below it (``org_unit_id``, role ``entity_admin`` only)."""
 
     __tablename__ = "role_assignments"
 
@@ -263,6 +266,9 @@ class RoleAssignment(Base):
     role: Mapped[Role] = mapped_column(_enum(Role, "role"))
     domain_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("domains.id", ondelete="CASCADE")
+    )
+    org_unit_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("org_units.id", ondelete="CASCADE")
     )
     created_at: Mapped[datetime] = _created_at()
 
@@ -274,10 +280,17 @@ class RoleAssignment(Base):
             "user_id",
             "role",
             "domain_id",
+            "org_unit_id",
             name="uq_role_assignments_grant",
             postgresql_nulls_not_distinct=True,
         ),
         CheckConstraint("role <> 'super_admin' OR domain_id IS NULL", name="super_admin_is_global"),
+        # A structure scope is for the entity role only, which always has one.
+        CheckConstraint(
+            "(role = 'entity_admin') = (org_unit_id IS NOT NULL) AND "
+            "(org_unit_id IS NULL OR domain_id IS NULL)",
+            name="entity_scope",
+        ),
     )
 
 
@@ -1054,7 +1067,7 @@ class AccountAction(Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
-    # lock | unlock | delete | quota | password | signature
+    # lock | unlock | delete | quota | password | signature | create
     action: Mapped[str] = mapped_column(String(16))
     value: Mapped[int | None] = mapped_column(BigInteger)  # quota: bytes, 0 = unlimited
     # password: the new one, Fernet-encrypted, erased as soon as the agent reports back.
@@ -1075,7 +1088,7 @@ class AccountAction(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "action IN ('lock', 'unlock', 'delete', 'quota', 'password', 'signature')",
+            "action IN ('lock', 'unlock', 'delete', 'quota', 'password', 'signature', 'create')",
             name="action_known",
         ),
         CheckConstraint("status IN ('pending', 'done', 'failed')", name="status_known"),

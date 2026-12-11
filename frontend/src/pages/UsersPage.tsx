@@ -4,7 +4,16 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { api } from "../api/endpoints";
-import type { Domain, Page, Role, TwoFactorPolicy, User } from "../api/types";
+import type {
+  Domain,
+  OrgTree,
+  OrgUnit,
+  Page,
+  Role,
+  RoleGrant,
+  TwoFactorPolicy,
+  User,
+} from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { LoadView, errorMessage, useLoad } from "../components/common";
 import { NoticeBar, type Notice } from "../components/notices";
@@ -15,7 +24,22 @@ const ROLES: Role[] = [
   "domain_admin",
   "restore_operator",
   "viewer",
+  "entity_admin",
 ];
+
+/** What a role covers: a structure, a domain, or every domain. */
+function grantScope(
+  r: RoleGrant,
+  domains: Domain[],
+  units: OrgUnit[],
+  everything: string,
+): string {
+  if (r.org_unit_id)
+    return units.find((u) => u.id === r.org_unit_id)?.name ?? "?";
+  if (r.domain_id)
+    return domains.find((d) => d.id === r.domain_id)?.name ?? "?";
+  return everything;
+}
 
 function CreateForm({ onDone }: { onDone: (u: User | null) => void }) {
   const { t } = useTranslation();
@@ -128,11 +152,13 @@ function CreateForm({ onDone }: { onDone: (u: User | null) => void }) {
 function UserEditor({
   user,
   domains,
+  units,
   onChanged,
   onClose,
 }: {
   user: User;
   domains: Domain[];
+  units: OrgUnit[];
   onChanged: () => void;
   onClose: () => void;
 }) {
@@ -143,9 +169,10 @@ function UserEditor({
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>("viewer");
   const [domain, setDomain] = useState("");
+  const [unit, setUnit] = useState("");
   const [notice, setNotice] = useState<Notice>(null);
-  const domainName = (id: string | null) =>
-    id ? (domains.find((d) => d.id === id)?.name ?? id) : t("users.allDomains");
+  const scopeName = (r: RoleGrant) =>
+    grantScope(r, domains, units, t("users.allDomains"));
 
   async function act(run: () => Promise<unknown>, ok: string) {
     setNotice(null);
@@ -216,7 +243,7 @@ function UserEditor({
         <ul>
           {user.roles.map((r) => (
             <li key={r.id}>
-              {t(`users.role.${r.role}`)} — {domainName(r.domain_id)}{" "}
+              {t(`users.role.${r.role}`)} — {scopeName(r)}{" "}
               <button
                 type="button"
                 className="link"
@@ -247,7 +274,24 @@ function UserEditor({
             ))}
           </select>
         </label>
-        {role !== "super_admin" && (
+        {role === "entity_admin" && (
+          <label>
+            {t("users.structure")}
+            <select
+              value={unit}
+              required
+              onChange={(e) => setUnit(e.target.value)}
+            >
+              <option value="">{t("users.chooseStructure")}</option>
+              {units.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {[...u.path, u.name].join(" › ")}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {role !== "super_admin" && role !== "entity_admin" && (
           <label>
             {t("users.domain")}
             <select value={domain} onChange={(e) => setDomain(e.target.value)}>
@@ -263,14 +307,17 @@ function UserEditor({
         <button
           type="button"
           className="align-end"
+          disabled={role === "entity_admin" && !unit}
           onClick={() =>
             void act(
               () =>
-                api.grantRole(
-                  user.id,
-                  role,
-                  role === "super_admin" ? null : domain || null,
-                ),
+                role === "entity_admin"
+                  ? api.grantRole(user.id, role, null, unit)
+                  : api.grantRole(
+                      user.id,
+                      role,
+                      role === "super_admin" ? null : domain || null,
+                    ),
               t("users.roleGranted"),
             )
           }
@@ -431,6 +478,7 @@ export function UsersPage() {
   const { canManageUsers } = useAuth();
   const [users, reload] = useLoad<Page<User>>(() => api.users(), []);
   const [domains] = useLoad<Page<Domain>>(() => api.domains(), []);
+  const [tree] = useLoad<OrgTree>(() => api.orgUnits(), []);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -442,10 +490,7 @@ export function UsersPage() {
     );
   }
   const domainList = domains.state === "ready" ? domains.data.items : [];
-  const domainName = (id: string | null) =>
-    id
-      ? (domainList.find((d) => d.id === id)?.name ?? "?")
-      : t("users.allDomains");
+  const unitList = tree.state === "ready" ? tree.data.units : [];
 
   return (
     <>
@@ -477,6 +522,7 @@ export function UsersPage() {
                   key={current.id}
                   user={current}
                   domains={domainList}
+                  units={unitList}
                   onChanged={reload}
                   onClose={() => {
                     setEditing(null);
@@ -516,7 +562,7 @@ export function UsersPage() {
                               u.roles
                                 .map(
                                   (r) =>
-                                    `${t(`users.role.${r.role}`)} (${domainName(r.domain_id)})`,
+                                    `${t(`users.role.${r.role}`)} (${grantScope(r, domainList, unitList, t("users.allDomains"))})`,
                                 )
                                 .join(", ")
                             ) : (

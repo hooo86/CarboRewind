@@ -34,6 +34,7 @@ const ROLE_ORDER = [
   "domain_admin",
   "restore_operator",
   "viewer",
+  "entity_admin",
 ] as const;
 
 /** Account menu at the top right: identity, language, theme, account, settings, sign out. */
@@ -180,6 +181,7 @@ const SECTIONS: Record<string, { label: string; config?: boolean }> = {
   policies: { label: "nav.policies" },
   monitoring: { label: "nav.monitoring" },
   mail: { label: "nav.mail" },
+  mailboxes: { label: "nav.mailboxes" },
   blocking: { label: "nav.blocking" },
   archives: { label: "nav.archives" },
   migrations: { label: "nav.migrations" },
@@ -313,16 +315,28 @@ function AccountsGroup({ tree }: { tree: OrgTree | null }) {
 
 export function Layout() {
   const { t } = useTranslation();
-  const { user, canManageSettings, canManageMigrations, canManageUsers } =
-    useAuth();
-  const [orgLoad] = useLoad<OrgTree>(() => api.orgUnits(), []);
+  const {
+    user,
+    canManageSettings,
+    canManageMigrations,
+    canManageUsers,
+    canManageMailboxes,
+    entityOnly,
+  } = useAuth();
+  // An entity manager sees its mailboxes only: not the tree of the whole organisation.
+  const [orgLoad] = useLoad<OrgTree | null>(
+    () => (entityOnly ? Promise.resolve(null) : api.orgUnits()),
+    [entityOnly],
+  );
   const tree = orgLoad.state === "ready" ? orgLoad.data : null;
   // Below 1024 px the menu is a drawer opened from the app bar.
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
   useEffect(() => setMenuOpen(false), [location.pathname, location.search]);
   // Archived messages are mail content: not for read-only viewers.
-  const canReadArchives = (user?.roles ?? []).some((r) => r.role !== "viewer");
+  const canReadArchives = (user?.roles ?? []).some(
+    (r) => r.role !== "viewer" && r.role !== "entity_admin",
+  );
   const item = (to: string, icon: IconName, label: string, end = false) => (
     <NavLink to={to} end={end}>
       <Icon name={icon} />
@@ -347,12 +361,21 @@ export function Layout() {
           <p className="nav-section" aria-hidden="true">
             {t("nav.administration")}
           </p>
-          {item("/", "dashboard", t("nav.dashboard"), true)}
-          <AccountsGroup tree={tree} />
-          {item("/structures", "tree", t("nav.structures"))}
-          {item("/lists", "lists", t("nav.lists"))}
-          {item("/jobs", "jobs", t("nav.jobs"))}
-          {item("/policies", "policy", t("nav.policies"))}
+          {!entityOnly && (
+            <>
+              {item("/", "dashboard", t("nav.dashboard"), true)}
+              <AccountsGroup tree={tree} />
+            </>
+          )}
+          {canManageMailboxes && item("/mailboxes", "user", t("nav.mailboxes"))}
+          {!entityOnly && (
+            <>
+              {item("/structures", "tree", t("nav.structures"))}
+              {item("/lists", "lists", t("nav.lists"))}
+              {item("/jobs", "jobs", t("nav.jobs"))}
+              {item("/policies", "policy", t("nav.policies"))}
+            </>
+          )}
           {canManageSettings &&
             item("/monitoring", "monitoring", t("nav.monitoring"))}
           {canManageSettings && item("/mail", "traffic", t("nav.mail"))}

@@ -315,6 +315,7 @@ describe("access accounts", () => {
     expect(calls.find((c) => c.url === "/api/users/u2/roles")?.body).toEqual({
       role: "restore_operator",
       domain_id: DOMAIN_ID,
+      org_unit_id: null,
     });
     fireEvent.click(within(editor).getByRole("button", { name: "remove" }));
     expect(await within(editor).findByText(/Role removed/)).toBeInTheDocument();

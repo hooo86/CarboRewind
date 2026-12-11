@@ -659,6 +659,13 @@ class FakeCarbonio:
                 values.remove(value)
         return {"domain": [{"id": body["id"]}]}
 
+    def _GetCosRequest(self, body: dict[str, Any], token: str | None, admin: bool) -> Any:
+        self._admin_only(token, admin)
+        name = body["cos"]["_content"]
+        if name not in ("default", "dr-staff"):
+            raise _Fault("account.NO_SUCH_COS", f"no such cos: {name}")
+        return {"cos": [{"id": f"cos-{name}", "name": name}]}
+
     def _CreateAccountRequest(self, body: dict[str, Any], token: str | None, admin: bool) -> Any:
         self._admin_only(token, admin)
         if any(m.name == body["name"] for m in self.mailboxes.values()):
@@ -667,6 +674,8 @@ class FakeCarbonio:
         mbox = Mailbox(id=attrs.pop("zimbraId", None) or secrets.token_hex(8), name=body["name"])
         mbox.attrs = attrs
         self.mailboxes[mbox.id] = mbox
+        if body.get("password"):
+            self.passwords[mbox.id] = body["password"]
         self.calls.append(f"create-account:{body['name']}")
         return {"account": [self._account_entry(mbox)]}
 

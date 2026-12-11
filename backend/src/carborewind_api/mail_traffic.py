@@ -422,6 +422,21 @@ async def queue_action(
 
 
 PASSWORD_TTL = timedelta(hours=1)
+# Account rows of mailboxes asked from CarboRewind and not created yet in Carbonio carry this
+# in place of the zimbraId (the inventory then finds them by address).
+NEW_PREFIX = "new:"
+
+
+async def forget_uncreated(db: AsyncSession, account_ids: list[uuid.UUID], now: datetime) -> None:
+    """The creation failed: the placeholder account is marked deleted (its request stays)."""
+    if account_ids:
+        await db.execute(
+            update(Account)
+            .where(Account.id.in_(account_ids), Account.carbonio_id.startswith(NEW_PREFIX))
+            .values(status=AccountStatus.DELETED, deleted_at=now)
+        )
+
+
 SIGNATURES_PER_PASS = 50  # a password not applied by then is dropped
 
 
@@ -431,15 +446,25 @@ async def pending_actions(
     """Actions for the agent. A password reset carries the new password, decrypted for this
     answer only (mutual TLS); one waiting for more than an hour is dropped, password erased."""
     now = datetime.now(UTC)
-    await db.execute(
-        update(AccountAction)
-        .where(
-            AccountAction.action == "password",
-            AccountAction.status == "pending",
-            AccountAction.created_at < now - PASSWORD_TTL,
+    expired = (
+        await db.execute(
+            update(AccountAction)
+            .where(
+                AccountAction.action.in_(("password", "create")),
+                AccountAction.status == "pending",
+                AccountAction.created_at < now - PASSWORD_TTL,
+            )
+            .values(
+                status="failed",
+                error="expired: not applied within an hour",
+                secret=None,
+                done_at=now,
+            )
+            .returning(AccountAction.account_id, AccountAction.action)
         )
-        .values(status="failed", error="expired: not applied within an hour", secret=None)
-    )
+    ).all()
+    # A mailbox never created leaves no account behind.
+    await forget_uncreated(db, [a for a, kind in expired if kind == "create"], now)
 
     def waiting(signature: bool, limit: int) -> Any:
         kind = AccountAction.action == "signature"
@@ -469,7 +494,9 @@ async def pending_actions(
             item["value"] = a.value
         if a.action == "signature":
             item["signature"] = {k: v for k, v in (a.payload or {}).items() if k != "batch"}
-        if a.action == "password":
+        if a.action == "create":
+            item["create"] = dict(a.payload or {})
+        if a.action in ("password", "create"):
             try:
                 if settings is None or a.secret is None:
                     raise SecretKeyError("no password to send")
@@ -477,6 +504,8 @@ async def pending_actions(
             except (SecretKeyError, ValueError) as exc:
                 a.status, a.error, a.secret = "failed", str(exc)[:500], None
                 a.done_at = now
+                if a.action == "create":
+                    await forget_uncreated(db, [a.account_id], now)
                 continue
         out.append(item)
     return out

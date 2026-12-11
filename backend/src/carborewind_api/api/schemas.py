@@ -26,6 +26,7 @@ class RoleOut(BaseModel):
     id: uuid.UUID
     role: Role
     domain_id: uuid.UUID | None
+    org_unit_id: uuid.UUID | None = None
 
 
 class UserOut(BaseModel):
@@ -53,7 +54,10 @@ class UserOut(BaseModel):
             is_active=user.is_active,
             locked_until=user.locked_until,
             last_login_at=user.last_login_at,
-            roles=[RoleOut(id=r.id, role=r.role, domain_id=r.domain_id) for r in user.roles],
+            roles=[
+                RoleOut(id=r.id, role=r.role, domain_id=r.domain_id, org_unit_id=r.org_unit_id)
+                for r in user.roles
+            ],
             totp_enabled=bool(user.totp_enabled),
             failed_logins=user.failed_logins or 0,
             created_at=user.created_at,

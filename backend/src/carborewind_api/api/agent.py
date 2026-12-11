@@ -405,6 +405,8 @@ async def inventory(body: InventoryIn, agent: CurrentAgent, db: DbSession) -> In
             .where(
                 Account.carbonio_id.not_in([a.carbonio_id for a in body.accounts]),
                 Account.status != AccountStatus.DELETED,
+                # Asked from CarboRewind, the agent has not created it yet.
+                ~Account.carbonio_id.startswith(mail_traffic.NEW_PREFIX),
             )
             .values(status=AccountStatus.DELETED, deleted_at=now)
         )
@@ -856,7 +858,17 @@ async def account_action_done(
         payload = {k: v for k, v in (action.payload or {}).items() if k not in ("html", "text")}
         action.payload = {**payload, "note": body.note} if body.note else payload
         return
-    if account is not None and not body.error:
+    if action.action == "create" and account is not None:
+        if body.error:
+            await mail_traffic.forget_uncreated(db, [account.id], action.done_at)
+        elif (
+            body.note
+            and account.carbonio_id.startswith(mail_traffic.NEW_PREFIX)
+            and not await db.scalar(select(Account.id).where(Account.carbonio_id == body.note))
+        ):
+            account.carbonio_id = body.note  # its zimbraId; the inventory fills in the rest
+            account.last_seen_at = action.done_at
+    elif account is not None and not body.error:
         if action.action == "quota":
             account.quota_bytes = action.value or None  # 0: unlimited
         elif action.action == "password":

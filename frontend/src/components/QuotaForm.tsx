@@ -15,7 +15,14 @@ export function QuotaForm({
   current,
   onDone,
   onCancel,
+  send = api.setQuota,
 }: {
+  /** Where the change goes (default: the mail traffic API of the administrators). */
+  send?: (
+    accountIds: string[],
+    quotaBytes: number,
+    reason?: string,
+  ) => Promise<{ queued: number; unchanged: number; skipped_deleted: number }>;
   accountIds: string[];
   /** Quota of the account when only one is edited (null or 0: unlimited). */
   current?: number | null;
@@ -40,7 +47,7 @@ export function QuotaForm({
     setNotice(null);
     try {
       const bytes = unlimited ? 0 : Math.round(value * GB);
-      const r = await api.setQuota(accountIds, bytes, reason.trim());
+      const r = await send(accountIds, bytes, reason.trim());
       onDone(
         t("quota.queued", {
           count: r.queued,

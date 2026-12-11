@@ -607,6 +607,21 @@ class CarbonioClient:
         )
         return str(resp["account"][0]["id"])
 
+    def cos_id(self, name: str) -> str | None:
+        """Id of a class of service (``GetCosRequest``); None when it does not exist."""
+        try:
+            resp = self._admin.invoke(
+                "GetCos",
+                NS_ADMIN,
+                {"cos": {"by": "name", "_content": name}},
+                token=self._admin_token_r,
+            )
+        except SoapFaultError as exc:
+            if exc.code == "account.NO_SUCH_COS":
+                return None
+            raise
+        return str(resp["cos"][0]["id"])
+
     def domain_id(self, name: str) -> str | None:
         """Id of a Carbonio domain (``GetDomainRequest``); None when it does not exist."""
         try:

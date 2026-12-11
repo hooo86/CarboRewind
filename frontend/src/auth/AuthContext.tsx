@@ -31,6 +31,10 @@ interface AuthState {
   canManageSettings: boolean;
   /** Mailbox migrations: global super administrators only (migrations:manage). */
   canManageMigrations: boolean;
+  /** Page Boîtes e-mail (mailboxes:manage): super, domain and entity administrators. */
+  canManageMailboxes: boolean;
+  /** Only entity manager roles: the page Boîtes e-mail is all this user may open. */
+  entityOnly: boolean;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -117,12 +121,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   const canManageMigrations = canManageSettings;
   const canManageUsers = canManageSettings;
+  const roleNames = (user?.roles ?? []).map((r) => r.role);
+  const canManageMailboxes = roleNames.some(
+    (r) => r === "super_admin" || r === "domain_admin" || r === "entity_admin",
+  );
+  const entityOnly =
+    roleNames.length > 0 && roleNames.every((r) => r === "entity_admin");
 
   const value = useMemo(
     () => ({
       canManageSettings,
       canManageMigrations,
       canManageUsers,
+      canManageMailboxes,
+      entityOnly,
       refresh,
       user,
       loading,
@@ -143,6 +155,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       canManageSettings,
       canManageMigrations,
       canManageUsers,
+      canManageMailboxes,
+      entityOnly,
       refresh,
     ],
   );

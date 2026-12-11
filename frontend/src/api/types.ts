@@ -2,7 +2,8 @@ export type Role =
   | "super_admin"
   | "domain_admin"
   | "restore_operator"
-  | "viewer";
+  | "viewer"
+  | "entity_admin";
 export type BackupType = "full" | "incremental";
 export type SnapshotStatus = "complete" | "partial" | "expired";
 export type JobStatus =
@@ -23,6 +24,8 @@ export interface RoleGrant {
   id: string;
   role: Role;
   domain_id: string | null;
+  /** entity_admin: the structure (and the ones below it) the role covers. */
+  org_unit_id?: string | null;
 }
 
 export interface User {
@@ -1681,4 +1684,93 @@ export interface CarbonioUpgradeCheck {
   branding: boolean;
   agent_version: string | null;
   problems: string[];
+}
+
+/** ``/api/mailboxes``: the mailboxes of the structures an entity manager looks after. */
+export interface MailboxOptions {
+  everything: boolean;
+  units: {
+    id: string;
+    code: string;
+    name: string;
+    kind: string;
+    parent_id: string | null;
+  }[];
+  domains: { id: string; name: string }[];
+  cos: string[];
+  policies: {
+    id: string;
+    name: string;
+    enabled: boolean;
+    mode: string;
+    older_than_days: number;
+  }[];
+  usual_quota_bytes: number | null;
+  locales: string[];
+}
+
+export interface Mailbox {
+  id: string;
+  email: string;
+  display_name: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  title: string | null;
+  status: "active" | "locked" | "closed" | "deleted";
+  /** Asked from CarboRewind, not created in Carbonio yet. */
+  creating: boolean;
+  org_unit_id: string | null;
+  org_unit: string | null;
+  cos: string | null;
+  quota_bytes: number | null;
+  used_bytes: number | null;
+  last_login_at: string | null;
+  password_changed_at: string | null;
+  password_expires_at: string | null;
+  password_must_change: boolean;
+  archive_policies: string[];
+  archived_messages: number;
+  archived_bytes: number;
+  pending: { action: string; created_at: string }[];
+}
+
+export interface MailboxInput {
+  local_part: string;
+  domain_id: string;
+  org_unit_id: string | null;
+  first_name: string;
+  last_name: string;
+  display_name?: string | null;
+  title?: string | null;
+  company?: string | null;
+  department?: string | null;
+  employee_number?: string | null;
+  phone?: string | null;
+  mobile?: string | null;
+  street?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  description?: string | null;
+  notes?: string | null;
+  password: string;
+  must_change: boolean;
+  cos?: string | null;
+  quota_bytes?: number | null;
+  locale?: string | null;
+  hide_in_gal?: boolean;
+  archive_policy_id?: string | null;
+}
+
+export interface MailboxRequest {
+  id: string;
+  action: "create" | "password" | "quota";
+  email: string;
+  status: "pending" | "done" | "failed";
+  error: string | null;
+  value: number | null;
+  created_at: string;
+  done_at: string | null;
+  created_by: string | null;
 }

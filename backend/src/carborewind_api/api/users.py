@@ -17,7 +17,7 @@ from .. import audit
 from ..auth.service import normalise_username
 from ..auth.sessions import revoke_all_sessions
 from ..authz import Permission
-from ..db.models import AuthSource, Domain, Outcome, Role, RoleAssignment, User
+from ..db.models import AuthSource, Domain, OrgUnit, Outcome, Role, RoleAssignment, User
 from ..security.passwords import WeakPasswordError, hash_password
 from .deps import DbSession, Principal, client_ip, require
 from .schemas import MAX_PAGE, Page, UserOut
@@ -70,11 +70,17 @@ class RoleGrant(BaseModel):
 
     role: Role
     domain_id: uuid.UUID | None = None
+    # entity_admin only, and always: the structure (with the ones below it) it manages.
+    org_unit_id: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def _check(self) -> RoleGrant:
         if self.role is Role.SUPER_ADMIN and self.domain_id is not None:
             raise ValueError("super_admin is always global")
+        if (self.role is Role.ENTITY_ADMIN) != (self.org_unit_id is not None):
+            raise ValueError("entity_admin needs a structure, and only entity_admin has one")
+        if self.org_unit_id is not None and self.domain_id is not None:
+            raise ValueError("a structure or a domain, not both")
         return self
 
 
@@ -212,9 +218,16 @@ async def grant_role(
     user = await _get_user(db, user_id)
     if body.domain_id is not None and await db.get(Domain, body.domain_id) is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "unknown domain")
-    if any(r.role is body.role and r.domain_id == body.domain_id for r in user.roles):
+    if body.org_unit_id is not None and await db.get(OrgUnit, body.org_unit_id) is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "unknown structure")
+    if any(
+        r.role is body.role and r.domain_id == body.domain_id and r.org_unit_id == body.org_unit_id
+        for r in user.roles
+    ):
         raise HTTPException(status.HTTP_409_CONFLICT, "role already granted")
-    user.roles.append(RoleAssignment(role=body.role, domain_id=body.domain_id))
+    user.roles.append(
+        RoleAssignment(role=body.role, domain_id=body.domain_id, org_unit_id=body.org_unit_id)
+    )
     await db.flush()
     await _audit(
         db,
@@ -224,6 +237,7 @@ async def grant_role(
         user,
         role=body.role.value,
         domain_id=str(body.domain_id) if body.domain_id else None,
+        org_unit_id=str(body.org_unit_id) if body.org_unit_id else None,
     )
     return UserOut.of(user)
 
@@ -256,6 +270,7 @@ async def revoke_role(
         user,
         role=assignment.role.value,
         domain_id=str(assignment.domain_id) if assignment.domain_id else None,
+        org_unit_id=str(assignment.org_unit_id) if assignment.org_unit_id else None,
         sessions_revoked=revoked,
     )
     return UserOut.of(user)

@@ -38,11 +38,18 @@ export function PasswordForm({
   email,
   onCancel,
   onDone,
+  send = api.resetPassword,
 }: {
   accountId: string;
   email: string;
   onCancel: () => void;
   onDone: (text: string) => void;
+  /** Where the password goes (default: the mail traffic API of the administrators). */
+  send?: (
+    accountId: string,
+    password: string,
+    mustChange: boolean,
+  ) => Promise<{ queued: boolean }>;
 }) {
   const { t } = useTranslation();
   const [password, setPassword] = useState("");
@@ -65,7 +72,7 @@ export function PasswordForm({
     setBusy(true);
     setNotice(null);
     try {
-      const r = await api.resetPassword(accountId, password, mustChange);
+      const r = await send(accountId, password, mustChange);
       setPassword("");
       setAgain("");
       onDone(

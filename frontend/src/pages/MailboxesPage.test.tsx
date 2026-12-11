@@ -1,0 +1,205 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { App } from "../App";
+import type { Mailbox, MailboxOptions, User } from "../api/types";
+import i18n from "../i18n";
+import { fakeApi, page } from "../test/fakeApi";
+import { suggestLocalPart } from "./MailboxesPage";
+
+beforeEach(async () => {
+  await i18n.changeLanguage("en");
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const DR = "10000000-0000-0000-0000-000000000001";
+const UNIT = "10000000-0000-0000-0000-000000000002";
+const POLICY = "20000000-0000-0000-0000-000000000001";
+
+const it_staff: User = {
+  id: "u2",
+  username: "it.centre",
+  display_name: "IT Centre",
+  email: null,
+  auth_source: "local",
+  roles: [{ id: "r1", role: "entity_admin", domain_id: null, org_unit_id: DR }],
+};
+
+const options: MailboxOptions = {
+  everything: false,
+  units: [
+    { id: DR, code: "4", name: "DR Centre", kind: "dr", parent_id: null },
+    { id: UNIT, code: "31", name: "Unité Koléa", kind: "unit", parent_id: DR },
+  ],
+  domains: [{ id: "d1", name: "lnhc.dz" }],
+  cos: ["default"],
+  policies: [
+    {
+      id: POLICY,
+      name: "Plus d'un an",
+      enabled: true,
+      mode: "copy",
+      older_than_days: 365,
+    },
+  ],
+  usual_quota_bytes: 2 * 1024 ** 3,
+  locales: ["fr", "en", "ar"],
+};
+
+const ana: Mailbox = {
+  id: "a1",
+  email: "ana@lnhc.dz",
+  display_name: "Ana B",
+  first_name: "Ana",
+  last_name: "B",
+  title: "Comptable",
+  status: "active",
+  creating: false,
+  org_unit_id: UNIT,
+  org_unit: "Unité Koléa",
+  cos: "default",
+  quota_bytes: 2 * 1024 ** 3,
+  used_bytes: 1024 ** 3,
+  last_login_at: null,
+  password_changed_at: null,
+  password_expires_at: null,
+  password_must_change: false,
+  archive_policies: [],
+  archived_messages: 0,
+  archived_bytes: 0,
+  pending: [],
+};
+
+function routes() {
+  return fakeApi({
+    "GET /api/auth/me": it_staff,
+    "GET /api/mailboxes/options": options,
+    "GET /api/mailboxes": page([ana]),
+    "GET /api/mailboxes/requests": [
+      {
+        id: "q1",
+        action: "create",
+        email: "old@lnhc.dz",
+        status: "failed",
+        error: "account.INVALID_ATTR",
+        value: null,
+        created_at: "2026-12-11T08:00:00Z",
+        done_at: "2026-12-11T08:01:00Z",
+        created_by: "it.centre",
+      },
+    ],
+    "POST /api/mailboxes": {
+      id: "n1",
+      email: "nadia.benali@lnhc.dz",
+      action_id: "x1",
+    },
+    "POST /api/mailboxes/a1/password": {
+      id: "p1",
+      action: "password",
+      queued: true,
+    },
+    "POST /api/mailboxes/a1/archiving": { archive_policies: [POLICY] },
+  });
+}
+
+describe("mailboxes of an entity manager", () => {
+  it("suggests the address from the name", () => {
+    expect(suggestLocalPart("Nadia", "Ben Ali")).toBe("nadia.benali");
+    expect(suggestLocalPart("Hélène", "")).toBe("helene");
+  });
+
+  it("opens on its mailboxes, with nothing else in the menu", async () => {
+    routes();
+    window.history.pushState({}, "", "/");
+    render(<App />);
+    expect(
+      await screen.findByRole("heading", { name: "Mailboxes" }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/mailboxes");
+    expect(await screen.findByText("ana@lnhc.dz")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Mailboxes of your structures \(DR Centre\)/),
+    ).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "main" });
+    expect(nav).not.toHaveTextContent("Dashboard");
+    expect(nav).not.toHaveTextContent("Policies");
+    expect(nav).toHaveTextContent("Mailboxes");
+    expect(await screen.findByText("account.INVALID_ATTR")).toBeInTheDocument();
+  });
+
+  it("creates a mailbox with the form", async () => {
+    const calls = routes();
+    window.history.pushState({}, "", "/mailboxes");
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "New mailbox" }));
+    const form = screen.getByRole("form", { name: "New mailbox" });
+    fireEvent.change(screen.getByLabelText("First name *"), {
+      target: { value: "Nadia" },
+    });
+    fireEvent.change(screen.getByLabelText("Last name *"), {
+      target: { value: "Ben Ali" },
+    });
+    expect(screen.getByLabelText("Name before the @ *")).toHaveValue(
+      "nadia.benali",
+    );
+    expect(form).toHaveTextContent("nadia.benali@lnhc.dz");
+    fireEvent.change(screen.getByLabelText("Job title"), {
+      target: { value: "Comptable" },
+    });
+    fireEvent.change(screen.getByLabelText("New password *"), {
+      target: { value: "Init-Pass-2026" },
+    });
+    fireEvent.change(screen.getByLabelText("Archiving"), {
+      target: { value: POLICY },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create the mailbox" }));
+    expect(
+      await screen.findByText(/Creation of nadia.benali@lnhc.dz requested/),
+    ).toBeInTheDocument();
+    const sent = calls.find(
+      (c) => c.method === "POST" && c.url === "/api/mailboxes",
+    )?.body as Record<string, unknown>;
+    expect(sent).toMatchObject({
+      local_part: "nadia.benali",
+      domain_id: "d1",
+      org_unit_id: DR,
+      first_name: "Nadia",
+      last_name: "Ben Ali",
+      title: "Comptable",
+      password: "Init-Pass-2026",
+      must_change: true,
+      quota_bytes: 2 * 1024 ** 3,
+      locale: "fr",
+      archive_policy_id: POLICY,
+      phone: null,
+    });
+  });
+
+  it("resets a password and puts a mailbox in an archive policy", async () => {
+    const calls = routes();
+    window.history.pushState({}, "", "/mailboxes");
+    render(<App />);
+    await screen.findByText("ana@lnhc.dz");
+    fireEvent.click(screen.getByRole("button", { name: "Password" }));
+    fireEvent.click(screen.getByRole("button", { name: /Generate/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset the password" }));
+    await waitFor(() =>
+      expect(calls.some((c) => c.url === "/api/mailboxes/a1/password")).toBe(
+        true,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Archiving" }));
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: /Plus d'un an/ }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.find((c) => c.url === "/api/mailboxes/a1/archiving")?.body,
+      ).toEqual({ policy_id: POLICY, include: true }),
+    );
+  });
+});

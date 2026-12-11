@@ -2000,6 +2000,43 @@
         "title": "ArchivedMessageOut",
         "type": "object"
       },
+      "ArchivingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "include": {
+            "title": "Include",
+            "type": "boolean"
+          },
+          "policy_id": {
+            "format": "uuid",
+            "title": "Policy Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "include"
+        ],
+        "title": "ArchivingIn",
+        "type": "object"
+      },
+      "ArchivingOut": {
+        "properties": {
+          "archive_policies": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Archive Policies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "archive_policies"
+        ],
+        "title": "ArchivingOut",
+        "type": "object"
+      },
       "AssignIn": {
         "additionalProperties": false,
         "properties": {
@@ -2399,7 +2436,7 @@
           },
           "mailboxes": {
             "items": {
-              "$ref": "#/components/schemas/MailboxOut"
+              "$ref": "#/components/schemas/carborewind_api__api__migrations__MailboxOut"
             },
             "title": "Mailboxes",
             "type": "array"
@@ -3249,6 +3286,325 @@
         "title": "Contact",
         "type": "object"
       },
+      "CreateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_policy_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archive Policy Id"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "cos": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cos"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "domain_id": {
+            "format": "uuid",
+            "title": "Domain Id",
+            "type": "string"
+          },
+          "employee_number": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Number"
+          },
+          "first_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "First Name",
+            "type": "string"
+          },
+          "hide_in_gal": {
+            "default": false,
+            "title": "Hide In Gal",
+            "type": "boolean"
+          },
+          "last_name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Last Name",
+            "type": "string"
+          },
+          "local_part": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Local Part",
+            "type": "string"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "pattern": "^(fr|en|ar)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
+          "mobile": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile"
+          },
+          "must_change": {
+            "default": true,
+            "title": "Must Change",
+            "type": "boolean"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "org_unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Unit Id"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "quota_bytes": {
+            "anyOf": [
+              {
+                "maximum": 1125899906842624.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quota Bytes"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "password",
+          "local_part",
+          "domain_id",
+          "first_name",
+          "last_name"
+        ],
+        "title": "CreateIn",
+        "type": "object"
+      },
+      "CreateOut": {
+        "properties": {
+          "action_id": {
+            "format": "uuid",
+            "title": "Action Id",
+            "type": "string"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "action_id"
+        ],
+        "title": "CreateOut",
+        "type": "object"
+      },
       "Dashboard": {
         "properties": {
           "accounts": {
@@ -3499,6 +3855,25 @@
           "confirm"
         ],
         "title": "DeleteIn",
+        "type": "object"
+      },
+      "DomainOption": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "DomainOption",
         "type": "object"
       },
       "DomainOut": {
@@ -5681,170 +6056,6 @@
         "title": "MailboxLogIn",
         "type": "object"
       },
-      "MailboxOut": {
-        "properties": {
-          "dry_run": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Dry Run"
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "last_run_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Run At"
-          },
-          "match": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Match"
-          },
-          "password_set": {
-            "title": "Password Set",
-            "type": "boolean"
-          },
-          "progress": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Progress"
-          },
-          "root": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Root"
-          },
-          "source_email": {
-            "title": "Source Email",
-            "type": "string"
-          },
-          "source_login": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Source Login"
-          },
-          "stats": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stats"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          },
-          "target_account_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Account Id"
-          },
-          "target_email": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Email"
-          },
-          "target_status": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AccountStatus"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "source_email",
-          "source_login",
-          "password_set",
-          "target_account_id",
-          "target_email",
-          "target_status",
-          "match",
-          "root",
-          "status",
-          "dry_run",
-          "progress",
-          "stats",
-          "error",
-          "last_run_at"
-        ],
-        "title": "MailboxOut",
-        "type": "object"
-      },
       "MailboxPatch": {
         "additionalProperties": false,
         "properties": {
@@ -6767,6 +6978,71 @@
         "title": "Options",
         "type": "object"
       },
+      "OptionsOut": {
+        "properties": {
+          "cos": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cos",
+            "type": "array"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/DomainOption"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "everything": {
+            "title": "Everything",
+            "type": "boolean"
+          },
+          "locales": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Locales",
+            "type": "array"
+          },
+          "policies": {
+            "items": {
+              "$ref": "#/components/schemas/PolicyOption"
+            },
+            "title": "Policies",
+            "type": "array"
+          },
+          "units": {
+            "items": {
+              "$ref": "#/components/schemas/UnitOption"
+            },
+            "title": "Units",
+            "type": "array"
+          },
+          "usual_quota_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Quota Bytes"
+          }
+        },
+        "required": [
+          "everything",
+          "units",
+          "domains",
+          "cos",
+          "policies",
+          "usual_quota_bytes",
+          "locales"
+        ],
+        "title": "OptionsOut",
+        "type": "object"
+      },
       "OrgTree": {
         "properties": {
           "accounts": {
@@ -7282,6 +7558,37 @@
         "title": "Page[JobOut]",
         "type": "object"
       },
+      "Page_MailboxOut_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/carborewind_api__api__mailboxes__MailboxOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "Page[MailboxOut]",
+        "type": "object"
+      },
       "Page_PolicyRunOut_": {
         "properties": {
           "items": {
@@ -7476,6 +7783,25 @@
           "minutes"
         ],
         "title": "PauseIn",
+        "type": "object"
+      },
+      "PendingOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "created_at"
+        ],
+        "title": "PendingOut",
         "type": "object"
       },
       "PlaceIn": {
@@ -7767,6 +8093,40 @@
           "target_type"
         ],
         "title": "PolicyIn",
+        "type": "object"
+      },
+      "PolicyOption": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "older_than_days": {
+            "title": "Older Than Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "enabled",
+          "mode",
+          "older_than_days"
+        ],
+        "title": "PolicyOption",
         "type": "object"
       },
       "PolicyRunOut": {
@@ -8237,45 +8597,6 @@
         "title": "QueueReasonIn",
         "type": "object"
       },
-      "QuotaIn": {
-        "additionalProperties": false,
-        "properties": {
-          "account_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "maxItems": 2000,
-            "minItems": 1,
-            "title": "Account Ids",
-            "type": "array"
-          },
-          "quota_bytes": {
-            "maximum": 1125899906842624.0,
-            "minimum": 0.0,
-            "title": "Quota Bytes",
-            "type": "integer"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          }
-        },
-        "required": [
-          "account_ids",
-          "quota_bytes"
-        ],
-        "title": "QuotaIn",
-        "type": "object"
-      },
       "QuotaOut": {
         "properties": {
           "not_found": {
@@ -8456,6 +8777,90 @@
           "error"
         ],
         "title": "ReplicationOut",
+        "type": "object"
+      },
+      "RequestOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done At"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "email",
+          "status",
+          "error",
+          "value",
+          "created_at",
+          "done_at",
+          "created_by"
+        ],
+        "title": "RequestOut",
         "type": "object"
       },
       "RestoreIn": {
@@ -8769,7 +9174,8 @@
           "super_admin",
           "domain_admin",
           "restore_operator",
-          "viewer"
+          "viewer",
+          "entity_admin"
         ],
         "title": "Role",
         "type": "string"
@@ -8788,6 +9194,18 @@
               }
             ],
             "title": "Domain Id"
+          },
+          "org_unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Unit Id"
           },
           "role": {
             "$ref": "#/components/schemas/Role"
@@ -8835,6 +9253,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "org_unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Unit Id"
           },
           "role": {
             "$ref": "#/components/schemas/Role"
@@ -10865,6 +11295,48 @@
         "title": "TotpSetupOut",
         "type": "object"
       },
+      "UnitOption": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "kind",
+          "parent_id"
+        ],
+        "title": "UnitOption",
+        "type": "object"
+      },
       "UpdateAgentOut": {
         "properties": {
           "id": {
@@ -12267,6 +12739,45 @@
         "title": "Overview",
         "type": "object"
       },
+      "carborewind_api__api__mail__QuotaIn": {
+        "additionalProperties": false,
+        "properties": {
+          "account_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 2000,
+            "minItems": 1,
+            "title": "Account Ids",
+            "type": "array"
+          },
+          "quota_bytes": {
+            "maximum": 1125899906842624.0,
+            "minimum": 0.0,
+            "title": "Quota Bytes",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "account_ids",
+          "quota_bytes"
+        ],
+        "title": "QuotaIn",
+        "type": "object"
+      },
       "carborewind_api__api__mail__UnblockIn": {
         "additionalProperties": false,
         "properties": {
@@ -12281,6 +12792,406 @@
           "value"
         ],
         "title": "UnblockIn",
+        "type": "object"
+      },
+      "carborewind_api__api__mailboxes__MailboxOut": {
+        "properties": {
+          "archive_policies": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Archive Policies",
+            "type": "array"
+          },
+          "archived_bytes": {
+            "title": "Archived Bytes",
+            "type": "integer"
+          },
+          "archived_messages": {
+            "title": "Archived Messages",
+            "type": "integer"
+          },
+          "cos": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cos"
+          },
+          "creating": {
+            "title": "Creating",
+            "type": "boolean"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_login_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Login At"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "org_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Unit"
+          },
+          "org_unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Unit Id"
+          },
+          "password_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Changed At"
+          },
+          "password_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Expires At"
+          },
+          "password_must_change": {
+            "title": "Password Must Change",
+            "type": "boolean"
+          },
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/PendingOut"
+            },
+            "title": "Pending",
+            "type": "array"
+          },
+          "quota_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quota Bytes"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AccountStatus"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "used_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Bytes"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "first_name",
+          "last_name",
+          "title",
+          "status",
+          "creating",
+          "org_unit_id",
+          "org_unit",
+          "cos",
+          "quota_bytes",
+          "used_bytes",
+          "last_login_at",
+          "password_changed_at",
+          "password_expires_at",
+          "password_must_change",
+          "archive_policies",
+          "archived_messages",
+          "archived_bytes",
+          "pending"
+        ],
+        "title": "MailboxOut",
+        "type": "object"
+      },
+      "carborewind_api__api__mailboxes__QuotaIn": {
+        "additionalProperties": false,
+        "properties": {
+          "quota_bytes": {
+            "maximum": 1125899906842624.0,
+            "minimum": 0.0,
+            "title": "Quota Bytes",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "quota_bytes"
+        ],
+        "title": "QuotaIn",
+        "type": "object"
+      },
+      "carborewind_api__api__migrations__MailboxOut": {
+        "properties": {
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dry Run"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "match": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match"
+          },
+          "password_set": {
+            "title": "Password Set",
+            "type": "boolean"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Progress"
+          },
+          "root": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Root"
+          },
+          "source_email": {
+            "title": "Source Email",
+            "type": "string"
+          },
+          "source_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Login"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stats"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "target_account_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Account Id"
+          },
+          "target_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Email"
+          },
+          "target_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "source_email",
+          "source_login",
+          "password_set",
+          "target_account_id",
+          "target_email",
+          "target_status",
+          "match",
+          "root",
+          "status",
+          "dry_run",
+          "progress",
+          "stats",
+          "error",
+          "last_run_at"
+        ],
+        "title": "MailboxOut",
         "type": "object"
       },
       "carborewind_api__api__monitoring__Overview": {
@@ -18203,7 +19114,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/QuotaIn"
+                "$ref": "#/components/schemas/carborewind_api__api__mail__QuotaIn"
               }
             }
           },
@@ -18974,6 +19885,371 @@
         ]
       }
     },
+    "/api/mailboxes": {
+      "get": {
+        "description": "Mailboxes in scope, by address; ``unit_id`` narrows to a structure and below it.",
+        "operationId": "list_mailboxes_api_mailboxes_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unit Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_MailboxOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Mailboxes",
+        "tags": [
+          "mailboxes"
+        ]
+      },
+      "post": {
+        "description": "Ask the agent to create a mailbox (within a minute). The account appears at once,\nmarked « en création », and belongs to the chosen structure.",
+        "operationId": "create_mailbox_api_mailboxes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Mailbox",
+        "tags": [
+          "mailboxes"
+        ]
+      }
+    },
+    "/api/mailboxes/options": {
+      "get": {
+        "description": "What the page and the creation form offer to this user.",
+        "operationId": "options_api_mailboxes_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Options",
+        "tags": [
+          "mailboxes"
+        ]
+      }
+    },
+    "/api/mailboxes/requests": {
+      "get": {
+        "description": "Latest creations, passwords and quotas asked on the mailboxes in scope, with their\noutcome.",
+        "operationId": "list_requests_api_mailboxes_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RequestOut"
+                  },
+                  "title": "Response List Requests Api Mailboxes Requests Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Requests",
+        "tags": [
+          "mailboxes"
+        ]
+      }
+    },
+    "/api/mailboxes/{account_id}/archiving": {
+      "post": {
+        "description": "Put the mailbox in or out of an archive policy. Leaving a policy only narrows it;\njoining one takes the policy's settings as they are (it is not simulated again).",
+        "operationId": "set_archiving_api_mailboxes__account_id__archiving_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchivingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchivingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Archiving",
+        "tags": [
+          "mailboxes"
+        ]
+      }
+    },
+    "/api/mailboxes/{account_id}/password": {
+      "post": {
+        "description": "New password, applied by the agent within a minute and never written to a log.",
+        "operationId": "set_password_api_mailboxes__account_id__password_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Password",
+        "tags": [
+          "mailboxes"
+        ]
+      }
+    },
+    "/api/mailboxes/{account_id}/quota": {
+      "post": {
+        "description": "New mail quota, applied by the agent within a minute.",
+        "operationId": "set_quota_api_mailboxes__account_id__quota_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/carborewind_api__api__mailboxes__QuotaIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Quota",
+        "tags": [
+          "mailboxes"
+        ]
+      }
+    },
     "/api/me/dashboard": {
       "get": {
         "description": "The caller's dashboard layout (``widgets: null`` = the default one).",
@@ -19660,7 +20936,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MailboxOut"
+                  "$ref": "#/components/schemas/carborewind_api__api__migrations__MailboxOut"
                 }
               }
             },

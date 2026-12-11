@@ -43,7 +43,7 @@ blockquote{margin:12px 0;padding:4px 14px;border-left:4px solid var(--accent);co
 <h2>Sommaire</h2>
 <ul>
 <li><span class="toc-chapter">Installation et architecture</span><ul><li><a href="#install">Installation de CarboRewind</a></li><li><a href="#architecture">Architecture de CarboRewind</a></li><li><a href="#storage">Stockage du dépôt de sauvegarde</a></li><li><a href="#repository">Dépôt de sauvegarde</a></li><li><a href="#agent-settings">Réglages de l'agent depuis l'interface</a></li></ul></li>
-<li><span class="toc-chapter">Comptes</span><ul><li><a href="#org-units">Structures de l'organisation</a></li><li><a href="#account-lists">Listes de comptes (menu Listes)</a></li><li><a href="#signatures">Signatures (menu Signatures)</a></li><li><a href="#contacts-export">Export de contacts pour Outlook (CSV)</a></li></ul></li>
+<li><span class="toc-chapter">Comptes</span><ul><li><a href="#mailboxes">Boîtes e-mail (gestion par entité)</a></li><li><a href="#org-units">Structures de l'organisation</a></li><li><a href="#account-lists">Listes de comptes (menu Listes)</a></li><li><a href="#signatures">Signatures (menu Signatures)</a></li><li><a href="#contacts-export">Export de contacts pour Outlook (CSV)</a></li></ul></li>
 <li><span class="toc-chapter">Sauvegarde et restauration</span><ul><li><a href="#scheduling">Planification, rétention et purge</a></li><li><a href="#backup-engine">Moteur de sauvegarde</a></li><li><a href="#restore">Restauration</a></li><li><a href="#server-backup">Sauvegarde et restauration du serveur CarboRewind</a></li><li><a href="#standby">Serveur de secours (reprise rapide après sinistre)</a></li><li><a href="#rebuild">Reconstruction du serveur Carbonio (menu Reconstruction)</a></li></ul></li>
 <li><span class="toc-chapter">Archives et migrations</span><ul><li><a href="#archives">Archivage</a></li><li><a href="#migrations">Migrations IMAP vers Carbonio</a></li></ul></li>
 <li><span class="toc-chapter">Supervision et sécurité</span><ul><li><a href="#monitoring">Supervision</a></li><li><a href="#notifications">Notifications par e-mail</a></li><li><a href="#mail-traffic">Trafic mail : limites d'envoi, spams</a></li><li><a href="#security-logins">Connexions échouées, IP bloquées et origine du spam</a></li><li><a href="#logs">Journaux dans l'interface</a></li><li><a href="#audit">Journal d'audit</a></li></ul></li>
@@ -831,6 +831,176 @@ reprend toujours depuis un point de reprise dont tous les fichiers sont durables
 </ul>
 </article></section>
 <section class="chapter" id="chapitre-2"><h1>Comptes</h1>
+<article class="doc-page" id="page-mailboxes">
+<h2 id="mailboxes">Boîtes e-mail (gestion par entité)</h2>
+<p>Menu <strong>Administration → Boîtes e-mail</strong>. Cette page sert aux informaticiens des directions
+régionales : chacun gère les boîtes de sa structure, avec des droits limités.</p>
+<h3 id="mailboxes--qui-voit-quoi">Qui voit quoi</h3>
+<table>
+<thead>
+<tr>
+<th>Rôle</th>
+<th>Boîtes visibles</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>super_admin</code></td>
+<td>toutes</td>
+</tr>
+<tr>
+<td><code>domain_admin</code></td>
+<td>celles de ses domaines</td>
+</tr>
+<tr>
+<td><code>entity_admin</code> (gestionnaire d&#39;entité)</td>
+<td>celles de sa structure et des structures qui en dépendent (unités, antennes)</td>
+</tr>
+</tbody></table>
+<p>Un <strong>gestionnaire d&#39;entité</strong> n&#39;a accès à rien d&#39;autre. Il ne voit ni tableau de bord, ni
+sauvegardes, ni politiques, ni le contenu des messages. À la connexion, il arrive directement
+sur cette page.</p>
+<p>Une boîte appartient à une structure par le menu <strong>Structures</strong> (affectation en masse, voir
+<a href="#org-units">Structures</a>). Une boîte qui n&#39;est rattachée à aucune structure n&#39;est visible
+d&#39;aucun gestionnaire d&#39;entité.</p>
+<h3 id="mailboxes--donner-le-role-a-un-informaticien">Donner le rôle à un informaticien</h3>
+<ol>
+<li><strong>Configuration → Comptes d&#39;accès</strong> : créer le compte (local ou LDAP).</li>
+<li><strong>Ajouter le rôle</strong> : choisir « Gestionnaire d&#39;entité », puis la structure, par exemple
+« Direction Régionale Centre ».</li>
+<li>La double authentification suit la politique de <strong>Paramètres → Sécurité</strong>.</li>
+</ol>
+<p>Un même compte peut recevoir le rôle sur plusieurs structures.</p>
+<h3 id="mailboxes--ce-qu-39-il-peut-faire">Ce qu&#39;il peut faire</h3>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Détail</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Créer une boîte</strong></td>
+<td>formulaire complet (voir ci-dessous). La boîte apparaît aussitôt « en création » ; l&#39;agent la crée dans Carbonio en une minute environ.</td>
+</tr>
+<tr>
+<td><strong>Mot de passe</strong></td>
+<td>nouveau mot de passe, généré ou saisi, avec « à changer à la prochaine connexion ». Refusé pour un compte administrateur Carbonio.</td>
+</tr>
+<tr>
+<td><strong>Quota</strong></td>
+<td>nouvelle taille en Go, ou illimité.</td>
+</tr>
+<tr>
+<td><strong>Archivage</strong></td>
+<td>ajouter ou retirer la boîte d&#39;une politique d&#39;archivage existante.</td>
+</tr>
+</tbody></table>
+<p>Les politiques d&#39;archivage elles-mêmes (critères, mode, rétention) restent réservées aux
+super-administrateurs (<strong>Archives</strong>). Retirer une boîte ne fait que réduire la politique.
+Ajouter une boîte l&#39;intègre à la politique telle qu&#39;elle est, sans nouvelle simulation.</p>
+<p>Les mots de passe ne sont jamais écrits dans un journal. Ils sont gardés chiffrés jusqu&#39;à ce que
+l&#39;agent les applique, puis effacés. Une demande non appliquée dans l&#39;heure est abandonnée.</p>
+<h3 id="mailboxes--formulaire-de-creation">Formulaire de création</h3>
+<table>
+<thead>
+<tr>
+<th>Rubrique</th>
+<th>Champs</th>
+<th>Attribut Carbonio</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Identité</td>
+<td>Prénom *, Nom *, Nom affiché (par défaut « Prénom Nom »), Fonction, Matricule</td>
+<td><code>givenName</code>, <code>sn</code>, <code>displayName</code>, <code>title</code>, <code>employeeNumber</code></td>
+</tr>
+<tr>
+<td>Adresse e-mail</td>
+<td>Identifiant * (proposé : <code>prenom.nom</code>, sans accents), Domaine *</td>
+<td>nom du compte</td>
+</tr>
+<tr>
+<td>Rattachement</td>
+<td>Structure * (une des siennes), Service, Société</td>
+<td>— , <code>ou</code>, <code>company</code></td>
+</tr>
+<tr>
+<td>Coordonnées</td>
+<td>Téléphone, Mobile, Adresse, Code postal, Ville, Wilaya, Pays</td>
+<td><code>telephoneNumber</code>, <code>mobile</code>, <code>street</code>, <code>postalCode</code>, <code>l</code>, <code>st</code>, <code>co</code></td>
+</tr>
+<tr>
+<td>Boîte</td>
+<td>Mot de passe * (8 caractères minimum, ou « Générer »), à changer à la connexion, Quota (par défaut le plus courant de ses boîtes), Classe de service, Langue, Politique d&#39;archivage, Masquer dans le carnet global</td>
+<td><code>zimbraPasswordMustChange</code>, <code>zimbraMailQuota</code>, <code>zimbraCOSId</code>, <code>zimbraPrefLocale</code>, <code>zimbraHideInGal</code></td>
+</tr>
+<tr>
+<td>Compléments</td>
+<td>Description, Notes</td>
+<td><code>description</code>, <code>zimbraNotes</code></td>
+</tr>
+</tbody></table>
+<p>Domaines proposés : ceux des boîtes déjà dans ses structures. Si ses structures n&#39;ont encore
+aucune boîte, tous les domaines sont proposés. Une adresse déjà utilisée, comme boîte ou comme
+alias, est refusée.</p>
+<p>L&#39;agent n&#39;accepte que les attributs de cette liste. Il refuse une classe de service inconnue,
+et Carbonio refuse un mot de passe trop faible pour sa politique. Dans ces cas, la demande
+passe en <strong>échec</strong> et la boîte « en création » disparaît de la liste.</p>
+<h3 id="mailboxes--demandes">Demandes</h3>
+<p>Le bas de la page liste les 50 dernières demandes sur ses boîtes : création, mot de passe et
+quota. Pour chacune : qui l&#39;a faite, quand, et le résultat (en attente, appliquée, échec avec
+le message de Carbonio). La liste se rafraîchit toute seule.</p>
+<p>Toutes les actions sont aussi au journal d&#39;audit : <code>mailbox.create_request</code>,
+<code>account.password_request</code>, <code>account.quota_request</code> et <code>mailbox.archiving</code>. Les tentatives
+hors de sa structure y figurent sous <code>authz.denied</code>.</p>
+<h3 id="mailboxes--api">API</h3>
+<table>
+<thead>
+<tr>
+<th>Méthode</th>
+<th>Chemin</th>
+<th>Rôle</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>GET</td>
+<td><code>/api/mailboxes/options</code></td>
+<td>structures, domaines, classes de service, politiques, quota habituel</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/mailboxes?q=&amp;unit_id=</code></td>
+<td>boîtes dans sa portée</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/mailboxes</code></td>
+<td>créer une boîte</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/mailboxes/{id}/password</code></td>
+<td>nouveau mot de passe</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/mailboxes/{id}/quota</code></td>
+<td>nouveau quota</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/mailboxes/{id}/archiving</code></td>
+<td>dans ou hors d&#39;une politique d&#39;archivage</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/mailboxes/requests</code></td>
+<td>dernières demandes et leur résultat</td>
+</tr>
+</tbody></table>
+<p>Toutes demandent <code>mailboxes:manage</code>. Une boîte hors de sa portée répond 404, comme une boîte
+inexistante.</p>
+</article>
 <article class="doc-page" id="page-org-units">
 <h2 id="org-units">Structures de l&#39;organisation</h2>
 <p>Menu <strong>Structures</strong> (migration 0029, table <code>org_units</code>, colonne <code>accounts.org_unit_id</code>).</p>
@@ -2014,6 +2184,9 @@ consultables depuis l&#39;écran <strong>Archives</strong>.</p>
 </tr>
 </tbody></table>
 <p>Le compte technique de CarboRewind n&#39;est jamais archivé.</p>
+<p>Les gestionnaires d&#39;entité (informaticiens des DR) peuvent ajouter ou retirer une boîte de leur
+structure d&#39;une politique existante, depuis <strong>Boîtes e-mail</strong>. Ils ne modifient jamais les
+réglages de la politique (voir <a href="#mailboxes">Boîtes e-mail</a>).</p>
 <h4 id="archives--modes">Modes</h4>
 <ul>
 <li><strong>Simulation</strong> : compte les messages concernés et leur volume, par dossier, sans rien copier.</li>
@@ -3808,6 +3981,11 @@ exit 0
 <td>globale ou un domaine</td>
 <td>supervision : état des sauvegardes et métadonnées, <strong>sans accès au contenu des mails</strong></td>
 </tr>
+<tr>
+<td><code>entity_admin</code></td>
+<td>toujours une <strong>structure</strong> (DR…) et celles en dessous</td>
+<td>informaticien d&#39;une direction : boîtes e-mail de sa structure uniquement (création, mot de passe, quota, archivage), voir <a href="#mailboxes">Boîtes e-mail</a></td>
+</tr>
 </tbody></table>
 <p>Un utilisateur peut cumuler plusieurs attributions, par exemple <code>viewer</code> global et
 <code>restore_operator</code> sur <code>example.org</code>. Ses droits effectifs sont l&#39;<strong>union</strong> des attributions,
@@ -3822,6 +4000,7 @@ chacune avec sa portée.</p>
 <th><code>domain_admin</code></th>
 <th><code>restore_operator</code></th>
 <th><code>viewer</code></th>
+<th><code>entity_admin</code></th>
 </tr>
 </thead>
 <tbody><tr>
@@ -3830,6 +4009,7 @@ chacune avec sa portée.</p>
 <td>✅</td>
 <td>✅</td>
 <td>✅</td>
+<td>—</td>
 </tr>
 <tr>
 <td><code>backups:read</code></td>
@@ -3837,6 +4017,7 @@ chacune avec sa portée.</p>
 <td>✅</td>
 <td>✅</td>
 <td>✅</td>
+<td>—</td>
 </tr>
 <tr>
 <td><code>content:preview</code></td>
@@ -3844,11 +4025,13 @@ chacune avec sa portée.</p>
 <td>✅</td>
 <td>✅</td>
 <td>—</td>
+<td>—</td>
 </tr>
 <tr>
 <td><code>backups:run</code></td>
 <td>✅</td>
 <td>✅</td>
+<td>—</td>
 <td>—</td>
 <td>—</td>
 </tr>
@@ -3858,11 +4041,13 @@ chacune avec sa portée.</p>
 <td>✅</td>
 <td>✅</td>
 <td>—</td>
+<td>—</td>
 </tr>
 <tr>
 <td><code>policies:manage</code></td>
 <td>✅</td>
 <td>✅</td>
+<td>—</td>
 <td>—</td>
 <td>—</td>
 </tr>
@@ -3872,10 +4057,12 @@ chacune avec sa portée.</p>
 <td>✅</td>
 <td>—</td>
 <td>—</td>
+<td>—</td>
 </tr>
 <tr>
 <td><code>users:manage</code> (global uniquement)</td>
 <td>✅</td>
+<td>—</td>
 <td>—</td>
 <td>—</td>
 <td>—</td>
@@ -3886,10 +4073,12 @@ chacune avec sa portée.</p>
 <td>—</td>
 <td>—</td>
 <td>—</td>
+<td>—</td>
 </tr>
 <tr>
 <td><code>settings:manage</code> (global uniquement)</td>
 <td>✅</td>
+<td>—</td>
 <td>—</td>
 <td>—</td>
 <td>—</td>
@@ -3900,6 +4089,7 @@ chacune avec sa portée.</p>
 <td>—</td>
 <td>—</td>
 <td>—</td>
+<td>—</td>
 </tr>
 <tr>
 <td><code>archives:manage</code> (global uniquement)</td>
@@ -3907,10 +4097,22 @@ chacune avec sa portée.</p>
 <td>—</td>
 <td>—</td>
 <td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>mailboxes:manage</code></td>
+<td>✅</td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td>✅</td>
 </tr>
 </tbody></table>
 <!-- END GENERATED MATRIX -->
 
+<p><code>mailboxes:manage</code> est la seule permission qu&#39;une attribution limitée à une structure peut
+donner. La contrainte SQL <code>entity_scope</code> impose qu&#39;un <code>entity_admin</code> ait toujours une structure,
+et que seul ce rôle en ait une.</p>
 <p>Les permissions marquées <em>global uniquement</em> ne sont jamais accordées par une attribution
 limitée à un domaine, même en cas d&#39;erreur de configuration (défense en profondeur, en plus de
 la contrainte SQL <code>super_admin_is_global</code>).</p>

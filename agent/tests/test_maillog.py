@@ -366,6 +366,58 @@ def test_monitor_resets_a_password(setup: tuple[Any, ...]) -> None:
     assert done["/account-actions/p4/done"]["error"] == "invalid password request"
 
 
+def test_monitor_creates_a_mailbox(setup: tuple[Any, ...]) -> None:
+    monitor, server, fake, _log = setup
+    server.actions = [
+        {
+            "id": "c1",
+            "action": "create",
+            "carbonio_id": "new:1",
+            "email": "nadia.b@lnhc.dz",
+            "password": "Init-Pass-2026",
+            "must_change": True,
+            "create": {
+                "attrs": {
+                    "givenName": "Nadia",
+                    "sn": "B",
+                    "displayName": "Nadia B",
+                    "zimbraMailQuota": str(2 << 30),
+                    "zimbraIsAdminAccount": "TRUE",  # never sent by the server: ignored
+                },
+                "cos": "dr-staff",
+            },
+        },
+        {
+            "id": "c2",
+            "action": "create",
+            "carbonio_id": "new:2",
+            "email": "x@lnhc.dz",
+            "password": "Init-Pass-2026",
+            "create": {"attrs": {}, "cos": "nope"},
+        },
+        {
+            "id": "c3",
+            "action": "create",
+            "carbonio_id": "new:3",
+            "email": "nadia.b@lnhc.dz",
+            "password": "Init-Pass-2026",
+            "create": {"attrs": {}},
+        },
+    ]
+    monitor.tick(NOW)
+    done = {p: b for p, b in server.calls if p.startswith("/account-actions/c")}
+    box = next(m for m in fake.mailboxes.values() if m.name == "nadia.b@lnhc.dz")
+    assert done["/account-actions/c1/done"] == {"error": None, "note": box.id}
+    assert box.attrs["givenName"] == "Nadia"
+    assert box.attrs["zimbraCOSId"] == "cos-dr-staff"
+    assert box.attrs["zimbraPasswordMustChange"] == "TRUE"
+    assert "zimbraIsAdminAccount" not in box.attrs
+    assert fake.passwords[box.id] == "Init-Pass-2026"
+    assert "unknown class of service" in done["/account-actions/c2/done"]["error"]
+    assert "ACCOUNT_EXISTS" in done["/account-actions/c3/done"]["error"]
+    assert all("Init-Pass" not in str(b) for b in done.values())
+
+
 def test_monitor_applies_the_trusted_senders(setup: tuple[Any, ...]) -> None:
     monitor, _server, fake, _log = setup
     monitor.refresh_addresses()

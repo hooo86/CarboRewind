@@ -979,4 +979,26 @@ UPDATE firewall_blocks SET expires_at = NULL;
 
 UPDATE alembic_version SET version_num='0036' WHERE alembic_version.version_num = '0035';
 
+-- Running upgrade 0036 -> 0037
+
+ALTER TABLE role_assignments ADD COLUMN org_unit_id UUID;
+
+ALTER TABLE role_assignments ADD CONSTRAINT fk_role_assignments_org_unit_id_org_units FOREIGN KEY(org_unit_id) REFERENCES org_units (id) ON DELETE CASCADE;
+
+ALTER TABLE role_assignments DROP CONSTRAINT ck_role_assignments_role;
+
+ALTER TABLE role_assignments ADD CONSTRAINT ck_role_assignments_role CHECK (role IN ('super_admin', 'domain_admin', 'restore_operator', 'viewer', 'entity_admin'));
+
+ALTER TABLE role_assignments ADD CONSTRAINT ck_role_assignments_entity_scope CHECK ((role = 'entity_admin') = (org_unit_id IS NOT NULL) AND (org_unit_id IS NULL OR domain_id IS NULL));
+
+ALTER TABLE role_assignments DROP CONSTRAINT uq_role_assignments_grant;
+
+ALTER TABLE role_assignments ADD CONSTRAINT uq_role_assignments_grant UNIQUE NULLS NOT DISTINCT (user_id, role, domain_id, org_unit_id);
+
+ALTER TABLE account_actions DROP CONSTRAINT ck_account_actions_action_known;
+
+ALTER TABLE account_actions ADD CONSTRAINT ck_account_actions_action_known CHECK (action IN ('lock', 'unlock', 'delete', 'quota', 'password', 'signature', 'create'));
+
+UPDATE alembic_version SET version_num='0037' WHERE alembic_version.version_num = '0036';
+
 COMMIT;
