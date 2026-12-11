@@ -11395,20 +11395,6 @@
         "title": "UpdateAgentOut",
         "type": "object"
       },
-      "UpdateIn": {
-        "additionalProperties": false,
-        "properties": {
-          "auto": {
-            "title": "Auto",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "auto"
-        ],
-        "title": "UpdateIn",
-        "type": "object"
-      },
       "UpdateOut": {
         "properties": {
           "agents": {
@@ -12035,6 +12021,20 @@
           }
         },
         "title": "ApplyIn",
+        "type": "object"
+      },
+      "carborewind_api__api__agents__UpdateIn": {
+        "additionalProperties": false,
+        "properties": {
+          "auto": {
+            "title": "Auto",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "auto"
+        ],
+        "title": "UpdateIn",
         "type": "object"
       },
       "carborewind_api__api__archives__PolicyOut": {
@@ -12939,6 +12939,13 @@
             "title": "Pending",
             "type": "array"
           },
+          "profile": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Profile",
+            "type": "object"
+          },
           "quota_bytes": {
             "anyOf": [
               {
@@ -12983,6 +12990,7 @@
           "first_name",
           "last_name",
           "title",
+          "profile",
           "status",
           "creating",
           "org_unit_id",
@@ -13028,6 +13036,265 @@
           "quota_bytes"
         ],
         "title": "QuotaIn",
+        "type": "object"
+      },
+      "carborewind_api__api__mailboxes__UpdateIn": {
+        "additionalProperties": false,
+        "description": "Only the fields sent change; an empty one is cleared in Carbonio.",
+        "properties": {
+          "city": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "cos": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cos"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Country"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "employee_number": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Number"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "hide_in_gal": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide In Gal"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "pattern": "^(fr|en|ar)$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
+          "mobile": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mobile"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "org_unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Unit Id"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "UpdateIn",
         "type": "object"
       },
       "carborewind_api__api__migrations__MailboxOut": {
@@ -16039,7 +16306,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateIn"
+                "$ref": "#/components/schemas/carborewind_api__api__agents__UpdateIn"
               }
             }
           },
@@ -20127,6 +20394,58 @@
           }
         },
         "summary": "Get Mailbox",
+        "tags": [
+          "mailboxes"
+        ]
+      },
+      "patch": {
+        "description": "Change the name, profile, class of service or language of a mailbox (the agent\napplies it within a minute), or its structure (at once).",
+        "operationId": "update_mailbox_api_mailboxes__account_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/carborewind_api__api__mailboxes__UpdateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Mailbox",
         "tags": [
           "mailboxes"
         ]

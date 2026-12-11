@@ -1067,7 +1067,7 @@ class AccountAction(Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     account_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"))
-    # lock | unlock | delete | quota | password | signature | create
+    # lock | unlock | delete | quota | password | signature | create | modify
     action: Mapped[str] = mapped_column(String(16))
     value: Mapped[int | None] = mapped_column(BigInteger)  # quota: bytes, 0 = unlimited
     # password: the new one, Fernet-encrypted, erased as soon as the agent reports back.
@@ -1088,7 +1088,8 @@ class AccountAction(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "action IN ('lock', 'unlock', 'delete', 'quota', 'password', 'signature', 'create')",
+            "action IN ('lock', 'unlock', 'delete', 'quota', 'password', 'signature', 'create', "
+            "'modify')",
             name="action_known",
         ),
         CheckConstraint("status IN ('pending', 'done', 'failed')", name="status_known"),

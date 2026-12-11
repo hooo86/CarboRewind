@@ -2,6 +2,7 @@ import { downloadFile, request } from "./client";
 import type {
   Mailbox,
   MailboxInput,
+  MailboxUpdate,
   MailboxOptions,
   MailboxRequest,
   SignaturePreview,
@@ -717,6 +718,12 @@ export const api = {
       { policy_id: policyId, include },
     ),
   mailbox: (id: string) => request<Mailbox>("GET", `/api/mailboxes/${id}`),
+  updateMailbox: (id: string, body: MailboxUpdate) =>
+    request<{ id: string | null; action: string; queued: boolean }>(
+      "PATCH",
+      `/api/mailboxes/${id}`,
+      body,
+    ),
   mailboxRequests: () =>
     request<MailboxRequest[]>("GET", "/api/mailboxes/requests"),
   createOrgUnit: (body: {

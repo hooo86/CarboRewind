@@ -32,7 +32,13 @@ import { NoticeBar } from "../components/notices";
 import type { Notice } from "../components/notices";
 import { formatBytes, formatDate, formatRelative } from "../utils/format";
 import { membersNotice } from "./ListsPage";
-import { MailboxRequests, NewMailbox } from "./MailboxesPage";
+import {
+  DeleteMailbox,
+  EditMailbox,
+  MailboxRequests,
+  NewMailbox,
+} from "./MailboxesPage";
+import { IconButton } from "../components/IconButton";
 import { assignNotice } from "./OrgUnitsPage";
 import { orderTree, orgOption } from "../utils/org";
 
@@ -592,6 +598,7 @@ function AccountTable({
   sort,
   order,
   onSort,
+  rowActions,
 }: {
   items: AccountItem[];
   visible: Column[];
@@ -601,6 +608,8 @@ function AccountTable({
   sort: string;
   order: "asc" | "desc";
   onSort: (field: string) => void;
+  /** Icon buttons at the end of each row (edit, delete). */
+  rowActions?: (a: AccountItem) => ReactNode;
 }) {
   const { t } = useTranslation();
   const all = items.length > 0 && items.every((a) => selected.has(a.id));
@@ -648,6 +657,11 @@ function AccountTable({
                 )}
               </th>
             ))}
+            {rowActions && (
+              <th>
+                <span className="sr-only">{t("mailboxes.actions")}</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -676,6 +690,11 @@ function AccountTable({
                   {c.render(a, t)}
                 </td>
               ))}
+              {rowActions && (
+                <td>
+                  <div className="actions">{rowActions(a)}</div>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -1228,6 +1247,8 @@ export function AccountsPage() {
     canManageMailboxes,
   } = useAuth();
   const [creatingMailbox, setCreatingMailbox] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<AccountItem | null>(null);
   const [params, setParams] = useSearchParams();
   const filters = params.getAll("f");
   const q = params.get("q") ?? "";
@@ -1421,12 +1442,46 @@ export function AccountsPage() {
     facets.state === "ready" ? (facets.data.groupable ?? []) : [];
   const groupType: FieldType =
     (facets.state === "ready" && facets.data.fields[groupBy]) || "text";
+  const rowActions =
+    canManageMailboxes || canManageSettings
+      ? (a: AccountItem) =>
+          a.status === "deleted" ? null : (
+            <>
+              {canManageMailboxes && (
+                <IconButton
+                  icon="edit"
+                  label={t("mailboxes.edit")}
+                  title={t("mailboxes.editTitle", { email: a.email })}
+                  pressed={editing === a.id}
+                  onClick={() => {
+                    setDeleting(null);
+                    setEditing(editing === a.id ? null : a.id);
+                  }}
+                />
+              )}
+              {canManageSettings && (
+                <IconButton
+                  icon="trash"
+                  tone="danger"
+                  label={t("mailboxes.delete")}
+                  title={t("mailboxes.deleteTitle", { email: a.email })}
+                  pressed={deleting?.id === a.id}
+                  onClick={() => {
+                    setEditing(null);
+                    setDeleting(deleting?.id === a.id ? null : a);
+                  }}
+                />
+              )}
+            </>
+          )
+      : undefined;
   const tableProps = {
     visible,
     selected,
     onToggle: toggleOne,
     onTogglePage: togglePage,
     onSort: setSort,
+    rowActions,
   };
 
   const subtitle = useMemo(() => {
@@ -1511,6 +1566,30 @@ export function AccountsPage() {
           </button>
         )}
       </div>
+      {editing && (
+        <EditMailbox
+          key={editing}
+          accountId={editing}
+          onCancel={() => setEditing(null)}
+          onDone={(text) => {
+            setEditing(null);
+            setNotice({ kind: "ok", text });
+            reload();
+          }}
+        />
+      )}
+      {deleting && (
+        <DeleteMailbox
+          key={deleting.id}
+          account={deleting}
+          onCancel={() => setDeleting(null)}
+          onDone={(text) => {
+            setDeleting(null);
+            setNotice({ kind: "ok", text });
+            reload();
+          }}
+        />
+      )}
       {creatingMailbox && (
         <NewMailbox
           onCancel={() => setCreatingMailbox(false)}

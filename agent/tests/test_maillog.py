@@ -418,6 +418,43 @@ def test_monitor_creates_a_mailbox(setup: tuple[Any, ...]) -> None:
     assert all("Init-Pass" not in str(b) for b in done.values())
 
 
+def test_monitor_modifies_a_mailbox(setup: tuple[Any, ...]) -> None:
+    monitor, server, fake, _log = setup
+    cy = fake.add_mailbox("cy@lnhc.dz")
+    cy.attrs["title"] = "Stagiaire"
+    server.actions = [
+        {
+            "id": "m1",
+            "action": "modify",
+            "carbonio_id": cy.id,
+            "email": cy.name,
+            "modify": {
+                "attrs": {
+                    "title": "Comptable",
+                    "mobile": "0550",
+                    "zimbraMailQuota": "1",  # not through a modification: ignored
+                    "zimbraIsAdminAccount": "TRUE",  # never allowed: ignored
+                },
+                "cos": "dr-staff",
+            },
+        },
+        {
+            "id": "m2",
+            "action": "modify",
+            "carbonio_id": cy.id,
+            "email": cy.name,
+            "modify": {"attrs": {}, "cos": "nope"},
+        },
+    ]
+    monitor.tick(NOW)
+    done = {p: b for p, b in server.calls if p.startswith("/account-actions/m")}
+    assert done["/account-actions/m1/done"] == {"error": None}
+    assert cy.attrs["title"] == "Comptable" and cy.attrs["mobile"] == "0550"
+    assert cy.attrs["zimbraCOSId"] == "cos-dr-staff"
+    assert "zimbraMailQuota" not in cy.attrs and "zimbraIsAdminAccount" not in cy.attrs
+    assert "unknown class of service" in done["/account-actions/m2/done"]["error"]
+
+
 def test_monitor_applies_the_trusted_senders(setup: tuple[Any, ...]) -> None:
     monitor, _server, fake, _log = setup
     monitor.refresh_addresses()

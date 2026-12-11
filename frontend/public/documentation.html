@@ -891,6 +891,10 @@ d&#39;aucun gestionnaire d&#39;entité.</p>
 <td>formulaire complet (voir ci-dessous). La boîte apparaît aussitôt « en création » ; l&#39;agent la crée dans Carbonio en une minute environ.</td>
 </tr>
 <tr>
+<td><strong>Modifier</strong> (icône crayon, dans la liste ou sur la carte de la boîte)</td>
+<td>prénom, nom, nom affiché, fonction, service, téléphones, adresse, structure, classe de service, langue, visibilité dans le carnet d&#39;adresses. Seuls les champs changés sont envoyés ; un champ vidé est effacé dans Carbonio (sauf prénom et nom, obligatoires). Changer de structure est immédiat ; le reste passe par l&#39;agent. Refusé pour un compte administrateur Carbonio.</td>
+</tr>
+<tr>
 <td><strong>Mot de passe</strong></td>
 <td>nouveau mot de passe, généré ou saisi, avec « à changer à la prochaine connexion ». Refusé pour un compte administrateur Carbonio.</td>
 </tr>
@@ -903,6 +907,8 @@ d&#39;aucun gestionnaire d&#39;entité.</p>
 <td>ajouter ou retirer la boîte d&#39;une politique d&#39;archivage existante.</td>
 </tr>
 </tbody></table>
+<p>La <strong>suppression</strong> (icône corbeille dans la liste des comptes) reste réservée aux
+super-administrateurs : il faut retaper l&#39;adresse, et la boîte doit avoir une sauvegarde.</p>
 <p>Les politiques d&#39;archivage elles-mêmes (critères, mode, rétention) restent réservées aux
 super-administrateurs (<strong>Archives</strong>). Retirer une boîte ne fait que réduire la politique.
 Ajouter une boîte l&#39;intègre à la politique telle qu&#39;elle est, sans nouvelle simulation.</p>
@@ -984,6 +990,11 @@ hors de sa structure y figurent sous <code>authz.denied</code>.</p>
 <td>POST</td>
 <td><code>/api/mailboxes</code></td>
 <td>créer une boîte</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/api/mailboxes/{id}</code></td>
+<td>modifier une boîte (champs changés seulement, <code>null</code> ou <code>&quot;&quot;</code> = effacer)</td>
 </tr>
 <tr>
 <td>POST</td>

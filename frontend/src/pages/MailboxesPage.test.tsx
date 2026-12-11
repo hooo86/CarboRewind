@@ -57,6 +57,7 @@ const ana: Mailbox = {
   first_name: "Ana",
   last_name: "B",
   title: "Comptable",
+  profile: { title: "Comptable", phone: "021 00" },
   status: "active",
   creating: false,
   org_unit_id: UNIT,
@@ -226,5 +227,108 @@ describe("mailboxes of an entity manager", () => {
     ).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "main" });
     expect(nav).not.toHaveTextContent("Mailboxes");
+  });
+
+  it("edits a mailbox from its row: only the changes are sent", async () => {
+    const calls = fakeApi({
+      "GET /api/auth/me": it_staff,
+      "GET /api/mailboxes/options": options,
+      "GET /api/mailboxes": page([ana]),
+      "GET /api/mailboxes/requests": [],
+      "PATCH /api/mailboxes/a1": { id: "m1", action: "modify", queued: true },
+    });
+    window.history.pushState({}, "", "/accounts");
+    render(<App />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit mailbox ana@lnhc.dz" }),
+    );
+    const form = await screen.findByRole("form", {
+      name: "Edit mailbox ana@lnhc.dz",
+    });
+    expect(screen.getByLabelText("Job title")).toHaveValue("Comptable");
+    fireEvent.change(screen.getByLabelText("Job title"), {
+      target: { value: "Chef comptable" },
+    });
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(/Change of ana@lnhc.dz requested/),
+    ).toBeInTheDocument();
+    expect(form).not.toBeInTheDocument();
+    const sent = calls.find((c) => c.method === "PATCH")?.body;
+    expect(sent).toEqual({ title: "Chef comptable", phone: null });
+  });
+
+  it("edits and deletes from the Comptes list of an administrator", async () => {
+    const row = {
+      id: "a1",
+      email: "ana@lnhc.dz",
+      domain_id: "d1",
+      domain: "lnhc.dz",
+      status: "active",
+      display_name: "Ana B",
+      first_name: "Ana",
+      last_name: "B",
+      aliases: [],
+      cos: "default",
+      quota_bytes: null,
+      used_bytes: null,
+      usage_pct: null,
+      is_admin: false,
+      last_login_at: null,
+      carbonio_created_at: null,
+      last_seen_at: null,
+      last_backup_at: "2026-12-10T22:00:00Z",
+      last_backup_status: "complete",
+      last_backup_type: "full",
+      snapshot_count: 3,
+      stored_bytes: 10,
+      policies: [],
+    };
+    const calls = fakeApi({
+      "GET /api/auth/me": user("super_admin"),
+      "GET /api/accounts": page([row]),
+      "GET /api/policies": [],
+      "GET /api/domains": page([]),
+      "GET /api/lists": [],
+      "GET /api/org-units": { units: [], unassigned: 0, accounts: 0 },
+      "GET /api/mailboxes/options": { ...options, everything: true },
+      "GET /api/mailboxes/requests": [],
+      "GET /api/mailboxes/a1": ana,
+      "POST /api/mail/accounts/a1/delete": {
+        id: "d1",
+        action: "delete",
+        queued: true,
+      },
+    });
+    window.history.pushState({}, "", "/accounts");
+    render(<App />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Edit mailbox ana@lnhc.dz" }),
+    );
+    expect(
+      await screen.findByRole("form", { name: "Edit mailbox ana@lnhc.dz" }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete mailbox ana@lnhc.dz" }),
+    );
+    const form = await screen.findByRole("form", {
+      name: "Delete mailbox ana@lnhc.dz",
+    });
+    expect(
+      screen.queryByRole("form", { name: "Edit mailbox ana@lnhc.dz" }),
+    ).toBeNull();
+    const button = screen.getByRole("button", {
+      name: "Delete from Carbonio for good",
+    });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByPlaceholderText("ana@lnhc.dz"), {
+      target: { value: "ana@lnhc.dz" },
+    });
+    fireEvent.click(button);
+    await waitFor(() => expect(form).not.toBeInTheDocument());
+    expect(
+      calls.find((c) => c.url === "/api/mail/accounts/a1/delete")?.body,
+    ).toEqual({ confirm: "ana@lnhc.dz", reason: null });
   });
 });

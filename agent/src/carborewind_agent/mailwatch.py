@@ -50,6 +50,8 @@ CREATE_ATTRS = frozenset(
         "zimbraHideInGal",
     }
 )
+# A modification never touches the quota (its own action) nor the password.
+MODIFY_ATTRS = CREATE_ATTRS - {"zimbraMailQuota"}
 
 
 def apply_signature(carbonio: CarbonioClient, account_id: str, spec: dict[str, Any]) -> str:
@@ -347,6 +349,9 @@ class MailMonitor:
         if kind == "create":
             self._create(action)
             return
+        if kind == "modify":
+            self._modify(action)
+            return
         if kind == "delete":
             if protected:
                 error = "protected account (used by CarboRewind itself): not deleted"
@@ -401,6 +406,30 @@ class MailMonitor:
         finally:
             action.pop("password", None)  # never kept nor logged
         self._api.mail_action_done(str(action["id"]), error, note)
+
+    def _modify(self, action: dict[str, Any]) -> None:
+        """Name, profile, class of service or language changed from CarboRewind."""
+        error = None
+        try:
+            spec = dict(action["modify"])
+            attrs = {
+                k: "" if v is None else str(v)
+                for k, v in dict(spec.get("attrs") or {}).items()
+                if k in MODIFY_ATTRS
+            }
+            if "cos" in spec:
+                cos = str(spec["cos"] or "")
+                cos_id = self._carbonio.cos_id(cos) if cos else ""
+                if cos_id is None:
+                    raise ValueError(f"unknown class of service {cos!r}")
+                attrs["zimbraCOSId"] = cos_id
+            self._carbonio.modify_account(str(action["carbonio_id"]), attrs)
+            log.warning("account %s modified: %s", action.get("email"), ", ".join(sorted(attrs)))
+        except (KeyError, TypeError, ValueError) as exc:
+            error = f"invalid modification request: {exc}"[:500]
+        except SoapFaultError as exc:
+            error = f"{exc.code}: {exc.reason}"[:500]
+        self._api.mail_action_done(str(action["id"]), error)
 
     enabled = True  # Settings → Agent can turn the watcher off and on again
 

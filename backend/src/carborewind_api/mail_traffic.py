@@ -496,6 +496,8 @@ async def pending_actions(
             item["signature"] = {k: v for k, v in (a.payload or {}).items() if k != "batch"}
         if a.action == "create":
             item["create"] = dict(a.payload or {})
+        if a.action == "modify":
+            item["modify"] = {k: v for k, v in (a.payload or {}).items() if k != "local"}
         if a.action in ("password", "create"):
             try:
                 if settings is None or a.secret is None:

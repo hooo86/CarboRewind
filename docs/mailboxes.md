@@ -40,9 +40,13 @@ Un même compte peut recevoir le rôle sur plusieurs structures.
 | Action | Détail |
 |---|---|
 | **Créer une boîte** | formulaire complet (voir ci-dessous). La boîte apparaît aussitôt « en création » ; l'agent la crée dans Carbonio en une minute environ. |
+| **Modifier** (icône crayon, dans la liste ou sur la carte de la boîte) | prénom, nom, nom affiché, fonction, service, téléphones, adresse, structure, classe de service, langue, visibilité dans le carnet d'adresses. Seuls les champs changés sont envoyés ; un champ vidé est effacé dans Carbonio (sauf prénom et nom, obligatoires). Changer de structure est immédiat ; le reste passe par l'agent. Refusé pour un compte administrateur Carbonio. |
 | **Mot de passe** | nouveau mot de passe, généré ou saisi, avec « à changer à la prochaine connexion ». Refusé pour un compte administrateur Carbonio. |
 | **Quota** | nouvelle taille en Go, ou illimité. |
 | **Archivage** | ajouter ou retirer la boîte d'une politique d'archivage existante. |
+
+La **suppression** (icône corbeille dans la liste des comptes) reste réservée aux
+super-administrateurs : il faut retaper l'adresse, et la boîte doit avoir une sauvegarde.
 
 Les politiques d'archivage elles-mêmes (critères, mode, rétention) restent réservées aux
 super-administrateurs (**Archives**). Retirer une boîte ne fait que réduire la politique.
@@ -87,6 +91,7 @@ hors de sa structure y figurent sous `authz.denied`.
 | GET | `/api/mailboxes/options` | structures, domaines, classes de service, politiques, quota habituel |
 | GET | `/api/mailboxes?q=&unit_id=` | boîtes dans sa portée |
 | POST | `/api/mailboxes` | créer une boîte |
+| PATCH | `/api/mailboxes/{id}` | modifier une boîte (champs changés seulement, `null` ou `""` = effacer) |
 | POST | `/api/mailboxes/{id}/password` | nouveau mot de passe |
 | POST | `/api/mailboxes/{id}/quota` | nouveau quota |
 | POST | `/api/mailboxes/{id}/archiving` | dans ou hors d'une politique d'archivage |

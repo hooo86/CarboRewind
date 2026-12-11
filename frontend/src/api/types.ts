@@ -1716,6 +1716,8 @@ export interface Mailbox {
   first_name: string | null;
   last_name: string | null;
   title: string | null;
+  /** Carbonio profile: title, company, department, phone, mobile, street… */
+  profile: Record<string, string>;
   status: "active" | "locked" | "closed" | "deleted";
   /** Asked from CarboRewind, not created in Carbonio yet. */
   creating: boolean;
@@ -1765,7 +1767,7 @@ export interface MailboxInput {
 
 export interface MailboxRequest {
   id: string;
-  action: "create" | "password" | "quota";
+  action: "create" | "modify" | "password" | "quota";
   email: string;
   status: "pending" | "done" | "failed";
   error: string | null;
@@ -1774,3 +1776,17 @@ export interface MailboxRequest {
   done_at: string | null;
   created_by: string | null;
 }
+
+/** Changes of a mailbox: only the fields sent change; "" or null clears one. */
+export type MailboxUpdate = Partial<
+  Omit<
+    MailboxInput,
+    | "local_part"
+    | "domain_id"
+    | "password"
+    | "must_change"
+    | "quota_bytes"
+    | "archive_policy_id"
+    | "hide_in_gal"
+  >
+> & { hide_in_gal?: boolean | null };

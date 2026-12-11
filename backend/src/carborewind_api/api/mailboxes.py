@@ -279,6 +279,8 @@ class MailboxOut(BaseModel):
     first_name: str | None
     last_name: str | None
     title: str | None
+    # Carbonio profile (title, company, department, phones, address, notes…).
+    profile: dict[str, str]
     status: AccountStatus
     creating: bool  # asked from CarboRewind, not created in Carbonio yet
     org_unit_id: uuid.UUID | None
@@ -345,6 +347,7 @@ async def _out(db: DbSession, rows: Sequence[tuple[Account, str | None]]) -> lis
                 first_name=account.first_name,
                 last_name=account.last_name,
                 title=(account.profile or {}).get("title"),
+                profile={k: str(v) for k, v in (account.profile or {}).items() if v},
                 status=account.status,
                 creating=_creating(account),
                 org_unit_id=account.org_unit_id,
@@ -451,12 +454,17 @@ class CreateIn(PasswordIn):
     @field_validator(*PROFILE_ATTRS, "cos")
     @classmethod
     def _text(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        value = " ".join(value.split()) if "\n" not in value else value.strip()
-        if any(ord(c) < 32 and c not in "\n\t" for c in value):
-            raise ValueError("no control character")
-        return value or None
+        return clean_text(value)
+
+
+def clean_text(value: str | None) -> str | None:
+    """One line squeezed (notes keep their lines); no control character; "" → None."""
+    if value is None:
+        return None
+    value = " ".join(value.split()) if "\n" not in value else value.strip()
+    if any(ord(c) < 32 and c not in "\n\t" for c in value):
+        raise ValueError("no control character")
+    return value or None
 
 
 class CreateOut(BaseModel):
@@ -657,6 +665,133 @@ async def set_quota(
     return ActionOut(id=queued.id if queued else None, action="quota", queued=queued is not None)
 
 
+# ------------------------------------------------------------------ modify
+
+
+class UpdateIn(BaseModel):
+    """Only the fields sent change; an empty one is cleared in Carbonio."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    first_name: str | None = Field(default=None, max_length=128)
+    last_name: str | None = Field(default=None, max_length=128)
+    display_name: str | None = Field(default=None, max_length=256)
+    title: str | None = Field(default=None, max_length=256)
+    company: str | None = Field(default=None, max_length=256)
+    department: str | None = Field(default=None, max_length=256)
+    employee_number: str | None = Field(default=None, max_length=64)
+    phone: str | None = Field(default=None, max_length=64)
+    mobile: str | None = Field(default=None, max_length=64)
+    street: str | None = Field(default=None, max_length=256)
+    postal_code: str | None = Field(default=None, max_length=32)
+    city: str | None = Field(default=None, max_length=128)
+    state: str | None = Field(default=None, max_length=128)
+    country: str | None = Field(default=None, max_length=128)
+    description: str | None = Field(default=None, max_length=1000)
+    notes: str | None = Field(default=None, max_length=1000)
+    org_unit_id: uuid.UUID | None = None  # CarboRewind only, applied at once
+    cos: str | None = Field(default=None, max_length=255)  # None: the default class
+    locale: str | None = Field(default=None, pattern="^(fr|en|ar)$")  # None: the server's
+    hide_in_gal: bool | None = None
+    reason: str | None = Field(default=None, max_length=500)
+
+    @field_validator(*PROFILE_ATTRS, "cos")
+    @classmethod
+    def _text(cls, value: str | None) -> str | None:
+        return clean_text(value)
+
+
+def _merge(old: dict[str, Any], new: dict[str, Any]) -> dict[str, Any]:
+    out = dict(old)
+    for key, value in new.items():
+        out[key] = _merge(out.get(key) or {}, value) if isinstance(value, dict) else value
+    return out
+
+
+@router.patch("/{account_id}", response_model=ActionOut)
+async def update_mailbox(
+    account_id: uuid.UUID, body: UpdateIn, principal: Manager, db: DbSession, request: Request
+) -> ActionOut:
+    """Change the name, profile, class of service or language of a mailbox (the agent
+    applies it within a minute), or its structure (at once)."""
+    scope = await scope_of(db, principal)
+    account = await _account(db, scope, account_id)
+    _not_while_creating(account)
+    if account.is_admin and not principal.access.allows(Permission.SETTINGS_MANAGE):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "administrator account")
+    changed = body.model_fields_set - {"reason"}
+    for name in ("first_name", "last_name"):
+        if name in changed and not getattr(body, name):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"{name} is required")
+    if "org_unit_id" in changed and body.org_unit_id != account.org_unit_id:
+        unit = body.org_unit_id
+        if unit is None:
+            if not scope.everything and account.domain_id not in scope.domains:
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "choose a structure")
+        elif await db.get(OrgUnit, unit) is None:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "unknown structure")
+        elif not (scope.everything or unit in scope.units or account.domain_id in scope.domains):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "structure not allowed")
+        account.org_unit_id = unit
+    attrs: dict[str, str] = {}
+    local: dict[str, Any] = {"profile": {}}
+    for field, attr in PROFILE_ATTRS.items():
+        if field not in changed:
+            continue
+        value = getattr(body, field) or ""
+        if field == "display_name" and not value:
+            first = body.first_name or account.first_name or ""
+            last = body.last_name or account.last_name or ""
+            value = f"{first} {last}".strip()
+        attrs[attr] = value
+        if field in ("first_name", "last_name", "display_name"):
+            local[field] = value or None
+        else:
+            local["profile"][field] = value
+    if "locale" in changed:
+        attrs["zimbraPrefLocale"] = body.locale or ""
+    if "hide_in_gal" in changed and body.hide_in_gal is not None:
+        attrs["zimbraHideInGal"] = "TRUE" if body.hide_in_gal else "FALSE"
+    payload: dict[str, Any] = {"attrs": attrs, "local": local}
+    if "cos" in changed and body.cos != account.cos:
+        payload["cos"] = body.cos or ""  # "": back to the default class
+        local["cos"] = body.cos
+    action = None
+    if attrs or "cos" in payload:
+        # A change not applied yet is completed, not replaced.
+        action = await db.scalar(
+            select(AccountAction)
+            .where(
+                AccountAction.account_id == account.id,
+                AccountAction.action == "modify",
+                AccountAction.status == "pending",
+            )
+            .with_for_update()
+        )
+        if action is not None:
+            action.payload = _merge(action.payload or {}, payload)
+        else:
+            action = AccountAction(
+                account_id=account.id,
+                action="modify",
+                payload=payload,
+                reason=(body.reason or f"by {principal.user.username}")[:500],
+                created_by=principal.user.id,
+            )
+            db.add(action)
+        await db.flush()
+    await _audit(
+        db,
+        principal,
+        request,
+        "mailbox.modify_request",
+        account,
+        fields=sorted(changed),
+        reason=body.reason,
+    )
+    return ActionOut(id=action.id if action else None, action="modify", queued=action is not None)
+
+
 # ------------------------------------------------------------------ archiving
 
 
@@ -744,7 +879,7 @@ async def list_requests(
         select(AccountAction, Account.email, User.username)
         .join(Account, Account.id == AccountAction.account_id)
         .outerjoin(User, User.id == AccountAction.created_by)
-        .where(AccountAction.action.in_(("create", "password", "quota")))
+        .where(AccountAction.action.in_(("create", "modify", "password", "quota")))
         .order_by(AccountAction.created_at.desc())
         .limit(limit)
     )

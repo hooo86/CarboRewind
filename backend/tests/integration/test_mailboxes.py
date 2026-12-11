@@ -251,6 +251,37 @@ def test_entity_admin(api: TestClient, engine: Engine) -> None:  # noqa: F811
     assert one.status_code == 200 and one.json()["archive_policies"] == [str(policy_id)]
     assert api.get(f"/api/mailboxes/{ids['cy']}", headers=h).status_code == 404
 
+    # Modification: in scope only, never an administrator; two changes make one request.
+    with Session(engine) as s, s.begin():  # the full inventory above reset the flag
+        boss = s.get(Account, ids["boss"])
+        assert boss is not None
+        boss.is_admin = True
+    url = f"/api/mailboxes/{ids['ben']}"
+    assert (
+        api.patch(f"/api/mailboxes/{ids['cy']}", json={"title": "x"}, headers=h).status_code == 404
+    )
+    assert (
+        api.patch(f"/api/mailboxes/{ids['boss']}", json={"title": "x"}, headers=h).status_code
+        == 403
+    )
+    assert api.patch(url, json={"first_name": ""}, headers=h).status_code == 422
+    other_unit = {"org_unit_id": str(other_id)}
+    assert api.patch(url, json=other_unit, headers=h).status_code == 422
+    r = api.patch(url, json={"title": "Chef de service", "phone": "021 11"}, headers=h)
+    assert r.status_code == 200 and r.json()["queued"], r.text
+    r2 = api.patch(url, json={"mobile": "0550", "org_unit_id": str(dr_id), "cos": "dr"}, headers=h)
+    assert r2.json()["id"] == r.json()["id"]
+    actions = agent.post("/mail-stats", {"hours": []}).json()["actions"]
+    mod = next(a for a in actions if a["id"] == r.json()["id"])
+    assert mod["modify"] == {
+        "attrs": {"title": "Chef de service", "telephoneNumber": "021 11", "mobile": "0550"},
+        "cos": "dr",
+    }
+    agent.post(f"/account-actions/{mod['id']}/done", {"error": None})
+    one = api.get(url, headers=h).json()
+    assert one["org_unit_id"] == str(dr_id) and one["cos"] == "dr"
+    assert one["profile"] == {"title": "Chef de service", "phone": "021 11", "mobile": "0550"}
+
     # A super administrator sees every mailbox through the same page.
     admin = login(api, engine)
     listed = api.get("/api/mailboxes", params={"q": domain}, headers=admin).json()

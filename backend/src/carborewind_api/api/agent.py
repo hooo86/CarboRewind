@@ -868,6 +868,15 @@ async def account_action_done(
         ):
             account.carbonio_id = body.note  # its zimbraId; the inventory fills in the rest
             account.last_seen_at = action.done_at
+    elif action.action == "modify":
+        if account is not None and not body.error:
+            # What CarboRewind shows at once; the next inventory confirms it.
+            local = dict((action.payload or {}).get("local") or {})
+            profile = {**(account.profile or {}), **local.pop("profile", {})}
+            account.profile = {k: v for k, v in profile.items() if v}
+            for key in ("first_name", "last_name", "display_name", "cos"):
+                if key in local:
+                    setattr(account, key, local[key])
     elif account is not None and not body.error:
         if action.action == "quota":
             account.quota_bytes = action.value or None  # 0: unlimited

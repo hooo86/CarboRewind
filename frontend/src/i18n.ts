@@ -1663,6 +1663,18 @@ export const resources = {
         noArchive: "aucune politique",
         hideInGal: "Masquer dans le carnet d'adresses global",
         create: "Créer la boîte",
+        edit: "Modifier",
+        editTitle: "Modifier la boîte {{email}}",
+        editHelp:
+          "Seuls les champs changés sont envoyés à Carbonio, en une minute environ. Un champ vidé est effacé. Le quota et le mot de passe ont leurs propres boutons.",
+        modified:
+          "Modification de {{email}} demandée : appliquée dans une minute environ.",
+        unchanged: "— inchangé —",
+        yes: "oui",
+        no: "non",
+        save: "Enregistrer",
+        delete: "Supprimer",
+        deleteTitle: "Supprimer la boîte {{email}}",
         created:
           "Création de {{email}} demandée : la boîte sera prête dans une minute environ. Communiquez le mot de passe à son utilisateur.",
         search: "Rechercher",
@@ -1693,8 +1705,10 @@ export const resources = {
           signature: "signature en cours",
           delete: "suppression en cours",
           create: "création en cours",
+          modify: "modification en cours",
         },
         panel: {
+          edit: "Modifier",
           password: "Nouveau mot de passe",
           quota: "Quota",
           archiving: "Archivage",
@@ -1723,6 +1737,7 @@ export const resources = {
         outcome: "Résultat",
         request: {
           create: "création",
+          modify: "modification",
           password: "mot de passe",
           quota: "quota",
         },
@@ -4508,6 +4523,18 @@ export const resources = {
         noArchive: "no policy",
         hideInGal: "Hide from the global address list",
         create: "Create the mailbox",
+        edit: "Edit",
+        editTitle: "Edit mailbox {{email}}",
+        editHelp:
+          "Only the changed fields are sent to Carbonio, within about a minute. An emptied field is cleared. Quota and password have their own buttons.",
+        modified:
+          "Change of {{email}} requested: applied within about a minute.",
+        unchanged: "— unchanged —",
+        yes: "yes",
+        no: "no",
+        save: "Save",
+        delete: "Delete",
+        deleteTitle: "Delete mailbox {{email}}",
         created:
           "Creation of {{email}} requested: the mailbox will be ready in about a minute. Give its user the password.",
         search: "Search",
@@ -4538,8 +4565,10 @@ export const resources = {
           signature: "signature pending",
           delete: "deletion pending",
           create: "creation pending",
+          modify: "change pending",
         },
         panel: {
+          edit: "Edit",
           password: "New password",
           quota: "Quota",
           archiving: "Archiving",
@@ -4567,6 +4596,7 @@ export const resources = {
         outcome: "Outcome",
         request: {
           create: "new mailbox",
+          modify: "change",
           password: "password",
           quota: "quota",
         },

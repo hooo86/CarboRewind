@@ -607,6 +607,16 @@ class CarbonioClient:
         )
         return str(resp["account"][0]["id"])
 
+    def modify_account(self, account_id: str, attrs: dict[str, str]) -> None:
+        """``ModifyAccountRequest``; an empty value removes the attribute."""
+        if attrs:
+            self._admin.invoke(
+                "ModifyAccount",
+                NS_ADMIN,
+                {"id": account_id, "a": [{"n": k, "_content": v} for k, v in attrs.items()]},
+                token=self._admin_token_r,
+            )
+
     def cos_id(self, name: str) -> str | None:
         """Id of a class of service (``GetCosRequest``); None when it does not exist."""
         try:

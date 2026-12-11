@@ -8,9 +8,11 @@ import type {
   MailboxInput,
   MailboxOptions,
   MailboxRequest,
+  MailboxUpdate,
   Page,
 } from "../api/types";
 import { LoadView, errorMessage, useLoad } from "../components/common";
+import { IconButton } from "../components/IconButton";
 import { NoticeBar, type Notice } from "../components/notices";
 import { PasswordForm, generatePassword } from "../components/PasswordForm";
 import { QuotaForm } from "../components/QuotaForm";
@@ -423,6 +425,240 @@ function CreateForm({
   );
 }
 
+const PROFILE_FIELDS = [
+  "title",
+  "employee_number",
+  "department",
+  "company",
+  "phone",
+  "mobile",
+  "street",
+  "postal_code",
+  "city",
+  "state",
+  "country",
+  "description",
+  "notes",
+] as const;
+
+/** Edit a mailbox: prefilled, only what changed is sent (the agent applies it). */
+function EditForm({
+  mailbox,
+  options,
+  onDone,
+  onCancel,
+}: {
+  mailbox: Mailbox;
+  options: MailboxOptions;
+  onDone: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const initial = useMemo(() => {
+    const out: Record<TextField, string> = { ...EMPTY };
+    out.first_name = mailbox.first_name ?? "";
+    out.last_name = mailbox.last_name ?? "";
+    out.display_name = mailbox.display_name ?? "";
+    for (const f of PROFILE_FIELDS) out[f] = mailbox.profile?.[f] ?? "";
+    return out;
+  }, [mailbox]);
+  const [text, setText] = useState(initial);
+  const [unitId, setUnitId] = useState(mailbox.org_unit_id ?? "");
+  const [cos, setCos] = useState(mailbox.cos ?? "");
+  const [locale, setLocale] = useState("");
+  const [hide, setHide] = useState<"" | "yes" | "no">("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const cosList = useMemo(
+    () =>
+      mailbox.cos && !options.cos.includes(mailbox.cos)
+        ? [mailbox.cos, ...options.cos]
+        : options.cos,
+    [mailbox.cos, options.cos],
+  );
+
+  const changes: MailboxUpdate = {};
+  const texts = changes as Record<string, string | null>;
+  for (const key of Object.keys(EMPTY) as TextField[]) {
+    if (key === "local_part") continue;
+    if (text[key].trim() !== initial[key].trim())
+      texts[key] = text[key].trim() || null;
+  }
+  if (unitId !== (mailbox.org_unit_id ?? ""))
+    changes.org_unit_id = unitId || null;
+  if (cos !== (mailbox.cos ?? "")) changes.cos = cos || null;
+  if (locale) changes.locale = locale;
+  if (hide) changes.hide_in_gal = hide === "yes";
+  const valid =
+    !!text.first_name.trim() &&
+    !!text.last_name.trim() &&
+    (options.everything || !!unitId) &&
+    Object.keys(changes).length > 0;
+
+  const field = (
+    name: TextField,
+    opts: { span?: boolean; max?: number } = {},
+  ) => (
+    <label className={opts.span ? "span-2" : undefined}>
+      {t(`mailboxes.field.${name}`)}
+      {name === "first_name" || name === "last_name" ? " *" : ""}
+      <input
+        value={text[name]}
+        maxLength={opts.max ?? 256}
+        onChange={(e) => setText({ ...text, [name]: e.target.value })}
+      />
+    </label>
+  );
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!valid) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      await api.updateMailbox(mailbox.id, changes);
+      onDone(t("mailboxes.modified", { email: mailbox.email }));
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: t("error", { message: errorMessage(err) }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="card stack"
+      aria-label={t("mailboxes.editTitle", { email: mailbox.email })}
+      onSubmit={(e) => void submit(e)}
+    >
+      <h2>{t("mailboxes.editTitle", { email: mailbox.email })}</h2>
+      <p className="muted small">{t("mailboxes.editHelp")}</p>
+      <fieldset className="form-grid">
+        <legend>{t("mailboxes.identity")}</legend>
+        {field("first_name", { max: 128 })}
+        {field("last_name", { max: 128 })}
+        {field("display_name", { span: true })}
+        {field("title")}
+        {field("employee_number", { max: 64 })}
+      </fieldset>
+      <fieldset className="form-grid">
+        <legend>{t("mailboxes.attachment")}</legend>
+        <label className="span-2">
+          {t("mailboxes.structure")}
+          {options.everything ? "" : " *"}
+          <select value={unitId} onChange={(e) => setUnitId(e.target.value)}>
+            <option value="">{t("mailboxes.noStructure")}</option>
+            <UnitOptions options={options} />
+          </select>
+        </label>
+        {field("department")}
+        {field("company")}
+      </fieldset>
+      <fieldset className="form-grid">
+        <legend>{t("mailboxes.contact")}</legend>
+        {field("phone", { max: 64 })}
+        {field("mobile", { max: 64 })}
+        {field("street", { span: true })}
+        {field("postal_code", { max: 32 })}
+        {field("city", { max: 128 })}
+        {field("state", { max: 128 })}
+        {field("country", { max: 128 })}
+      </fieldset>
+      <fieldset className="form-grid">
+        <legend>{t("mailboxes.box")}</legend>
+        <label>
+          {t("mailboxes.cos")}
+          <select value={cos} onChange={(e) => setCos(e.target.value)}>
+            <option value="">{t("mailboxes.cosDefault")}</option>
+            {cosList.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t("mailboxes.locale")}
+          <select value={locale} onChange={(e) => setLocale(e.target.value)}>
+            <option value="">{t("mailboxes.unchanged")}</option>
+            {options.locales.map((l) => (
+              <option key={l} value={l}>
+                {t(`mailboxes.locales.${l}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="span-2">
+          {t("mailboxes.hideInGal")}
+          <select
+            value={hide}
+            onChange={(e) => setHide(e.target.value as "" | "yes" | "no")}
+          >
+            <option value="">{t("mailboxes.unchanged")}</option>
+            <option value="yes">{t("mailboxes.yes")}</option>
+            <option value="no">{t("mailboxes.no")}</option>
+          </select>
+        </label>
+      </fieldset>
+      <fieldset className="form-grid">
+        <legend>{t("mailboxes.more")}</legend>
+        {field("description", { span: true, max: 1000 })}
+        <label className="span-2">
+          {t("mailboxes.field.notes")}
+          <textarea
+            rows={2}
+            maxLength={1000}
+            value={text.notes}
+            onChange={(e) => setText({ ...text, notes: e.target.value })}
+          />
+        </label>
+      </fieldset>
+      <NoticeBar notice={notice} />
+      <div className="actions">
+        <button type="submit" disabled={busy || !valid}>
+          {t("mailboxes.save")}
+        </button>
+        <button type="button" className="secondary" onClick={onCancel}>
+          {t("cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** « Modifier » of the Comptes page and the account page: form loaded here. */
+export function EditMailbox({
+  accountId,
+  onDone,
+  onCancel,
+}: {
+  accountId: string;
+  onDone: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const [options] = useLoad<MailboxOptions>(() => api.mailboxOptions(), []);
+  const [mailbox] = useLoad<Mailbox>(() => api.mailbox(accountId), [accountId]);
+  return (
+    <LoadView load={options}>
+      {(opts) => (
+        <LoadView load={mailbox}>
+          {(m) => (
+            <EditForm
+              mailbox={m}
+              options={opts}
+              onDone={onDone}
+              onCancel={onCancel}
+            />
+          )}
+        </LoadView>
+      )}
+    </LoadView>
+  );
+}
+
 /** In or out of each archive policy (the policies themselves are the administrators'). */
 function ArchivingPanel({
   mailbox,
@@ -577,7 +813,8 @@ function Requests({ requests }: { requests: MailboxRequest[] }) {
   );
 }
 
-type Panel = { id: string; kind: "password" | "quota" | "archiving" } | null;
+type PanelKind = "edit" | "password" | "quota" | "archiving";
+type Panel = { id: string; kind: PanelKind } | null;
 
 export function MailboxesPage() {
   const { t } = useTranslation();
@@ -780,8 +1017,8 @@ function MailboxRow({
 }: {
   m: Mailbox;
   options: MailboxOptions;
-  panel: "password" | "quota" | "archiving" | null;
-  setPanel: (kind: "password" | "quota" | "archiving" | null) => void;
+  panel: PanelKind | null;
+  setPanel: (kind: PanelKind | null) => void;
   onDone: (text: string) => void;
   onArchiving: (text: string) => void;
 }) {
@@ -789,8 +1026,7 @@ function MailboxRow({
   const names = options.policies
     .filter((p) => m.archive_policies.includes(p.id))
     .map((p) => p.name);
-  const open = (kind: "password" | "quota" | "archiving") =>
-    setPanel(panel === kind ? null : kind);
+  const open = (kind: PanelKind) => setPanel(panel === kind ? null : kind);
   return (
     <>
       <tr className={panel ? "selected" : undefined}>
@@ -839,6 +1075,14 @@ function MailboxRow({
         </td>
         <td>
           <div className="actions">
+            <IconButton
+              icon="edit"
+              label={t("mailboxes.edit")}
+              title={t("mailboxes.editTitle", { email: m.email })}
+              disabled={m.creating}
+              pressed={panel === "edit"}
+              onClick={() => open("edit")}
+            />
             <button
               type="button"
               className="secondary small"
@@ -871,7 +1115,15 @@ function MailboxRow({
       {panel && (
         <tr>
           <td colSpan={7}>
-            <div className="card">
+            {panel === "edit" && (
+              <EditForm
+                mailbox={m}
+                options={options}
+                onDone={onDone}
+                onCancel={() => setPanel(null)}
+              />
+            )}
+            <div className="card" hidden={panel === "edit"}>
               <h3>
                 {t(`mailboxes.panel.${panel}`)} — {m.email}
               </h3>
@@ -975,5 +1227,100 @@ export function AccountArchiving({ accountId }: { accountId: string }) {
         )}
       </LoadView>
     </section>
+  );
+}
+
+/** Delete a mailbox from the account list: the address typed again, a backup required. */
+export function DeleteMailbox({
+  account,
+  onDone,
+  onCancel,
+}: {
+  account: { id: string; email: string; last_backup_at: string | null };
+  onDone: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [confirm, setConfirm] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const confirmed =
+    confirm.trim().toLowerCase() === account.email.toLowerCase();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setNotice(null);
+    try {
+      const r = await api.deleteMailbox(
+        account.id,
+        confirm.trim(),
+        reason.trim(),
+      );
+      onDone(
+        r.queued ? t("mailbox.deleteQueued") : t("mailbox.alreadyPending"),
+      );
+    } catch (err) {
+      setNotice({
+        kind: "error",
+        text: t("error", { message: errorMessage(err) }),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="card stack"
+      aria-label={t("mailboxes.deleteTitle", { email: account.email })}
+      onSubmit={(e) => void submit(e)}
+    >
+      <h2>{t("mailboxes.deleteTitle", { email: account.email })}</h2>
+      {account.last_backup_at ? (
+        <p className="alert warn small">
+          {t("mailbox.deleteWarning", {
+            date: formatDate(account.last_backup_at),
+          })}
+        </p>
+      ) : (
+        <p role="alert" className="alert error small">
+          {t("mailbox.deleteNoBackup")}
+        </p>
+      )}
+      <div className="row">
+        <label className="grow">
+          {t("mailbox.confirm", { email: account.email })}
+          <input
+            value={confirm}
+            autoComplete="off"
+            placeholder={account.email}
+            onChange={(e) => setConfirm(e.target.value)}
+          />
+        </label>
+        <label className="grow">
+          {t("mailbox.reason")}
+          <input
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </label>
+      </div>
+      <NoticeBar notice={notice} />
+      <div className="actions">
+        <button
+          type="submit"
+          className="danger-solid"
+          disabled={busy || !confirmed || !account.last_backup_at}
+        >
+          {t("mailbox.deleteButton")}
+        </button>
+        <button type="button" className="secondary" onClick={onCancel}>
+          {t("cancel")}
+        </button>
+      </div>
+    </form>
   );
 }
