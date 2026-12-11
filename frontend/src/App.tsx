@@ -31,10 +31,16 @@ import { OrgUnitsPage } from "./pages/OrgUnitsPage";
 import { UsersPage } from "./pages/UsersPage";
 import { MailboxesPage } from "./pages/MailboxesPage";
 
+/** Comptes: the full page, or for an entity manager the mailboxes of its structures only. */
+function Accounts() {
+  const { entityOnly } = useAuth();
+  return entityOnly ? <MailboxesPage /> : <AccountsPage />;
+}
+
 /** The dashboard, or the mailboxes for an entity manager (nothing else is theirs). */
 function Home() {
   const { entityOnly } = useAuth();
-  return entityOnly ? <Navigate to="/mailboxes" replace /> : <DashboardPage />;
+  return entityOnly ? <Navigate to="/accounts" replace /> : <DashboardPage />;
 }
 
 export function AppRoutes() {
@@ -47,8 +53,8 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        <Route path="mailboxes" element={<MailboxesPage />} />
-        <Route path="accounts" element={<AccountsPage />} />
+        <Route path="mailboxes" element={<Navigate to="/accounts" replace />} />
+        <Route path="accounts" element={<Accounts />} />
         <Route path="accounts/:id" element={<AccountPage />} />
         <Route
           path="accounts/:id/snapshots/:snapshotId/restore"

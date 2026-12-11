@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import type { Mailbox, MailboxOptions, User } from "../api/types";
 import i18n from "../i18n";
-import { fakeApi, page } from "../test/fakeApi";
+import { fakeApi, page, user } from "../test/fakeApi";
 import { suggestLocalPart } from "./MailboxesPage";
 
 beforeEach(async () => {
@@ -117,9 +117,9 @@ describe("mailboxes of an entity manager", () => {
     window.history.pushState({}, "", "/");
     render(<App />);
     expect(
-      await screen.findByRole("heading", { name: "Mailboxes" }),
+      await screen.findByRole("heading", { name: "Accounts" }),
     ).toBeInTheDocument();
-    expect(window.location.pathname).toBe("/mailboxes");
+    expect(window.location.pathname).toBe("/accounts");
     expect(await screen.findByText("ana@lnhc.dz")).toBeInTheDocument();
     expect(
       screen.getByText(/Mailboxes of your structures \(DR Centre\)/),
@@ -127,13 +127,13 @@ describe("mailboxes of an entity manager", () => {
     const nav = screen.getByRole("navigation", { name: "main" });
     expect(nav).not.toHaveTextContent("Dashboard");
     expect(nav).not.toHaveTextContent("Policies");
-    expect(nav).toHaveTextContent("Mailboxes");
+    expect(nav).toHaveTextContent("Accounts");
     expect(await screen.findByText("account.INVALID_ATTR")).toBeInTheDocument();
   });
 
   it("creates a mailbox with the form", async () => {
     const calls = routes();
-    window.history.pushState({}, "", "/mailboxes");
+    window.history.pushState({}, "", "/accounts");
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "New mailbox" }));
     const form = screen.getByRole("form", { name: "New mailbox" });
@@ -181,7 +181,7 @@ describe("mailboxes of an entity manager", () => {
 
   it("resets a password and puts a mailbox in an archive policy", async () => {
     const calls = routes();
-    window.history.pushState({}, "", "/mailboxes");
+    window.history.pushState({}, "", "/accounts");
     render(<App />);
     await screen.findByText("ana@lnhc.dz");
     fireEvent.click(screen.getByRole("button", { name: "Password" }));
@@ -201,5 +201,30 @@ describe("mailboxes of an entity manager", () => {
         calls.find((c) => c.url === "/api/mailboxes/a1/archiving")?.body,
       ).toEqual({ policy_id: POLICY, include: true }),
     );
+  });
+
+  it("is part of the Comptes page for an administrator", async () => {
+    fakeApi({
+      "GET /api/auth/me": user("super_admin"),
+      "GET /api/accounts": page([]),
+      "GET /api/policies": [],
+      "GET /api/domains": page([]),
+      "GET /api/lists": [],
+      "GET /api/org-units": { units: [], unassigned: 0, accounts: 0 },
+      "GET /api/mailboxes/options": { ...options, everything: true },
+      "GET /api/mailboxes/requests": [],
+    });
+    window.history.pushState({}, "", "/accounts");
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "New mailbox" }));
+    expect(
+      await screen.findByRole("form", { name: "New mailbox" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Structure")).toHaveValue("");
+    expect(
+      screen.getByRole("heading", { name: "Requests" }),
+    ).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "main" });
+    expect(nav).not.toHaveTextContent("Mailboxes");
   });
 });

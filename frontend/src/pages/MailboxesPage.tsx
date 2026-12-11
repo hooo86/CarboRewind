@@ -623,7 +623,7 @@ export function MailboxesPage() {
   return (
     <>
       <div className="toolbar">
-        <h1 className="grow">{t("mailboxes.title")}</h1>
+        <h1 className="grow">{t("accounts.title")}</h1>
         {options.state === "ready" && !creating && (
           <button
             type="button"
@@ -912,5 +912,68 @@ function MailboxRow({
         </tr>
       )}
     </>
+  );
+}
+
+/** « Nouvelle boîte » of the Comptes page: the same form, its options loaded here. */
+export function NewMailbox({
+  onDone,
+  onCancel,
+}: {
+  onDone: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const [options] = useLoad<MailboxOptions>(() => api.mailboxOptions(), []);
+  return (
+    <LoadView load={options}>
+      {(opts) => (
+        <CreateForm options={opts} onDone={onDone} onCancel={onCancel} />
+      )}
+    </LoadView>
+  );
+}
+
+/** Latest creations, passwords and quotas with their outcome (refreshed every 20 s). */
+export function MailboxRequests() {
+  const { t } = useTranslation();
+  const [requests, reload] = useLoad<MailboxRequest[]>(
+    () => api.mailboxRequests(),
+    [],
+    20000,
+  );
+  return (
+    <section className="stack" aria-label={t("mailboxes.requests")}>
+      <h2>{t("mailboxes.requests")}</h2>
+      <LoadView load={requests} reload={reload}>
+        {(rows) => <Requests requests={rows} />}
+      </LoadView>
+    </section>
+  );
+}
+
+/** Archiving of one mailbox, on its account page. */
+export function AccountArchiving({ accountId }: { accountId: string }) {
+  const { t } = useTranslation();
+  const [notice, setNotice] = useState<Notice>(null);
+  const [options] = useLoad<MailboxOptions>(() => api.mailboxOptions(), []);
+  const [mailbox] = useLoad<Mailbox>(() => api.mailbox(accountId), [accountId]);
+  return (
+    <section className="card stack" aria-label={t("mailboxes.panel.archiving")}>
+      <h2>{t("mailboxes.panel.archiving")}</h2>
+      <NoticeBar notice={notice} />
+      <LoadView load={options}>
+        {(opts) => (
+          <LoadView load={mailbox}>
+            {(m) => (
+              <ArchivingPanel
+                mailbox={m}
+                options={opts}
+                onChanged={(text) => setNotice({ kind: "ok", text })}
+              />
+            )}
+          </LoadView>
+        )}
+      </LoadView>
+    </section>
   );
 }

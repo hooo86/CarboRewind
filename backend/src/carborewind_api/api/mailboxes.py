@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import re
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Annotated, Any
@@ -307,46 +308,7 @@ def covered_by(policy: ArchivePolicy, account: Account) -> bool:
     )
 
 
-@router.get("", response_model=Page[MailboxOut])
-async def list_mailboxes(
-    principal: Manager,
-    db: DbSession,
-    q: Annotated[str | None, Query(max_length=255)] = None,
-    unit_id: uuid.UUID | None = None,
-    limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
-) -> Page[MailboxOut]:
-    """Mailboxes in scope, by address; ``unit_id`` narrows to a structure and below it."""
-    scope = await scope_of(db, principal)
-    where: list[ColumnElement[bool]] = [Account.status != AccountStatus.DELETED]
-    if (cond := scope.condition()) is not None:
-        where.append(cond)
-    if unit_id is not None:
-        parents = dict((await db.execute(select(OrgUnit.id, OrgUnit.parent_id))).tuples().all())
-        where.append(Account.org_unit_id.in_(subtree(parents, {unit_id})))
-    if q and q.strip():
-        like = f"%{q.strip().lower().replace('%', '').replace('_', '')}%"
-        where.append(
-            or_(
-                Account.email.ilike(like),
-                Account.display_name.ilike(like),
-                Account.last_name.ilike(like),
-                Account.first_name.ilike(like),
-            )
-        )
-    total = await db.scalar(select(func.count()).select_from(Account).where(*where))
-    rows = list(
-        (
-            await db.execute(
-                select(Account, OrgUnit.name)
-                .outerjoin(OrgUnit, OrgUnit.id == Account.org_unit_id)
-                .where(*where)
-                .order_by(Account.email)
-                .limit(limit)
-                .offset(offset)
-            )
-        ).tuples()
-    )
+async def _out(db: DbSession, rows: Sequence[tuple[Account, str | None]]) -> list[MailboxOut]:
     ids = [a.id for a, _ in rows]
     archived = {
         account_id: (int(count), int(size or 0))
@@ -400,6 +362,50 @@ async def list_mailboxes(
                 pending=pending.get(account.id, []),
             )
         )
+    return items
+
+
+@router.get("", response_model=Page[MailboxOut])
+async def list_mailboxes(
+    principal: Manager,
+    db: DbSession,
+    q: Annotated[str | None, Query(max_length=255)] = None,
+    unit_id: uuid.UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Page[MailboxOut]:
+    """Mailboxes in scope, by address; ``unit_id`` narrows to a structure and below it."""
+    scope = await scope_of(db, principal)
+    where: list[ColumnElement[bool]] = [Account.status != AccountStatus.DELETED]
+    if (cond := scope.condition()) is not None:
+        where.append(cond)
+    if unit_id is not None:
+        parents = dict((await db.execute(select(OrgUnit.id, OrgUnit.parent_id))).tuples().all())
+        where.append(Account.org_unit_id.in_(subtree(parents, {unit_id})))
+    if q and q.strip():
+        like = f"%{q.strip().lower().replace('%', '').replace('_', '')}%"
+        where.append(
+            or_(
+                Account.email.ilike(like),
+                Account.display_name.ilike(like),
+                Account.last_name.ilike(like),
+                Account.first_name.ilike(like),
+            )
+        )
+    total = await db.scalar(select(func.count()).select_from(Account).where(*where))
+    rows = list(
+        (
+            await db.execute(
+                select(Account, OrgUnit.name)
+                .outerjoin(OrgUnit, OrgUnit.id == Account.org_unit_id)
+                .where(*where)
+                .order_by(Account.email)
+                .limit(limit)
+                .offset(offset)
+            )
+        ).tuples()
+    )
+    items = await _out(db, rows)
     return Page(items=items, total=total or 0, limit=limit, offset=offset)
 
 
@@ -758,3 +764,12 @@ async def list_requests(
         )
         for action, email, username in (await db.execute(query)).tuples()
     ]
+
+
+# Last: "/{account_id}" would take "/options" and "/requests".
+@router.get("/{account_id}", response_model=MailboxOut)
+async def get_mailbox(account_id: uuid.UUID, principal: Manager, db: DbSession) -> MailboxOut:
+    """One mailbox in scope (account page: archiving, requests in progress)."""
+    account = await _account(db, await scope_of(db, principal), account_id)
+    unit = await db.get(OrgUnit, account.org_unit_id) if account.org_unit_id else None
+    return (await _out(db, [(account, unit.name if unit else None)]))[0]

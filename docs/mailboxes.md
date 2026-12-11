@@ -1,7 +1,14 @@
 # Boîtes e-mail (gestion par entité)
 
-Menu **Administration → Boîtes e-mail**. Cette page sert aux informaticiens des directions
-régionales : chacun gère les boîtes de sa structure, avec des droits limités.
+Tout se fait dans le menu **Comptes** :
+
+* **administrateurs** (super-administrateurs, administrateurs de domaine) : la page Comptes
+  habituelle, avec en plus le bouton **Nouvelle boîte**, la section **Demandes** en bas de page
+  et le bloc **Archivage** sur la fiche d'un compte. Mot de passe, quota, verrouillage et
+  suppression restent dans les actions de la fiche et de la sélection ;
+* **informaticiens des directions régionales** (gestionnaires d'entité) : une page Comptes
+  restreinte aux boîtes de leur structure, avec seulement création, mot de passe, quota et
+  archivage.
 
 ## Qui voit quoi
 
@@ -12,8 +19,8 @@ régionales : chacun gère les boîtes de sa structure, avec des droits limités
 | `entity_admin` (gestionnaire d'entité) | celles de sa structure et des structures qui en dépendent (unités, antennes) |
 
 Un **gestionnaire d'entité** n'a accès à rien d'autre. Il ne voit ni tableau de bord, ni
-sauvegardes, ni politiques, ni le contenu des messages. À la connexion, il arrive directement
-sur cette page.
+sauvegardes, ni politiques, ni le contenu des messages. Son menu ne contient que **Comptes**
+(et la documentation), où il arrive directement à la connexion.
 
 Une boîte appartient à une structure par le menu **Structures** (affectation en masse, voir
 [Structures](org-units.md)). Une boîte qui n'est rattachée à aucune structure n'est visible
@@ -84,6 +91,7 @@ hors de sa structure y figurent sous `authz.denied`.
 | POST | `/api/mailboxes/{id}/quota` | nouveau quota |
 | POST | `/api/mailboxes/{id}/archiving` | dans ou hors d'une politique d'archivage |
 | GET | `/api/mailboxes/requests` | dernières demandes et leur résultat |
+| GET | `/api/mailboxes/{id}` | une boîte (bloc Archivage de la fiche compte) |
 
 Toutes demandent `mailboxes:manage`. Une boîte hors de sa portée répond 404, comme une boîte
 inexistante.

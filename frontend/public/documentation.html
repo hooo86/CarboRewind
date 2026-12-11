@@ -833,8 +833,16 @@ reprend toujours depuis un point de reprise dont tous les fichiers sont durables
 <section class="chapter" id="chapitre-2"><h1>Comptes</h1>
 <article class="doc-page" id="page-mailboxes">
 <h2 id="mailboxes">Boîtes e-mail (gestion par entité)</h2>
-<p>Menu <strong>Administration → Boîtes e-mail</strong>. Cette page sert aux informaticiens des directions
-régionales : chacun gère les boîtes de sa structure, avec des droits limités.</p>
+<p>Tout se fait dans le menu <strong>Comptes</strong> :</p>
+<ul>
+<li><strong>administrateurs</strong> (super-administrateurs, administrateurs de domaine) : la page Comptes
+habituelle, avec en plus le bouton <strong>Nouvelle boîte</strong>, la section <strong>Demandes</strong> en bas de page
+et le bloc <strong>Archivage</strong> sur la fiche d&#39;un compte. Mot de passe, quota, verrouillage et
+suppression restent dans les actions de la fiche et de la sélection ;</li>
+<li><strong>informaticiens des directions régionales</strong> (gestionnaires d&#39;entité) : une page Comptes
+restreinte aux boîtes de leur structure, avec seulement création, mot de passe, quota et
+archivage.</li>
+</ul>
 <h3 id="mailboxes--qui-voit-quoi">Qui voit quoi</h3>
 <table>
 <thead>
@@ -857,8 +865,8 @@ régionales : chacun gère les boîtes de sa structure, avec des droits limités
 </tr>
 </tbody></table>
 <p>Un <strong>gestionnaire d&#39;entité</strong> n&#39;a accès à rien d&#39;autre. Il ne voit ni tableau de bord, ni
-sauvegardes, ni politiques, ni le contenu des messages. À la connexion, il arrive directement
-sur cette page.</p>
+sauvegardes, ni politiques, ni le contenu des messages. Son menu ne contient que <strong>Comptes</strong>
+(et la documentation), où il arrive directement à la connexion.</p>
 <p>Une boîte appartient à une structure par le menu <strong>Structures</strong> (affectation en masse, voir
 <a href="#org-units">Structures</a>). Une boîte qui n&#39;est rattachée à aucune structure n&#39;est visible
 d&#39;aucun gestionnaire d&#39;entité.</p>
@@ -996,6 +1004,11 @@ hors de sa structure y figurent sous <code>authz.denied</code>.</p>
 <td>GET</td>
 <td><code>/api/mailboxes/requests</code></td>
 <td>dernières demandes et leur résultat</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/api/mailboxes/{id}</code></td>
+<td>une boîte (bloc Archivage de la fiche compte)</td>
 </tr>
 </tbody></table>
 <p>Toutes demandent <code>mailboxes:manage</code>. Une boîte hors de sa portée répond 404, comme une boîte
@@ -2185,7 +2198,8 @@ consultables depuis l&#39;écran <strong>Archives</strong>.</p>
 </tbody></table>
 <p>Le compte technique de CarboRewind n&#39;est jamais archivé.</p>
 <p>Les gestionnaires d&#39;entité (informaticiens des DR) peuvent ajouter ou retirer une boîte de leur
-structure d&#39;une politique existante, depuis <strong>Boîtes e-mail</strong>. Ils ne modifient jamais les
+structure d&#39;une politique existante, depuis <strong>Comptes</strong> ; les administrateurs aussi, depuis le
+bloc <strong>Archivage</strong> de la fiche d&#39;un compte. Ils ne modifient jamais les
 réglages de la politique (voir <a href="#mailboxes">Boîtes e-mail</a>).</p>
 <h4 id="archives--modes">Modes</h4>
 <ul>

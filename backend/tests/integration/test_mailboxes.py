@@ -246,6 +246,11 @@ def test_entity_admin(api: TestClient, engine: Engine) -> None:  # noqa: F811
         policy = s.get(ArchivePolicy, policy_id)
         assert policy is not None and str(ids["ana"]) not in policy.exclude_account_ids
 
+    # One mailbox (account page): in scope only.
+    one = api.get(f"/api/mailboxes/{ids['ana']}", headers=h)
+    assert one.status_code == 200 and one.json()["archive_policies"] == [str(policy_id)]
+    assert api.get(f"/api/mailboxes/{ids['cy']}", headers=h).status_code == 404
+
     # A super administrator sees every mailbox through the same page.
     admin = login(api, engine)
     listed = api.get("/api/mailboxes", params={"q": domain}, headers=admin).json()

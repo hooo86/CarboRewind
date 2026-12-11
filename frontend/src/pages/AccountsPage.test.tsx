@@ -106,6 +106,7 @@ function open(role = user("super_admin"), rows = [item(), ben], extra = {}) {
       };
     },
     "GET /api/policies": [],
+    "GET /api/mailboxes/requests": [],
     "GET /api/domains": page([]),
     "POST /api/backups/bulk": {
       status: 202,

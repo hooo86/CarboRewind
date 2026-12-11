@@ -716,6 +716,7 @@ export const api = {
       `/api/mailboxes/${id}/archiving`,
       { policy_id: policyId, include },
     ),
+  mailbox: (id: string) => request<Mailbox>("GET", `/api/mailboxes/${id}`),
   mailboxRequests: () =>
     request<MailboxRequest[]>("GET", "/api/mailboxes/requests"),
   createOrgUnit: (body: {

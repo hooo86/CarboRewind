@@ -32,6 +32,7 @@ import { NoticeBar } from "../components/notices";
 import type { Notice } from "../components/notices";
 import { formatBytes, formatDate, formatRelative } from "../utils/format";
 import { membersNotice } from "./ListsPage";
+import { MailboxRequests, NewMailbox } from "./MailboxesPage";
 import { assignNotice } from "./OrgUnitsPage";
 import { orderTree, orgOption } from "../utils/org";
 
@@ -1219,8 +1220,14 @@ function saveQuery(query: string): void {
 export function AccountsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { canRunBackup, canRestore, canManagePolicies, canManageSettings } =
-    useAuth();
+  const {
+    canRunBackup,
+    canRestore,
+    canManagePolicies,
+    canManageSettings,
+    canManageMailboxes,
+  } = useAuth();
+  const [creatingMailbox, setCreatingMailbox] = useState(false);
   const [params, setParams] = useSearchParams();
   const filters = params.getAll("f");
   const q = params.get("q") ?? "";
@@ -1498,7 +1505,22 @@ export function AccountsPage() {
               />
             )}
         </div>
+        {canManageMailboxes && !creatingMailbox && (
+          <button type="button" onClick={() => setCreatingMailbox(true)}>
+            {t("mailboxes.new")}
+          </button>
+        )}
       </div>
+      {creatingMailbox && (
+        <NewMailbox
+          onCancel={() => setCreatingMailbox(false)}
+          onDone={(text) => {
+            setCreatingMailbox(false);
+            setNotice({ kind: "ok", text });
+            reload();
+          }}
+        />
+      )}
       <section
         className="filter-bar"
         aria-label={t("accounts.searchAndFilters")}
@@ -1970,6 +1992,7 @@ export function AccountsPage() {
           }
         </LoadView>
       )}
+      {canManageMailboxes && <MailboxRequests />}
     </>
   );
 }

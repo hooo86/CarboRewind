@@ -20088,6 +20088,50 @@
         ]
       }
     },
+    "/api/mailboxes/{account_id}": {
+      "get": {
+        "description": "One mailbox in scope (account page: archiving, requests in progress).",
+        "operationId": "get_mailbox_api_mailboxes__account_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/carborewind_api__api__mailboxes__MailboxOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Mailbox",
+        "tags": [
+          "mailboxes"
+        ]
+      }
+    },
     "/api/mailboxes/{account_id}/archiving": {
       "post": {
         "description": "Put the mailbox in or out of an archive policy. Leaving a policy only narrows it;\njoining one takes the policy's settings as they are (it is not simulated again).",

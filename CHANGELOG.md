@@ -14,13 +14,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
-- Gestion des boîtes e-mail par entité : nouveau rôle **Gestionnaire d'entité** (`entity_admin`), donné sur une structure (une DR) et valable pour les structures en dessous. L'informaticien de la DR n'a accès qu'au nouveau menu **Boîtes e-mail**, limité à ses boîtes :
+- Gestion des boîtes e-mail par entité : nouveau rôle **Gestionnaire d'entité** (`entity_admin`), donné sur une structure (une DR) et valable pour les structures en dessous. L'informaticien de la DR n'a accès qu'au menu **Comptes**, restreint à ses boîtes :
   - création d'une boîte avec un formulaire complet (identité, adresse proposée `prenom.nom`, structure, service, coordonnées, mot de passe, quota, classe de service, langue, politique d'archivage, carnet d'adresses) ;
   - nouveau mot de passe, sauf pour un compte administrateur ;
   - quota ;
   - entrée ou sortie d'une politique d'archivage existante.
 
-  Les demandes passent par l'agent, qui les applique en une minute environ ; leur résultat s'affiche sous « Demandes ». Les super-administrateurs et administrateurs de domaine ont la même page, sur leur portée. Base : colonne `role_assignments.org_unit_id` et action `create` (migration 0037). L'agent doit être mis à jour pour créer les boîtes.
+  Les demandes passent par l'agent, qui les applique en une minute environ ; leur résultat s'affiche sous « Demandes ». Les administrateurs retrouvent tout dans la page **Comptes** habituelle : bouton « Nouvelle boîte », section « Demandes », bloc « Archivage » sur la fiche d'un compte. Base : colonne `role_assignments.org_unit_id` et action `create` (migration 0037). L'agent doit être mis à jour pour créer les boîtes.
 - Mise à jour de Carbonio : le serveur se choisit par son agent, sans taper d'IP. L'adresse est celle d'où l'agent se connecte à CarboRewind (nouvelle colonne `agents.last_ip`, migration 0035).
 - Mise à jour de Carbonio : tests d'envoi et de réception après la mise à jour, suivis dans le journal Postfix du serveur :
   - interne : de la boîte de test vers elle-même ;

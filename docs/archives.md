@@ -22,7 +22,8 @@ consultables depuis l'écran **Archives**.
 Le compte technique de CarboRewind n'est jamais archivé.
 
 Les gestionnaires d'entité (informaticiens des DR) peuvent ajouter ou retirer une boîte de leur
-structure d'une politique existante, depuis **Boîtes e-mail**. Ils ne modifient jamais les
+structure d'une politique existante, depuis **Comptes** ; les administrateurs aussi, depuis le
+bloc **Archivage** de la fiche d'un compte. Ils ne modifient jamais les
 réglages de la politique (voir [Boîtes e-mail](mailboxes.md)).
 
 ### Modes

@@ -7,6 +7,7 @@ import type { AccountDetail, Job, Page, Snapshot } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { BackupButtons } from "../components/BackupButtons";
 import { MailboxActions } from "../components/MailboxActions";
+import { AccountArchiving } from "./MailboxesPage";
 import { PasswordExpiry } from "../components/PasswordExpiry";
 import { JobTable } from "../components/JobTable";
 import { LoadView, StatusBadge, useLoad } from "../components/common";
@@ -76,7 +77,8 @@ function SnapshotTable({
 export function AccountPage() {
   const { id = "" } = useParams();
   const { t } = useTranslation();
-  const { canRunBackup, canRestore, canManageSettings } = useAuth();
+  const { canRunBackup, canRestore, canManageSettings, canManageMailboxes } =
+    useAuth();
   const [account, reloadAccount] = useLoad<AccountDetail>(
     () => api.account(id),
     [id],
@@ -162,6 +164,11 @@ export function AccountPage() {
           </>
         )}
       </LoadView>
+      {canManageMailboxes &&
+        account.state === "ready" &&
+        account.data.status !== "deleted" && (
+          <AccountArchiving accountId={id} />
+        )}
       <h2>{t("account.snapshots")}</h2>
       <LoadView load={snapshots} reload={reloadSnapshots}>
         {(page) => (

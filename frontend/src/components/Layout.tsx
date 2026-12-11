@@ -320,7 +320,6 @@ export function Layout() {
     canManageSettings,
     canManageMigrations,
     canManageUsers,
-    canManageMailboxes,
     entityOnly,
   } = useAuth();
   // An entity manager sees its mailboxes only: not the tree of the whole organisation.
@@ -361,13 +360,14 @@ export function Layout() {
           <p className="nav-section" aria-hidden="true">
             {t("nav.administration")}
           </p>
-          {!entityOnly && (
+          {entityOnly ? (
+            item("/accounts", "mail", t("nav.accounts"))
+          ) : (
             <>
               {item("/", "dashboard", t("nav.dashboard"), true)}
               <AccountsGroup tree={tree} />
             </>
           )}
-          {canManageMailboxes && item("/mailboxes", "user", t("nav.mailboxes"))}
           {!entityOnly && (
             <>
               {item("/structures", "tree", t("nav.structures"))}
