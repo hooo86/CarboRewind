@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+### Fixed
+
+- Fil d'Ariane cliquable (Administration › Comptes › …). Un clic sur « Comptes », dans le menu ou le fil d'Ariane, ferme le formulaire ouvert (nouvelle boîte, modification, suppression) et revient à la liste.
+
 ### Changed
 
 - Pare-feu (pfSense) : tout blocage est définitif, jusqu'à « Débloquer ».
