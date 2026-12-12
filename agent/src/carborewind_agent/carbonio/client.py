@@ -441,8 +441,9 @@ class CarbonioClient:
         )
 
     def set_account_status(self, account_id: str, status: str) -> None:
-        """Lock (``locked``) or reactivate (``active``) an account (``ModifyAccountRequest``)."""
-        if status not in {"locked", "active"}:
+        """Lock (``locked``), close (``closed``) or reactivate (``active``) an account
+        (``ModifyAccountRequest``)."""
+        if status not in {"locked", "closed", "active"}:
             raise ValueError(f"unsupported status {status!r}")
         attrs = [{"n": "zimbraAccountStatus", "_content": status}]
         if status == "active":

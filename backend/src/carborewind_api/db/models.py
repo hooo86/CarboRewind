@@ -1089,7 +1089,7 @@ class AccountAction(Base):
     __table_args__ = (
         CheckConstraint(
             "action IN ('lock', 'unlock', 'delete', 'quota', 'password', 'signature', 'create', "
-            "'modify')",
+            "'modify', 'close')",
             name="action_known",
         ),
         CheckConstraint("status IN ('pending', 'done', 'failed')", name="status_known"),

@@ -379,7 +379,7 @@ async def _block_ips(
 async def queue_action(
     db: AsyncSession,
     account_id: uuid.UUID,
-    action: Literal["lock", "unlock", "delete", "quota", "password"],
+    action: Literal["lock", "unlock", "close", "delete", "quota", "password"],
     reason: str | None,
     *,
     alert_id: uuid.UUID | None = None,
@@ -387,7 +387,7 @@ async def queue_action(
     value: int | None = None,
     secret: str | None = None,
 ) -> AccountAction | None:
-    """Queue a lock/unlock/delete, a quota change or a password reset for the agent (None if
+    """Queue a lock/close/unlock/delete, a quota change or a password reset for the agent (None if
     the same one is already pending). Quota, password and status changes do not replace each
     other; a new password replaces a pending one."""
     separate = ("quota", "password")

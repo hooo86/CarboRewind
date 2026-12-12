@@ -870,7 +870,7 @@ export const api = {
     request<undefined>("POST", `/api/mail/alerts/${id}/ack`),
   accountLock: (
     accountId: string,
-    action: "lock" | "unlock",
+    action: "lock" | "unlock" | "close",
     reason?: string,
   ) =>
     request<{ id: string | null; action: string; queued: boolean }>(

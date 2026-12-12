@@ -272,6 +272,12 @@ def test_monitor_sends_counters_and_locks(setup: tuple[Any, ...]) -> None:
     monitor.tick(NOW)
     assert ben.status == "active"
     assert "zimbraPasswordLockoutFailureTime" not in ben.attrs  # failures forgotten
+    server.actions = [{"id": "a6", "action": "close", "carbonio_id": ben.id, "email": ben.name}]
+    monitor.tick(NOW)
+    assert ben.status == "closed"
+    server.actions = [{"id": "a7", "action": "unlock", "carbonio_id": ben.id}]
+    monitor.tick(NOW)
+    assert ben.status == "active"
     ana = next(m for m in fake.mailboxes.values() if m.name == "ana@lnhc.dz")
     server.actions = [{"id": "a5", "action": "lock", "carbonio_id": ana.id, "email": ana.name}]
     monitor.tick(NOW)

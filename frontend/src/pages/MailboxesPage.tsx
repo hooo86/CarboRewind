@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -12,6 +12,8 @@ import type {
   Page,
 } from "../api/types";
 import { LoadView, errorMessage, useLoad } from "../components/common";
+import { FormTabs, type FormTab } from "../components/FormTabs";
+import { Icon } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
 import { NoticeBar, type Notice } from "../components/notices";
 import { PasswordForm, generatePassword } from "../components/PasswordForm";
@@ -149,19 +151,53 @@ function CreateForm({
   const localOk = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/.test(
     text.local_part,
   );
-  const valid =
-    localOk &&
-    !text.local_part.includes("..") &&
-    !!domainId &&
-    !!text.first_name.trim() &&
-    !!text.last_name.trim() &&
-    password.length >= 8 &&
-    (options.everything || !!unitId) &&
-    (quotaGb.trim() === "" || quota > 0);
+  // What is missing, tab by tab (the first one is shown when "Create" is pressed).
+  const problems: Record<string, string | null> = {
+    identity:
+      !text.first_name.trim() || !text.last_name.trim()
+        ? t("mailboxes.missing.identity")
+        : null,
+    address:
+      !localOk || text.local_part.includes("..") || !domainId
+        ? t("mailboxes.missing.address")
+        : null,
+    attachment:
+      !options.everything && !unitId ? t("mailboxes.missing.attachment") : null,
+    box:
+      password.length < 8 || (quotaGb.trim() !== "" && !(quota > 0))
+        ? t("mailboxes.missing.box")
+        : null,
+  };
+  const [tab, setTab] = useState(0);
+  const [tried, setTried] = useState(false);
+  const hintId = useId();
+  const address = `${text.local_part || "…"}@${domain?.name ?? "…"}`;
+
+  function reset() {
+    setText(EMPTY);
+    setLocalEdited(false);
+    setPassword("");
+    setShown(false);
+    setMustChange(true);
+    setPolicyId("");
+    setHideInGal(false);
+    setTried(false);
+    setNotice(null);
+    setTab(0);
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!valid) return;
+    const firstBad = tabs.findIndex((x) => problems[x.key]);
+    if (firstBad >= 0) {
+      setTried(true);
+      setTab(firstBad);
+      setNotice({
+        kind: "error",
+        text: problems[tabs[firstBad]?.key ?? ""] ?? "",
+      });
+      return;
+    }
     setBusy(true);
     setNotice(null);
     const body: MailboxInput = {
@@ -197,230 +233,312 @@ function CreateForm({
     }
   }
 
-  return (
-    <form
-      className="card stack"
-      aria-label={t("mailboxes.newTitle")}
-      onSubmit={(e) => void submit(e)}
-    >
-      <h2>{t("mailboxes.newTitle")}</h2>
-      <p className="muted small">{t("mailboxes.newHelp")}</p>
-
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.identity")}</legend>
-        {field("first_name", { required: true, max: 128 })}
-        {field("last_name", { required: true, max: 128 })}
-        <label className="span-2">
-          {t("mailboxes.field.display_name")}
-          <input
-            value={text.display_name}
-            maxLength={256}
-            placeholder={`${text.first_name} ${text.last_name}`.trim()}
-            onChange={(e) => set("display_name", e.target.value)}
-          />
-        </label>
-        {field("title")}
-        {field("employee_number", { max: 64 })}
-      </fieldset>
-
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.address")}</legend>
-        <label>
-          {t("mailboxes.field.local_part")} *
-          <input
-            value={text.local_part}
-            required
-            maxLength={64}
-            autoCapitalize="none"
-            spellCheck={false}
-            onChange={(e) => {
-              setLocalEdited(true);
-              set("local_part", e.target.value.trim().toLowerCase());
-            }}
-          />
-        </label>
-        <label>
-          {t("mailboxes.domain")} *
-          <select
-            value={domainId}
-            required
-            onChange={(e) => setDomainId(e.target.value)}
-          >
-            {options.domains.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="span-2 small" aria-live="polite">
-          {text.local_part && !localOk ? (
-            <span className="warn-text">{t("mailboxes.localInvalid")}</span>
-          ) : (
-            <>
-              {t("mailboxes.willBe")}{" "}
-              <strong>
-                {text.local_part || "…"}@{domain?.name ?? "…"}
-              </strong>
-            </>
-          )}
-        </p>
-      </fieldset>
-
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.attachment")}</legend>
-        <label className="span-2">
-          {t("mailboxes.structure")}
-          {options.everything ? "" : " *"}
-          <select
-            value={unitId}
-            required={!options.everything}
-            onChange={(e) => setUnitId(e.target.value)}
-          >
-            {options.everything && (
-              <option value="">{t("mailboxes.noStructure")}</option>
+  const sections: FormTab[] = [
+    {
+      key: "identity",
+      label: t("mailboxes.identity"),
+      icon: "user",
+      required: true,
+      content: (
+        <>
+          {field("first_name", { required: true, max: 128 })}
+          {field("last_name", { required: true, max: 128 })}
+          <div className="field span-2">
+            <label>
+              {t("mailboxes.field.display_name")}
+              <input
+                value={text.display_name}
+                maxLength={256}
+                placeholder={`${text.first_name} ${text.last_name}`.trim()}
+                aria-describedby={`${hintId}-display`}
+                onChange={(e) => set("display_name", e.target.value)}
+              />
+            </label>
+            <span className="hint" id={`${hintId}-display`}>
+              {t("mailboxes.displayHint")}
+            </span>
+          </div>
+          {field("title")}
+          {field("employee_number", { max: 64 })}
+        </>
+      ),
+    },
+    {
+      key: "address",
+      label: t("mailboxes.address"),
+      icon: "alternate_email",
+      required: true,
+      content: (
+        <>
+          <div className="field">
+            <label>
+              {t("mailboxes.field.local_part")} *
+              <input
+                value={text.local_part}
+                required
+                maxLength={64}
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-describedby={`${hintId}-local`}
+                onChange={(e) => {
+                  setLocalEdited(true);
+                  set("local_part", e.target.value.trim().toLowerCase());
+                }}
+              />
+            </label>
+            <span className="hint" id={`${hintId}-local`}>
+              {t("mailboxes.localHint")}
+            </span>
+          </div>
+          <label>
+            {t("mailboxes.domain")} *
+            <select
+              value={domainId}
+              required
+              onChange={(e) => setDomainId(e.target.value)}
+            >
+              {options.domains.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="span-2 address-preview" aria-live="polite">
+            {text.local_part && !localOk ? (
+              <span className="warn-text">{t("mailboxes.localInvalid")}</span>
+            ) : (
+              <>
+                <Icon name="alternate_email" size={18} />
+                <span>{t("mailboxes.willBe")}</span>
+                <code>{address}</code>
+                <IconButton
+                  icon="content_copy"
+                  label={t("mailboxes.copy")}
+                  title={t("mailboxes.copyAddress")}
+                  disabled={!text.local_part}
+                  onClick={() =>
+                    void navigator.clipboard?.writeText(address).catch(() => {})
+                  }
+                />
+              </>
             )}
-            <UnitOptions options={options} />
-          </select>
-        </label>
-        {field("department")}
-        {field("company")}
-      </fieldset>
-
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.contact")}</legend>
-        {field("phone", { max: 64, type: "tel" })}
-        {field("mobile", { max: 64, type: "tel" })}
-        {field("street", { span: true })}
-        {field("postal_code", { max: 32 })}
-        {field("city", { max: 128 })}
-        {field("state", { max: 128 })}
-        {field("country", { max: 128 })}
-      </fieldset>
-
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.box")}</legend>
-        <label>
-          {t("password.new")} *
-          <input
-            type={shown ? "text" : "password"}
-            value={password}
-            minLength={8}
-            maxLength={128}
-            required
-            autoComplete="new-password"
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        <div className="actions align-end">
-          <button
-            type="button"
-            className="secondary small"
-            onClick={() => {
-              setPassword(generatePassword());
-              setShown(true);
-            }}
-          >
-            {t("password.generate")}
-          </button>
-          <label className="inline">
+          </div>
+        </>
+      ),
+    },
+    {
+      key: "attachment",
+      label: t("mailboxes.attachment"),
+      icon: "corporate_fare",
+      required: !options.everything,
+      content: (
+        <>
+          <label className="span-2">
+            {t("mailboxes.structure")}
+            {options.everything ? "" : " *"}
+            <select
+              value={unitId}
+              required={!options.everything}
+              onChange={(e) => setUnitId(e.target.value)}
+            >
+              {options.everything && (
+                <option value="">{t("mailboxes.noStructure")}</option>
+              )}
+              <UnitOptions options={options} />
+            </select>
+          </label>
+          {field("department")}
+          {field("company")}
+        </>
+      ),
+    },
+    {
+      key: "contact",
+      label: t("mailboxes.contact"),
+      icon: "contact_phone",
+      content: (
+        <>
+          {field("phone", { max: 64, type: "tel" })}
+          {field("mobile", { max: 64, type: "tel" })}
+          {field("street", { span: true })}
+          {field("postal_code", { max: 32 })}
+          {field("city", { max: 128 })}
+          {field("state", { max: 128 })}
+          {field("country", { max: 128 })}
+        </>
+      ),
+    },
+    {
+      key: "box",
+      label: t("mailboxes.box"),
+      icon: "lock",
+      required: true,
+      content: (
+        <>
+          <label>
+            {t("password.new")} *
+            <input
+              type={shown ? "text" : "password"}
+              value={password}
+              minLength={8}
+              maxLength={128}
+              required
+              autoComplete="new-password"
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          <div className="actions align-end">
+            <button
+              type="button"
+              className="secondary small"
+              onClick={() => {
+                setPassword(generatePassword());
+                setShown(true);
+              }}
+            >
+              {t("password.generate")}
+            </button>
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={shown}
+                onChange={(e) => setShown(e.target.checked)}
+              />
+              {t("password.show")}
+            </label>
+          </div>
+          <label className="inline span-2">
             <input
               type="checkbox"
-              checked={shown}
-              onChange={(e) => setShown(e.target.checked)}
+              checked={mustChange}
+              onChange={(e) => setMustChange(e.target.checked)}
             />
-            {t("password.show")}
+            {t("password.mustChange")}
           </label>
+          <label>
+            {t("mailboxes.quotaGb")}
+            <input
+              type="number"
+              min={0.01}
+              step="any"
+              inputMode="decimal"
+              value={quotaGb}
+              placeholder={t("mailboxes.quotaCos")}
+              onChange={(e) => setQuotaGb(e.target.value)}
+            />
+          </label>
+          <label>
+            {t("mailboxes.cos")}
+            <select value={cos} onChange={(e) => setCos(e.target.value)}>
+              <option value="">{t("mailboxes.cosDefault")}</option>
+              {options.cos.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      ),
+    },
+    {
+      key: "options",
+      label: t("mailboxes.more"),
+      icon: "tune",
+      content: (
+        <>
+          <label>
+            {t("mailboxes.locale")}
+            <select value={locale} onChange={(e) => setLocale(e.target.value)}>
+              <option value="">{t("mailboxes.localeDefault")}</option>
+              {options.locales.map((l) => (
+                <option key={l} value={l}>
+                  {t(`mailboxes.locales.${l}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("mailboxes.archivePolicy")}
+            <select
+              value={policyId}
+              onChange={(e) => setPolicyId(e.target.value)}
+            >
+              <option value="">{t("mailboxes.noArchive")}</option>
+              {options.policies.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="inline span-2">
+            <input
+              type="checkbox"
+              checked={hideInGal}
+              onChange={(e) => setHideInGal(e.target.checked)}
+            />
+            {t("mailboxes.hideInGal")}
+          </label>
+          {field("description", { span: true, max: 1000 })}
+          <label className="span-2">
+            {t("mailboxes.field.notes")}
+            <textarea
+              rows={2}
+              maxLength={1000}
+              value={text.notes}
+              onChange={(e) => set("notes", e.target.value)}
+            />
+          </label>
+        </>
+      ),
+    },
+  ];
+  const tabs = sections.map((x) => ({
+    ...x,
+    invalid: tried && !!problems[x.key],
+  }));
+
+  return (
+    <form
+      className="card tabbed-form"
+      aria-label={t("mailboxes.newTitle")}
+      noValidate
+      onSubmit={(e) => void submit(e)}
+    >
+      <header className="tabbed-form-head">
+        <div>
+          <h2>{t("mailboxes.newTitle")}</h2>
+          <p className="muted small">{t("mailboxes.newHelp")}</p>
         </div>
-        <label className="inline span-2">
-          <input
-            type="checkbox"
-            checked={mustChange}
-            onChange={(e) => setMustChange(e.target.checked)}
-          />
-          {t("password.mustChange")}
-        </label>
-        <label>
-          {t("mailboxes.quotaGb")}
-          <input
-            type="number"
-            min={0.01}
-            step="any"
-            inputMode="decimal"
-            value={quotaGb}
-            placeholder={t("mailboxes.quotaCos")}
-            onChange={(e) => setQuotaGb(e.target.value)}
-          />
-        </label>
-        <label>
-          {t("mailboxes.cos")}
-          <select value={cos} onChange={(e) => setCos(e.target.value)}>
-            <option value="">{t("mailboxes.cosDefault")}</option>
-            {options.cos.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("mailboxes.locale")}
-          <select value={locale} onChange={(e) => setLocale(e.target.value)}>
-            <option value="">{t("mailboxes.localeDefault")}</option>
-            {options.locales.map((l) => (
-              <option key={l} value={l}>
-                {t(`mailboxes.locales.${l}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("mailboxes.archivePolicy")}
-          <select
-            value={policyId}
-            onChange={(e) => setPolicyId(e.target.value)}
-          >
-            <option value="">{t("mailboxes.noArchive")}</option>
-            {options.policies.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="inline span-2">
-          <input
-            type="checkbox"
-            checked={hideInGal}
-            onChange={(e) => setHideInGal(e.target.checked)}
-          />
-          {t("mailboxes.hideInGal")}
-        </label>
-      </fieldset>
-
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.more")}</legend>
-        {field("description", { span: true, max: 1000 })}
-        <label className="span-2">
-          {t("mailboxes.field.notes")}
-          <textarea
-            rows={2}
-            maxLength={1000}
-            value={text.notes}
-            onChange={(e) => set("notes", e.target.value)}
-          />
-        </label>
-      </fieldset>
-
+        <div className="address-chip">
+          <Icon name="mail" size={16} />
+          <span className="muted small">{t("mailboxes.willBe")}</span>
+          <code>{address}</code>
+        </div>
+      </header>
       <NoticeBar notice={notice} />
-      <div className="actions">
-        <button type="submit" disabled={busy || !valid}>
-          {t("mailboxes.create")}
-        </button>
-        <button type="button" className="secondary" onClick={onCancel}>
-          {t("cancel")}
-        </button>
-      </div>
+      <FormTabs
+        tabs={tabs}
+        active={tab}
+        onChange={setTab}
+        label={t("mailboxes.newTitle")}
+        footer={
+          <>
+            <button type="button" className="secondary" onClick={onCancel}>
+              {t("cancel")}
+            </button>
+            <button type="button" className="secondary" onClick={reset}>
+              {t("mailboxes.reset")}
+            </button>
+            <button type="submit" disabled={busy}>
+              <Icon name="add_circle" size={18} />
+              {t("mailboxes.create")}
+            </button>
+          </>
+        }
+      />
     </form>
   );
 }
@@ -528,103 +646,165 @@ function EditForm({
     }
   }
 
+  const [tab, setTab] = useState(0);
+  const changed = Object.keys(changes).length;
+  const tabs: FormTab[] = [
+    {
+      key: "identity",
+      label: t("mailboxes.identity"),
+      icon: "user",
+      required: true,
+      invalid: !text.first_name.trim() || !text.last_name.trim(),
+      content: (
+        <>
+          {field("first_name", { max: 128 })}
+          {field("last_name", { max: 128 })}
+          {field("display_name", { span: true })}
+          {field("title")}
+          {field("employee_number", { max: 64 })}
+        </>
+      ),
+    },
+    {
+      key: "attachment",
+      label: t("mailboxes.attachment"),
+      icon: "corporate_fare",
+      required: !options.everything,
+      invalid: !options.everything && !unitId,
+      content: (
+        <>
+          <label className="span-2">
+            {t("mailboxes.structure")}
+            {options.everything ? "" : " *"}
+            <select value={unitId} onChange={(e) => setUnitId(e.target.value)}>
+              <option value="">{t("mailboxes.noStructure")}</option>
+              <UnitOptions options={options} />
+            </select>
+          </label>
+          {field("department")}
+          {field("company")}
+        </>
+      ),
+    },
+    {
+      key: "contact",
+      label: t("mailboxes.contact"),
+      icon: "contact_phone",
+      content: (
+        <>
+          {field("phone", { max: 64 })}
+          {field("mobile", { max: 64 })}
+          {field("street", { span: true })}
+          {field("postal_code", { max: 32 })}
+          {field("city", { max: 128 })}
+          {field("state", { max: 128 })}
+          {field("country", { max: 128 })}
+        </>
+      ),
+    },
+    {
+      key: "options",
+      label: t("mailboxes.more"),
+      icon: "tune",
+      content: (
+        <>
+          <label>
+            {t("mailboxes.cos")}
+            <select value={cos} onChange={(e) => setCos(e.target.value)}>
+              <option value="">{t("mailboxes.cosDefault")}</option>
+              {cosList.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("mailboxes.locale")}
+            <select value={locale} onChange={(e) => setLocale(e.target.value)}>
+              <option value="">{t("mailboxes.unchanged")}</option>
+              {options.locales.map((l) => (
+                <option key={l} value={l}>
+                  {t(`mailboxes.locales.${l}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="span-2">
+            {t("mailboxes.hideInGal")}
+            <select
+              value={hide}
+              onChange={(e) => setHide(e.target.value as "" | "yes" | "no")}
+            >
+              <option value="">{t("mailboxes.unchanged")}</option>
+              <option value="yes">{t("mailboxes.yes")}</option>
+              <option value="no">{t("mailboxes.no")}</option>
+            </select>
+          </label>
+          {field("description", { span: true, max: 1000 })}
+          <label className="span-2">
+            {t("mailboxes.field.notes")}
+            <textarea
+              rows={2}
+              maxLength={1000}
+              value={text.notes}
+              onChange={(e) => setText({ ...text, notes: e.target.value })}
+            />
+          </label>
+        </>
+      ),
+    },
+  ];
+
   return (
     <form
-      className="card stack"
+      className="card tabbed-form"
       aria-label={t("mailboxes.editTitle", { email: mailbox.email })}
       onSubmit={(e) => void submit(e)}
     >
-      <h2>{t("mailboxes.editTitle", { email: mailbox.email })}</h2>
-      <p className="muted small">{t("mailboxes.editHelp")}</p>
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.identity")}</legend>
-        {field("first_name", { max: 128 })}
-        {field("last_name", { max: 128 })}
-        {field("display_name", { span: true })}
-        {field("title")}
-        {field("employee_number", { max: 64 })}
-      </fieldset>
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.attachment")}</legend>
-        <label className="span-2">
-          {t("mailboxes.structure")}
-          {options.everything ? "" : " *"}
-          <select value={unitId} onChange={(e) => setUnitId(e.target.value)}>
-            <option value="">{t("mailboxes.noStructure")}</option>
-            <UnitOptions options={options} />
-          </select>
-        </label>
-        {field("department")}
-        {field("company")}
-      </fieldset>
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.contact")}</legend>
-        {field("phone", { max: 64 })}
-        {field("mobile", { max: 64 })}
-        {field("street", { span: true })}
-        {field("postal_code", { max: 32 })}
-        {field("city", { max: 128 })}
-        {field("state", { max: 128 })}
-        {field("country", { max: 128 })}
-      </fieldset>
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.box")}</legend>
-        <label>
-          {t("mailboxes.cos")}
-          <select value={cos} onChange={(e) => setCos(e.target.value)}>
-            <option value="">{t("mailboxes.cosDefault")}</option>
-            {cosList.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t("mailboxes.locale")}
-          <select value={locale} onChange={(e) => setLocale(e.target.value)}>
-            <option value="">{t("mailboxes.unchanged")}</option>
-            {options.locales.map((l) => (
-              <option key={l} value={l}>
-                {t(`mailboxes.locales.${l}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="span-2">
-          {t("mailboxes.hideInGal")}
-          <select
-            value={hide}
-            onChange={(e) => setHide(e.target.value as "" | "yes" | "no")}
-          >
-            <option value="">{t("mailboxes.unchanged")}</option>
-            <option value="yes">{t("mailboxes.yes")}</option>
-            <option value="no">{t("mailboxes.no")}</option>
-          </select>
-        </label>
-      </fieldset>
-      <fieldset className="form-grid">
-        <legend>{t("mailboxes.more")}</legend>
-        {field("description", { span: true, max: 1000 })}
-        <label className="span-2">
-          {t("mailboxes.field.notes")}
-          <textarea
-            rows={2}
-            maxLength={1000}
-            value={text.notes}
-            onChange={(e) => setText({ ...text, notes: e.target.value })}
-          />
-        </label>
-      </fieldset>
+      <header className="tabbed-form-head">
+        <div>
+          <h2>{t("mailboxes.editTitle", { email: mailbox.email })}</h2>
+          <p className="muted small">{t("mailboxes.editHelp")}</p>
+        </div>
+        <div className="address-chip">
+          <Icon name="edit" size={16} />
+          <span className="muted small">
+            {t("mailboxes.changes", { count: changed })}
+          </span>
+        </div>
+      </header>
       <NoticeBar notice={notice} />
-      <div className="actions">
-        <button type="submit" disabled={busy || !valid}>
-          {t("mailboxes.save")}
-        </button>
-        <button type="button" className="secondary" onClick={onCancel}>
-          {t("cancel")}
-        </button>
-      </div>
+      <FormTabs
+        tabs={tabs}
+        active={tab}
+        onChange={setTab}
+        label={t("mailboxes.editTitle", { email: mailbox.email })}
+        footer={
+          <>
+            <button type="button" className="secondary" onClick={onCancel}>
+              {t("cancel")}
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={!changed}
+              onClick={() => {
+                setText(initial);
+                setUnitId(mailbox.org_unit_id ?? "");
+                setCos(mailbox.cos ?? "");
+                setLocale("");
+                setHide("");
+              }}
+            >
+              {t("mailboxes.reset")}
+            </button>
+            <button type="submit" disabled={busy || !valid}>
+              {t("mailboxes.save")}
+            </button>
+          </>
+        }
+      />
     </form>
   );
 }

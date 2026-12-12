@@ -1041,13 +1041,14 @@ async def reset_password(
 @router.post("/accounts/{account_id}/{action}", response_model=ActionOut)
 async def account_action(
     account_id: uuid.UUID,
-    action: Literal["lock", "unlock"],
+    action: Literal["lock", "unlock", "close"],
     body: LockIn,
     principal: Admin,
     db: DbSession,
     request: Request,
 ) -> ActionOut:
-    """Lock or unlock an account by hand (the agent applies it within a minute)."""
+    """Lock, close (deactivate) or unlock an account by hand (the agent applies it within a
+    minute)."""
     account = await db.get(Account, account_id)
     if account is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "not found")

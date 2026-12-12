@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../App";
@@ -151,6 +157,24 @@ describe("mailboxes of an entity manager", () => {
     fireEvent.change(screen.getByLabelText("Job title"), {
       target: { value: "Comptable" },
     });
+    // Tabs: the first one is shown, the arrows and Next move between them.
+    const identity = screen.getByRole("tab", { name: /Identity/ });
+    expect(identity).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Tab 1 of 6")).toBeInTheDocument();
+    fireEvent.keyDown(identity, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: /E-mail address/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    fireEvent.click(within(form).getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Tab 3 of 6")).toBeInTheDocument();
+    // Create without a password: the tab that needs it is opened, with the reason.
+    fireEvent.click(screen.getByRole("button", { name: "Create the mailbox" }));
+    expect(
+      screen.getByRole("tab", { name: /Access and quota/ }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(form).toHaveTextContent(/Type a password of at least 8 characters/);
+    expect(calls.some((c) => c.url === "/api/mailboxes")).toBe(false);
     fireEvent.change(screen.getByLabelText("New password *"), {
       target: { value: "Init-Pass-2026" },
     });
@@ -295,6 +319,11 @@ describe("mailboxes of an entity manager", () => {
       "GET /api/mailboxes/options": { ...options, everything: true },
       "GET /api/mailboxes/requests": [],
       "GET /api/mailboxes/a1": ana,
+      "POST /api/mail/accounts/a1/close": {
+        id: "c1",
+        action: "close",
+        queued: true,
+      },
       "POST /api/mail/accounts/a1/delete": {
         id: "d1",
         action: "delete",
@@ -304,11 +333,29 @@ describe("mailboxes of an entity manager", () => {
     window.history.pushState({}, "", "/accounts");
     render(<App />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Edit mailbox ana@lnhc.dz" }),
+      await screen.findByRole("button", {
+        name: "Deactivate account ana@lnhc.dz",
+      }),
+    );
+    expect(
+      await screen.findByText(/Deactivation of ana@lnhc.dz requested/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Lock account ana@lnhc.dz" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Reactivate account ana@lnhc.dz" }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit mailbox ana@lnhc.dz" }),
     );
     expect(
       await screen.findByRole("form", { name: "Edit mailbox ana@lnhc.dz" }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Identity/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "Delete mailbox ana@lnhc.dz" }),
     );

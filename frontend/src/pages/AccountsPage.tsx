@@ -691,7 +691,7 @@ function AccountTable({
                 </td>
               ))}
               {rowActions && (
-                <td>
+                <td className="row-actions">
                   <div className="actions">{rowActions(a)}</div>
                 </td>
               )}
@@ -1249,6 +1249,9 @@ export function AccountsPage() {
   const [creatingMailbox, setCreatingMailbox] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<AccountItem | null>(null);
+  const [confirmStatus, setConfirmStatus] = useState<"lock" | "close" | null>(
+    null,
+  );
   const [params, setParams] = useSearchParams();
   const filters = params.getAll("f");
   const q = params.get("q") ?? "";
@@ -1409,6 +1412,39 @@ export function AccountsPage() {
     }
   }
 
+  /** Lock, deactivate (Carbonio "closed") or reactivate accounts; the agent applies it. */
+  async function setStatus(
+    targets: AccountItem[],
+    action: "lock" | "close" | "unlock",
+  ) {
+    setBusy(true);
+    setConfirmStatus(null);
+    const results = await Promise.allSettled(
+      targets.map((a) => api.accountLock(a.id, action)),
+    );
+    const failed = results.filter((r) => r.status === "rejected");
+    const first = failed[0];
+    setNotice(
+      first
+        ? {
+            kind: "error",
+            text: t("error", {
+              message: errorMessage((first as PromiseRejectedResult).reason),
+            }),
+          }
+        : {
+            kind: "ok",
+            text: t(`accounts.statusAction.${action}Queued`, {
+              count: targets.length,
+              email: targets[0]?.email ?? "",
+            }),
+          },
+    );
+    if (targets.length > 1 && !first) setSelected(new Map());
+    setBusy(false);
+    reload();
+  }
+
   async function exportList(format: "xlsx" | "csv") {
     try {
       const r = await api.exportAccounts({
@@ -1459,6 +1495,41 @@ export function AccountsPage() {
                   }}
                 />
               )}
+              {canManageSettings && a.status === "active" && (
+                <>
+                  <IconButton
+                    icon="person_off"
+                    label={t("accounts.statusAction.close")}
+                    title={t("accounts.statusAction.closeTitle", {
+                      email: a.email,
+                    })}
+                    disabled={busy}
+                    onClick={() => void setStatus([a], "close")}
+                  />
+                  <IconButton
+                    icon="lock"
+                    label={t("accounts.statusAction.lock")}
+                    title={t("accounts.statusAction.lockTitle", {
+                      email: a.email,
+                    })}
+                    disabled={busy}
+                    onClick={() => void setStatus([a], "lock")}
+                  />
+                </>
+              )}
+              {canManageSettings &&
+                (a.status === "locked" || a.status === "closed") && (
+                  <IconButton
+                    icon="lock_open"
+                    tone="primary"
+                    label={t("accounts.statusAction.unlock")}
+                    title={t("accounts.statusAction.unlockTitle", {
+                      email: a.email,
+                    })}
+                    disabled={busy}
+                    onClick={() => void setStatus([a], "unlock")}
+                  />
+                )}
               {canManageSettings && (
                 <IconButton
                   icon="trash"
@@ -1561,7 +1632,12 @@ export function AccountsPage() {
             )}
         </div>
         {canManageMailboxes && !creatingMailbox && (
-          <button type="button" onClick={() => setCreatingMailbox(true)}>
+          <button
+            type="button"
+            className="with-icon"
+            onClick={() => setCreatingMailbox(true)}
+          >
+            <Icon name="add" size={18} />
             {t("mailboxes.new")}
           </button>
         )}
@@ -1879,6 +1955,65 @@ export function AccountsPage() {
           aria-label={t("accounts.selection")}
         >
           <strong>{t("accounts.selected", { count: selected.size })}</strong>
+          {canManageSettings && (
+            <span className="bulk-status">
+              {confirmStatus ? (
+                <>
+                  <button
+                    type="button"
+                    className="small danger"
+                    disabled={busy}
+                    onClick={() => void setStatus(selection, confirmStatus)}
+                  >
+                    <Icon
+                      name={confirmStatus === "close" ? "person_off" : "lock"}
+                      size={16}
+                    />
+                    {t(`accounts.statusAction.${confirmStatus}Confirm`, {
+                      count: selected.size,
+                    })}
+                  </button>
+                  <button
+                    type="button"
+                    className="small secondary"
+                    onClick={() => setConfirmStatus(null)}
+                  >
+                    {t("cancel")}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="small secondary"
+                    disabled={busy}
+                    onClick={() => setConfirmStatus("close")}
+                  >
+                    <Icon name="person_off" size={16} />
+                    {t("accounts.statusAction.close")}
+                  </button>
+                  <button
+                    type="button"
+                    className="small secondary"
+                    disabled={busy}
+                    onClick={() => setConfirmStatus("lock")}
+                  >
+                    <Icon name="lock" size={16} />
+                    {t("accounts.statusAction.lock")}
+                  </button>
+                  <button
+                    type="button"
+                    className="small secondary"
+                    disabled={busy}
+                    onClick={() => void setStatus(selection, "unlock")}
+                  >
+                    <Icon name="lock_open" size={16} />
+                    {t("accounts.statusAction.unlock")}
+                  </button>
+                </>
+              )}
+            </span>
+          )}
           {mayBackup && (
             <>
               <button

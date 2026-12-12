@@ -45,8 +45,15 @@ Un même compte peut recevoir le rôle sur plusieurs structures.
 | **Quota** | nouvelle taille en Go, ou illimité. |
 | **Archivage** | ajouter ou retirer la boîte d'une politique d'archivage existante. |
 
-La **suppression** (icône corbeille dans la liste des comptes) reste réservée aux
-super-administrateurs : il faut retaper l'adresse, et la boîte doit avoir une sauvegarde.
+Dans la liste des comptes, chaque ligne a ses actions en icônes : **Modifier** (crayon),
+**Désactiver** (statut Carbonio `closed` : plus de connexion ni de réception), **Verrouiller**
+(`locked` : plus de connexion, le courrier arrive toujours), **Réactiver** (cadenas ouvert, sur
+un compte verrouillé ou désactivé) et **Supprimer** (corbeille). Désactiver, verrouiller et
+réactiver existent aussi pour une sélection, dans la barre qui apparaît en cochant des comptes
+(Désactiver et Verrouiller demandent une confirmation). Ces actions et la **suppression**
+restent réservées aux super-administrateurs ; la suppression demande de retaper l'adresse, et
+la boîte doit avoir une sauvegarde. Le compte utilisé par CarboRewind lui-même n'est jamais
+verrouillé ni désactivé.
 
 Les politiques d'archivage elles-mêmes (critères, mode, rétention) restent réservées aux
 super-administrateurs (**Archives**). Retirer une boîte ne fait que réduire la politique.
@@ -57,14 +64,20 @@ l'agent les applique, puis effacés. Une demande non appliquée dans l'heure est
 
 ## Formulaire de création
 
-| Rubrique | Champs | Attribut Carbonio |
+Le formulaire est en onglets (Identité, Adresse e-mail, Rattachement, Coordonnées, Accès et
+quota, Options), avec « Précédent » / « Suivant » en bas et l'adresse créée affichée en haut.
+Les onglets marqués * contiennent des champs obligatoires. « Créer la boîte » ouvre l'onglet où
+il manque quelque chose et dit quoi. Ce qui est saisi est gardé en changeant d'onglet. Le
+formulaire « Modifier » est découpé de la même façon.
+
+| Onglet | Champs | Attribut Carbonio |
 |---|---|---|
 | Identité | Prénom *, Nom *, Nom affiché (par défaut « Prénom Nom »), Fonction, Matricule | `givenName`, `sn`, `displayName`, `title`, `employeeNumber` |
 | Adresse e-mail | Identifiant * (proposé : `prenom.nom`, sans accents), Domaine * | nom du compte |
 | Rattachement | Structure * (une des siennes), Service, Société | — , `ou`, `company` |
 | Coordonnées | Téléphone, Mobile, Adresse, Code postal, Ville, Wilaya, Pays | `telephoneNumber`, `mobile`, `street`, `postalCode`, `l`, `st`, `co` |
-| Boîte | Mot de passe * (8 caractères minimum, ou « Générer »), à changer à la connexion, Quota (par défaut le plus courant de ses boîtes), Classe de service, Langue, Politique d'archivage, Masquer dans le carnet global | `zimbraPasswordMustChange`, `zimbraMailQuota`, `zimbraCOSId`, `zimbraPrefLocale`, `zimbraHideInGal` |
-| Compléments | Description, Notes | `description`, `zimbraNotes` |
+| Accès et quota | Mot de passe * (8 caractères minimum, ou « Générer »), à changer à la connexion, Quota (par défaut le plus courant de ses boîtes), Classe de service | `zimbraPasswordMustChange`, `zimbraMailQuota`, `zimbraCOSId`, `zimbraPrefLocale`, `zimbraHideInGal` |
+| Options | Langue, Politique d'archivage, Masquer dans le carnet global, Description, Notes | `zimbraPrefLocale`, `zimbraHideInGal`, `description`, `zimbraNotes` |
 
 Domaines proposés : ceux des boîtes déjà dans ses structures. Si ses structures n'ont encore
 aucune boîte, tous les domaines sont proposés. Une adresse déjà utilisée, comme boîte ou comme
@@ -92,6 +105,7 @@ hors de sa structure y figurent sous `authz.denied`.
 | GET | `/api/mailboxes?q=&unit_id=` | boîtes dans sa portée |
 | POST | `/api/mailboxes` | créer une boîte |
 | PATCH | `/api/mailboxes/{id}` | modifier une boîte (champs changés seulement, `null` ou `""` = effacer) |
+| POST | `/api/mail/accounts/{id}/close` · `/lock` · `/unlock` | désactiver, verrouiller, réactiver (super-administrateur) |
 | POST | `/api/mailboxes/{id}/password` | nouveau mot de passe |
 | POST | `/api/mailboxes/{id}/quota` | nouveau quota |
 | POST | `/api/mailboxes/{id}/archiving` | dans ou hors d'une politique d'archivage |

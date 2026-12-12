@@ -888,6 +888,7 @@ async def account_action_done(
         else:
             account.status = {
                 "lock": AccountStatus.LOCKED,
+                "close": AccountStatus.CLOSED,
                 "unlock": AccountStatus.ACTIVE,
                 "delete": AccountStatus.DELETED,  # still restorable from its backups
             }[action.action]

@@ -14,6 +14,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
+- Comptes, design « formulaire multi-onglets » : la création et la modification d'une boîte se font en onglets (Identité, Adresse e-mail, Rattachement, Coordonnées, Accès et quota, Options) avec Précédent / Suivant, l'adresse créée en en-tête et le bouton de copie ; « Créer la boîte » ouvre l'onglet incomplet et dit ce qui manque. Bouton « Nouvelle boîte » avec icône.
+- Comptes : actions par icône sur chaque ligne et sur la sélection : **Désactiver** (statut `closed`), **Verrouiller**, **Réactiver**, en plus de Modifier et Supprimer. Action `close` (migration 0039) ; l'agent doit être à jour.
 - Comptes : modification d'une boîte (icône crayon dans la liste, et sur la carte d'une boîte pour un gestionnaire d'entité) : identité, fonction, service, coordonnées, structure, classe de service, langue, carnet d'adresses. Action `modify` appliquée par l'agent (migration 0038) ; l'agent doit être à jour.
 - Comptes : suppression d'une boîte depuis la liste (icône corbeille), réservée aux super-administrateurs, avec l'adresse à retaper.
 - Gestion des boîtes e-mail par entité : nouveau rôle **Gestionnaire d'entité** (`entity_admin`), donné sur une structure (une DR) et valable pour les structures en dessous. L'informaticien de la DR n'a accès qu'au menu **Comptes**, restreint à ses boîtes :

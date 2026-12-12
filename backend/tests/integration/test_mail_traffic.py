@@ -209,6 +209,12 @@ def test_counters_overview_and_limits(api: TestClient, engine: Engine) -> None:
     api.post(f"/api/mail/accounts/{ana_id}/lock", json={}, headers=h)
     (only,) = agent.post("/mail-stats", {"hours": []}).json()["actions"]
     assert only["action"] == "lock"
+    # Deactivate (close) supersedes the lock; once applied the account is "closed".
+    api.post(f"/api/mail/accounts/{ana_id}/close", json={}, headers=h)
+    (closing,) = agent.post("/mail-stats", {"hours": []}).json()["actions"]
+    assert closing["action"] == "close"
+    agent.post(f"/account-actions/{closing['id']}/done", {"error": None})
+    assert api.get(f"/api/accounts/{ana_id}").json()["status"] == "closed"
     assert (
         api.post(f"/api/mail/accounts/{uuid.uuid4()}/lock", json={}, headers=h).status_code == 404
     )

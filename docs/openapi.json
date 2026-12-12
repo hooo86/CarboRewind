@@ -19525,7 +19525,7 @@
     },
     "/api/mail/accounts/{account_id}/{action}": {
       "post": {
-        "description": "Lock or unlock an account by hand (the agent applies it within a minute).",
+        "description": "Lock, close (deactivate) or unlock an account by hand (the agent applies it within a\nminute).",
         "operationId": "account_action_api_mail_accounts__account_id___action__post",
         "parameters": [
           {
@@ -19545,7 +19545,8 @@
             "schema": {
               "enum": [
                 "lock",
-                "unlock"
+                "unlock",
+                "close"
               ],
               "title": "Action",
               "type": "string"

@@ -1009,4 +1009,12 @@ ALTER TABLE account_actions ADD CONSTRAINT ck_account_actions_action_known CHECK
 
 UPDATE alembic_version SET version_num='0038' WHERE alembic_version.version_num = '0037';
 
+-- Running upgrade 0038 -> 0039
+
+ALTER TABLE account_actions DROP CONSTRAINT ck_account_actions_action_known;
+
+ALTER TABLE account_actions ADD CONSTRAINT ck_account_actions_action_known CHECK (action IN ('lock', 'unlock', 'delete', 'quota', 'password', 'signature', 'create', 'modify', 'close'));
+
+UPDATE alembic_version SET version_num='0039' WHERE alembic_version.version_num = '0038';
+
 COMMIT;

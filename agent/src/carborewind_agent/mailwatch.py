@@ -22,7 +22,7 @@ from .maillog import Aggregator, LogReader, first_existing, load_state, save_sta
 from .ops import Ops, OpsError
 
 log = logging.getLogger(__name__)
-STATUSES = {"lock": "locked", "unlock": "active"}
+STATUSES = {"lock": "locked", "close": "closed", "unlock": "active"}
 DEFAULT_NEW = "zimbraPrefDefaultSignatureId"
 DEFAULT_REPLY = "zimbraPrefForwardReplySignatureId"
 MAX_SIGNATURE = 1_000_000
@@ -365,7 +365,7 @@ class MailMonitor:
             return
         if status is None:
             error = f"unknown action {action.get('action')!r}"
-        elif status == "locked" and protected:
+        elif status in ("locked", "closed") and protected:
             error = "protected account (used by CarboRewind itself): not locked"
         else:
             try:

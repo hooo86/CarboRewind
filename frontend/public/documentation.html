@@ -907,18 +907,30 @@ d&#39;aucun gestionnaire d&#39;entité.</p>
 <td>ajouter ou retirer la boîte d&#39;une politique d&#39;archivage existante.</td>
 </tr>
 </tbody></table>
-<p>La <strong>suppression</strong> (icône corbeille dans la liste des comptes) reste réservée aux
-super-administrateurs : il faut retaper l&#39;adresse, et la boîte doit avoir une sauvegarde.</p>
+<p>Dans la liste des comptes, chaque ligne a ses actions en icônes : <strong>Modifier</strong> (crayon),
+<strong>Désactiver</strong> (statut Carbonio <code>closed</code> : plus de connexion ni de réception), <strong>Verrouiller</strong>
+(<code>locked</code> : plus de connexion, le courrier arrive toujours), <strong>Réactiver</strong> (cadenas ouvert, sur
+un compte verrouillé ou désactivé) et <strong>Supprimer</strong> (corbeille). Désactiver, verrouiller et
+réactiver existent aussi pour une sélection, dans la barre qui apparaît en cochant des comptes
+(Désactiver et Verrouiller demandent une confirmation). Ces actions et la <strong>suppression</strong>
+restent réservées aux super-administrateurs ; la suppression demande de retaper l&#39;adresse, et
+la boîte doit avoir une sauvegarde. Le compte utilisé par CarboRewind lui-même n&#39;est jamais
+verrouillé ni désactivé.</p>
 <p>Les politiques d&#39;archivage elles-mêmes (critères, mode, rétention) restent réservées aux
 super-administrateurs (<strong>Archives</strong>). Retirer une boîte ne fait que réduire la politique.
 Ajouter une boîte l&#39;intègre à la politique telle qu&#39;elle est, sans nouvelle simulation.</p>
 <p>Les mots de passe ne sont jamais écrits dans un journal. Ils sont gardés chiffrés jusqu&#39;à ce que
 l&#39;agent les applique, puis effacés. Une demande non appliquée dans l&#39;heure est abandonnée.</p>
 <h3 id="mailboxes--formulaire-de-creation">Formulaire de création</h3>
+<p>Le formulaire est en onglets (Identité, Adresse e-mail, Rattachement, Coordonnées, Accès et
+quota, Options), avec « Précédent » / « Suivant » en bas et l&#39;adresse créée affichée en haut.
+Les onglets marqués * contiennent des champs obligatoires. « Créer la boîte » ouvre l&#39;onglet où
+il manque quelque chose et dit quoi. Ce qui est saisi est gardé en changeant d&#39;onglet. Le
+formulaire « Modifier » est découpé de la même façon.</p>
 <table>
 <thead>
 <tr>
-<th>Rubrique</th>
+<th>Onglet</th>
 <th>Champs</th>
 <th>Attribut Carbonio</th>
 </tr>
@@ -944,14 +956,14 @@ l&#39;agent les applique, puis effacés. Une demande non appliquée dans l&#39;h
 <td><code>telephoneNumber</code>, <code>mobile</code>, <code>street</code>, <code>postalCode</code>, <code>l</code>, <code>st</code>, <code>co</code></td>
 </tr>
 <tr>
-<td>Boîte</td>
-<td>Mot de passe * (8 caractères minimum, ou « Générer »), à changer à la connexion, Quota (par défaut le plus courant de ses boîtes), Classe de service, Langue, Politique d&#39;archivage, Masquer dans le carnet global</td>
+<td>Accès et quota</td>
+<td>Mot de passe * (8 caractères minimum, ou « Générer »), à changer à la connexion, Quota (par défaut le plus courant de ses boîtes), Classe de service</td>
 <td><code>zimbraPasswordMustChange</code>, <code>zimbraMailQuota</code>, <code>zimbraCOSId</code>, <code>zimbraPrefLocale</code>, <code>zimbraHideInGal</code></td>
 </tr>
 <tr>
-<td>Compléments</td>
-<td>Description, Notes</td>
-<td><code>description</code>, <code>zimbraNotes</code></td>
+<td>Options</td>
+<td>Langue, Politique d&#39;archivage, Masquer dans le carnet global, Description, Notes</td>
+<td><code>zimbraPrefLocale</code>, <code>zimbraHideInGal</code>, <code>description</code>, <code>zimbraNotes</code></td>
 </tr>
 </tbody></table>
 <p>Domaines proposés : ceux des boîtes déjà dans ses structures. Si ses structures n&#39;ont encore
@@ -995,6 +1007,11 @@ hors de sa structure y figurent sous <code>authz.denied</code>.</p>
 <td>PATCH</td>
 <td><code>/api/mailboxes/{id}</code></td>
 <td>modifier une boîte (champs changés seulement, <code>null</code> ou <code>&quot;&quot;</code> = effacer)</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/api/mail/accounts/{id}/close</code> · <code>/lock</code> · <code>/unlock</code></td>
+<td>désactiver, verrouiller, réactiver (super-administrateur)</td>
 </tr>
 <tr>
 <td>POST</td>

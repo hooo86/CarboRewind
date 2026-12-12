@@ -5,6 +5,12 @@ export const resources = {
   fr: {
     translation: {
       tagline: "Sauvegarde et restauration point-in-time pour Carbonio",
+      formTabs: {
+        previous: "Précédent",
+        next: "Suivant",
+        step: "Onglet {{n}} sur {{count}}",
+        required: "contient des champs obligatoires",
+      },
       language: "Langue",
       loading: "Chargement…",
       error: "Erreur : {{message}}",
@@ -1624,8 +1630,24 @@ export const resources = {
         address: "Adresse e-mail",
         attachment: "Rattachement",
         contact: "Coordonnées",
-        box: "Boîte",
-        more: "Compléments",
+        box: "Accès et quota",
+        more: "Options",
+        displayHint:
+          "Nom vu par les destinataires dans Carbonio et le carnet d'adresses.",
+        localHint:
+          "Lettres minuscules, chiffres, points ou tirets, sans espace.",
+        copy: "Copier",
+        copyAddress: "Copier l'adresse e-mail",
+        reset: "Réinitialiser",
+        changes_one: "{{count}} champ modifié",
+        changes_other: "{{count}} champs modifiés",
+        missing: {
+          identity: "Renseignez le prénom et le nom dans l'onglet Identité.",
+          address:
+            "Renseignez un identifiant valide dans l'onglet Adresse e-mail.",
+          attachment: "Choisissez la structure dans l'onglet Rattachement.",
+          box: "Saisissez un mot de passe d'au moins 8 caractères (et un quota valide) dans l'onglet Accès et quota.",
+        },
         field: {
           local_part: "Identifiant",
           first_name: "Prénom",
@@ -2390,6 +2412,30 @@ export const resources = {
           "{{count}} simulation(s) en file — sans sauvegarde : {{none}}, déjà en cours : {{busy}}, hors de vos droits : {{refused}}.",
       },
       accounts: {
+        statusAction: {
+          close: "Désactiver",
+          closeTitle: "Désactiver le compte {{email}}",
+          lock: "Verrouiller",
+          lockTitle: "Verrouiller le compte {{email}}",
+          unlock: "Réactiver",
+          unlockTitle: "Réactiver le compte {{email}}",
+          closeConfirm_one: "Désactiver ce compte",
+          closeConfirm_other: "Désactiver ces {{count}} comptes",
+          lockConfirm_one: "Verrouiller ce compte",
+          lockConfirm_other: "Verrouiller ces {{count}} comptes",
+          closeQueued_one:
+            "Désactivation de {{email}} demandée : appliquée dans une minute environ.",
+          closeQueued_other:
+            "Désactivation de {{count}} comptes demandée : appliquée dans une minute environ.",
+          lockQueued_one:
+            "Verrouillage de {{email}} demandé : appliqué dans une minute environ.",
+          lockQueued_other:
+            "Verrouillage de {{count}} comptes demandé : appliqué dans une minute environ.",
+          unlockQueued_one:
+            "Réactivation de {{email}} demandée : appliquée dans une minute environ.",
+          unlockQueued_other:
+            "Réactivation de {{count}} comptes demandée : appliquée dans une minute environ.",
+        },
         title: "Comptes",
         export: "Exporter",
         export_xlsx: "Excel (.xlsx)",
@@ -2891,6 +2937,12 @@ export const resources = {
   en: {
     translation: {
       tagline: "Point-in-time backup and restore for Carbonio",
+      formTabs: {
+        previous: "Previous",
+        next: "Next",
+        step: "Tab {{n}} of {{count}}",
+        required: "holds required fields",
+      },
       language: "Language",
       loading: "Loading…",
       error: "Error: {{message}}",
@@ -4484,8 +4536,22 @@ export const resources = {
         address: "E-mail address",
         attachment: "Belongs to",
         contact: "Contact details",
-        box: "Mailbox",
-        more: "More",
+        box: "Access and quota",
+        more: "Options",
+        displayHint:
+          "Name the recipients see in Carbonio and in the address book.",
+        localHint: "Lower-case letters, digits, dots or dashes, no space.",
+        copy: "Copy",
+        copyAddress: "Copy the e-mail address",
+        reset: "Reset",
+        changes_one: "{{count}} field changed",
+        changes_other: "{{count}} fields changed",
+        missing: {
+          identity: "Fill in the first and last names in the Identity tab.",
+          address: "Fill in a valid name in the E-mail address tab.",
+          attachment: "Choose the structure in the Belongs to tab.",
+          box: "Type a password of at least 8 characters (and a valid quota) in the Access and quota tab.",
+        },
         field: {
           local_part: "Name before the @",
           first_name: "First name",
@@ -5230,6 +5296,30 @@ export const resources = {
           "{{count}} dry run(s) queued — no backup: {{none}}, already running: {{busy}}, outside your rights: {{refused}}.",
       },
       accounts: {
+        statusAction: {
+          close: "Deactivate",
+          closeTitle: "Deactivate account {{email}}",
+          lock: "Lock",
+          lockTitle: "Lock account {{email}}",
+          unlock: "Reactivate",
+          unlockTitle: "Reactivate account {{email}}",
+          closeConfirm_one: "Deactivate this account",
+          closeConfirm_other: "Deactivate these {{count}} accounts",
+          lockConfirm_one: "Lock this account",
+          lockConfirm_other: "Lock these {{count}} accounts",
+          closeQueued_one:
+            "Deactivation of {{email}} requested: applied within a minute.",
+          closeQueued_other:
+            "Deactivation of {{count}} accounts requested: applied within a minute.",
+          lockQueued_one:
+            "Lock of {{email}} requested: applied within a minute.",
+          lockQueued_other:
+            "Lock of {{count}} accounts requested: applied within a minute.",
+          unlockQueued_one:
+            "Reactivation of {{email}} requested: applied within a minute.",
+          unlockQueued_other:
+            "Reactivation of {{count}} accounts requested: applied within a minute.",
+        },
         title: "Accounts",
         export: "Export",
         export_xlsx: "Excel (.xlsx)",
