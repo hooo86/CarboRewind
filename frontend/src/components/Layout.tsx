@@ -201,9 +201,16 @@ function Breadcrumb({ tree }: { tree: OrgTree | null }) {
   const location = useLocation();
   const first = location.pathname.split("/")[1] ?? "";
   const section = SECTIONS[first];
-  const parts = [
-    t(section?.config ? "nav.configuration" : "nav.administration"),
-    t(section?.label ?? "nav.dashboard"),
+  // Each level is a link, except the page itself (aria-current).
+  const parts: { label: string; to: string }[] = [
+    {
+      label: t(section?.config ? "nav.configuration" : "nav.administration"),
+      to: "/",
+    },
+    {
+      label: t(section?.label ?? "nav.dashboard"),
+      to: first === "contacts-export" ? "/accounts" : `/${first}`,
+    },
   ];
   if (first === "accounts") {
     const filter = new URLSearchParams(location.search)
@@ -212,21 +219,31 @@ function Breadcrumb({ tree }: { tree: OrgTree | null }) {
     const unit = filter
       ? tree?.units.find((u) => `org:under:${u.id}` === filter)
       : undefined;
-    if (unit) parts.push(unit.name);
+    if (unit)
+      parts.push({
+        label: unit.name,
+        to: `/accounts?f=${encodeURIComponent(filter ?? "")}`,
+      });
+    else if (location.pathname.split("/")[2])
+      parts.push({ label: t("nav.accountPage"), to: location.pathname });
   }
-  if (first === "contacts-export") parts.push(t("contactsExport.title"));
+  if (first === "contacts-export")
+    parts.push({ label: t("contactsExport.title"), to: location.pathname });
   return (
     <nav aria-label={t("nav.breadcrumb")} className="breadcrumb">
       <ol>
-        {parts.map((p, i) => (
-          <li
-            key={`${i}-${p}`}
-            aria-current={i === parts.length - 1 ? "page" : undefined}
-          >
-            {i > 0 && <Icon name="chevronRight" size={20} />}
-            <span>{p}</span>
-          </li>
-        ))}
+        {parts.map((p, i) => {
+          const last = i === parts.length - 1;
+          return (
+            <li
+              key={`${i}-${p.label}`}
+              aria-current={last ? "page" : undefined}
+            >
+              {i > 0 && <Icon name="chevronRight" size={20} />}
+              {last ? <span>{p.label}</span> : <Link to={p.to}>{p.label}</Link>}
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );

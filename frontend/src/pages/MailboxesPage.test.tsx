@@ -356,6 +356,22 @@ describe("mailboxes of an entity manager", () => {
       "aria-selected",
       "true",
     );
+    // « Accounts » in the menu closes the form: back to the list.
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "main" })).getByRole(
+        "link",
+        { name: /Accounts/ },
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("form", { name: "Edit mailbox ana@lnhc.dz" }),
+      ).toBeNull(),
+    );
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(
+      within(crumbs).getByRole("link", { name: "Administration" }),
+    ).toHaveAttribute("href", "/");
     fireEvent.click(
       screen.getByRole("button", { name: "Delete mailbox ana@lnhc.dz" }),
     );

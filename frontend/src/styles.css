@@ -2592,6 +2592,15 @@ textarea:focus-visible {
 .breadcrumb li[aria-current="page"] {
   color: var(--text);
 }
+.breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 4px;
+}
+.breadcrumb a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
 .user-button {
   display: inline-flex;
   align-items: center;

@@ -755,6 +755,7 @@ export const resources = {
           "Archiver maintenant avec « {{name}} » ? Les messages archivés et vérifiés seront supprimés des boîtes.",
       },
       nav: {
+        accountPage: "Fiche du compte",
         administration: "Administration",
         configuration: "Configuration",
         breadcrumb: "Fil d'Ariane",
@@ -3677,6 +3678,7 @@ export const resources = {
           'Archive now with "{{name}}"? Archived and verified messages will be deleted from the mailboxes.',
       },
       nav: {
+        accountPage: "Account page",
         breadcrumb: "Breadcrumb",
         openMenu: "Open the navigation menu",
         collapse: "Collapse {{name}}",

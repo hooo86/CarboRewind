@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
@@ -1249,6 +1254,13 @@ export function AccountsPage() {
   const [creatingMailbox, setCreatingMailbox] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<AccountItem | null>(null);
+  // A click on « Comptes » (menu or breadcrumb) while a form is open goes back to the list.
+  const locationKey = useLocation().key;
+  useEffect(() => {
+    setEditing(null);
+    setDeleting(null);
+    setCreatingMailbox(false);
+  }, [locationKey]);
   const [confirmStatus, setConfirmStatus] = useState<"lock" | "close" | null>(
     null,
   );
