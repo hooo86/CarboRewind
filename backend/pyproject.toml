@@ -23,6 +23,11 @@ dependencies = [
   "ldap3>=2.9,<3",
   "cryptography>=43",
   "email-validator>=2.1,<3",
+  "openpyxl>=3.1,<4",
+  "defusedxml>=0.7,<1",  # used by openpyxl to parse uploaded .xlsx files safely
+  "segno>=1.6,<2",  # QR code of the two-factor enrolment
+  "httpx>=0.27,<1",  # Telegram alerts
+  "paramiko>=3.4,<5",  # SSH to the new VM (menu Reconstruction)
 ]
 
 [project.scripts]
@@ -36,6 +41,7 @@ dev = [
   "pytest-asyncio>=0.24",
   "ruff>=0.6",
   "mypy>=1.11",
+  "types-paramiko",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -58,7 +64,7 @@ files = ["src"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["ldap3", "ldap3.*"]
+module = ["ldap3", "ldap3.*", "openpyxl", "openpyxl.*", "segno", "segno.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

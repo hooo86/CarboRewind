@@ -49,7 +49,7 @@ def render_rbac(current: str) -> str:
     from carborewind_api.authz import GLOBAL_ONLY, MATRIX, Permission
     from carborewind_api.db.models import Role
 
-    roles = [Role.SUPER_ADMIN, Role.DOMAIN_ADMIN, Role.RESTORE_OPERATOR, Role.VIEWER]
+    roles = list(Role)
     rows = ["| Permission | " + " | ".join(f"`{r.value}`" for r in roles) + " |"]
     rows.append("|---|" + "---|" * len(roles))
     for perm in Permission:

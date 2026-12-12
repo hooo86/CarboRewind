@@ -130,6 +130,7 @@ def test_smb_configuration(env: dict[str, Any]) -> None:
     assert env["calls"] == [
         ("systemctl", "daemon-reload"),
         ("systemctl", "enable", "--now", unit_name),
+        ("systemctl", "daemon-reload"),
     ]
     text = env["env_file"].read_text()
     assert f"CARBOREWIND_AGENT_REPOSITORY_PATH={env['mount']}/repository" in text
@@ -217,6 +218,23 @@ def test_failing_systemctl_is_reported(env: dict[str, Any]) -> None:
         smb(env, env["tmp"] / "none")
 
 
+def test_failed_mount_leaves_the_agent_startable(env: dict[str, Any]) -> None:
+    """A share that cannot be mounted must not leave RequiresMountsFor behind."""
+    calls: list[tuple[str, ...]] = []
+
+    def mount_fails(*cmd: str) -> None:
+        calls.append(cmd)
+        if cmd[1] == "enable":
+            raise StorageError("mount error(2): No such file or directory")
+
+    env["run"] = mount_fails
+    with pytest.raises(StorageError, match="mount error"):
+        smb(env, env["tmp"] / "none")
+    assert not (env["systemd"] / "carborewind-agent.service.d" / "storage.conf").exists()
+    assert calls[-1][:3] == ("systemctl", "disable", "--now")
+    assert "/nas" not in env["env_file"].read_text()  # repository not switched
+
+
 def test_run_helper() -> None:
     storage._run("true")
     with pytest.raises(StorageError, match="false"):
@@ -290,3 +308,18 @@ def test_password_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
     assert storage.read_password(None) == "one"
     with pytest.raises(StorageError, match="match"):
         storage.read_password(None)
+
+
+def test_log_usage_reports_the_size_and_the_largest_file(tmp_path: Path) -> None:
+    """Carbonio's log directory: a runaway mailbox.log filled a standby disk (800 GB)."""
+    from carborewind_agent.storage import log_usage
+
+    (tmp_path / "mailbox.log").write_bytes(b"x" * 3000)
+    (tmp_path / "audit.log").write_bytes(b"x" * 100)
+    (tmp_path / "old").mkdir()
+    (tmp_path / "old" / "big.log").write_bytes(b"x" * 9000)  # top level only
+    assert log_usage(tmp_path) == {
+        "log_bytes": 3100,
+        "log_largest": {"name": "mailbox.log", "bytes": 3000},
+    }
+    assert "log_error" in log_usage(tmp_path / "missing")

@@ -231,6 +231,29 @@ def test_agent_authentication(
     # Revocation takes effect immediately.
     assert api.post(f"/api/agents/{agent.id}/revoke", headers=admin).status_code == 200
     assert agent.post("/jobs/claim").status_code == 401
+    # A new token lets the VM enrol again under the same name (same id, history kept).
+    r = api.post(f"/api/agents/{agent.id}/token", headers=admin)
+    assert r.status_code == 200, r.text
+    token = r.json()["enrollment_token"]
+    r = api.post("/api/agent/enroll", json={"token": token, "csr_pem": _csr(), "version": "0"})
+    assert r.status_code == 200, r.text
+    assert r.json()["agent_id"] == agent.id
+    again = AgentHandle(api, agent.id, r.json()["certificate_pem"])
+    assert again.post("/jobs/claim").status_code in (200, 204)
+    # The token is single-use.
+    r = api.post("/api/agent/enroll", json={"token": token, "csr_pem": _csr(), "version": "0"})
+    assert r.status_code == 401
+    assert api.post(f"/api/agents/{uuid.uuid4()}/token", headers=admin).status_code == 404
+    # An enrolled name is refused; a revoked one is taken again (same id).
+    name = api.get("/api/agents", headers=admin).json()
+    mine = next(a for a in name if a["id"] == agent.id)["name"]
+    body = {"name": mine, "hostname": "mail.example.test"}
+    assert api.post("/api/agents", json=body, headers=admin).status_code == 409
+    assert api.post(f"/api/agents/{agent.id}/revoke", headers=admin).status_code == 200
+    r = api.post("/api/agents", json={**body, "role": "standby"}, headers=admin)
+    assert r.status_code == 201, r.text
+    assert r.json()["id"] == agent.id and r.json()["status"] == "pending"
+    assert r.json()["role"] == "standby"
 
 
 def test_agent_headers_only_accepted_from_proxy(
@@ -410,6 +433,25 @@ def test_abandoned_job_is_resumed_with_its_checkpoint(
     assert resumed["attempt"] == 2
     assert resumed["checkpoint"] == {"done": {"257": {"x": 1}}}
     assert (resumed["snapshot_id"], resumed["seq"]) == (first["snapshot_id"], first["seq"])
+
+
+def test_released_job_resumes_at_once_without_counting(
+    api: TestClient, admin: dict[str, str], agent: AgentHandle, engine: Engine
+) -> None:
+    _drain(agent)
+    email = f"dan@{uuid.uuid4().hex[:6]}.test"
+    _inventory(agent, email)
+    job_id = api.post(
+        "/api/backups", json={"account_id": str(_account_id(engine, email))}, headers=admin
+    ).json()["id"]
+    for _ in range(5):  # five agent updates in a row never exhaust the 3 attempts
+        claimed = agent.post("/jobs/claim").json()
+        assert claimed["job_id"] == job_id and claimed["attempt"] == 1
+        agent.post(f"/jobs/{job_id}/heartbeat", {"checkpoint": {"done": {"2": {"x": 1}}}})
+        assert agent.post(f"/jobs/{job_id}/release").status_code == 204
+    resumed = agent.post("/jobs/claim").json()
+    assert resumed["checkpoint"] == {"done": {"2": {"x": 1}}}
+    assert agent.post(f"/jobs/{uuid.uuid4()}/release").status_code == 404
 
 
 def test_lease_expiring_too_often_fails_the_job(
@@ -610,7 +652,7 @@ def test_cli_agent_create_reissues_pending_token_and_protects_enrolled(
             == 200
         )
         # Once enrolled, the name is protected.
-        with pytest.raises(SystemExit, match="is active"):
+        with pytest.raises(SystemExit, match="is enrolled"):
             cli.main(["agent-create", name, "evil.example.test"])
     finally:
         get_settings.cache_clear()
@@ -974,3 +1016,153 @@ def test_inventory_storage_report_reaches_the_dashboard(
     assert mine["agent"].startswith("mx-") and mine["reported_at"]
     bad = {**report, "kind": "tape"}
     assert agent.post("/inventory", {"accounts": [], "storage": bad}).status_code == 422
+
+
+def test_large_full_backup_completes(
+    api: TestClient, admin: dict[str, str], agent: AgentHandle, engine: Engine
+) -> None:
+    """A mailbox of 12 000 items: beyond PostgreSQL's 32 767 bind parameters per query."""
+    _drain(agent)
+    email = f"big@{uuid.uuid4().hex[:6]}.test"
+    _inventory(agent, email)
+    account_id = _account_id(engine, email)
+    api.post("/api/backups", json={"account_id": str(account_id)}, headers=admin)
+    claimed = agent.post("/jobs/claim").json()
+    added = {
+        str(1000 + n): {
+            **_item("a", f"Message {n}\x00"),
+            "blob": f"b1{n:062x}",
+            "meta_blob": f"b2{n:062x}",
+        }
+        for n in range(12_000)
+    }
+    body = {
+        "backup_type": "full",
+        "manifest_ref": "m/1",
+        "token": "1",
+        "item_count": len(added),
+        "size_bytes": 100 * len(added),
+        "new_bytes": 100 * len(added),
+        "folders": FOLDERS,
+        "added": added,
+    }
+    checkpoint = {"done": {"1000": {"subject": "a\x00b"}}, "progress": {"bytes": 1}}
+    beat = agent.post(f"/jobs/{claimed['job_id']}/heartbeat", {"checkpoint": checkpoint})
+    assert beat.status_code == 204, beat.text
+    r = agent.post(f"/jobs/{claimed['job_id']}/complete", body)
+    assert r.status_code == 204, r.text
+    assert api.get(f"/api/jobs/{claimed['job_id']}").json()["status"] == "succeeded"
+
+
+def test_one_backup_of_a_mailbox_at_a_time(
+    api: TestClient, admin: dict[str, str], agent: AgentHandle, engine: Engine
+) -> None:
+    _drain(agent)
+    email = f"once@{uuid.uuid4().hex[:6]}.test"
+    _inventory(agent, email)
+    account_id = str(_account_id(engine, email))
+    first = api.post("/api/backups", json={"account_id": account_id}, headers=admin)
+    assert first.status_code == 202
+    again = api.post("/api/backups", json={"account_id": account_id}, headers=admin)
+    assert again.status_code == 409
+    assert "already" in again.json()["detail"]
+    claimed = agent.post("/jobs/claim").json()  # still refused while it runs
+    assert (
+        api.post("/api/backups", json={"account_id": account_id}, headers=admin).status_code == 409
+    )
+    bulk = api.post("/api/backups/bulk", json={"account_ids": [account_id]}, headers=admin)
+    assert bulk.json()["skipped_busy"] == 1
+    agent.post(f"/jobs/{claimed['job_id']}/fail", {"error": "x", "retryable": False})
+    assert (
+        api.post("/api/backups", json={"account_id": account_id}, headers=admin).status_code == 202
+    )
+
+
+def test_agent_package_update_offered_when_asked(
+    api: TestClient,
+    admin: dict[str, str],
+    agent: AgentHandle,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The signed package of the server is offered to an agent asked from the page (or to
+    every agent with the automatic mode), downloaded over mTLS, and the outcome shown."""
+    import hashlib
+    import json
+
+    from carborewind_api import agent_update
+
+    dist = tmp_path / "agent-dist"
+    dist.mkdir()
+    monkeypatch.setattr(agent_update, "AGENT_DEB_DIR", dist)
+    api.put("/api/agents/update", json={"auto": False}, headers=admin)
+    # Nothing published yet: nothing offered, the request is refused.
+    assert (
+        agent.api.get(
+            "/api/agent/upgrade", params={"version": "0.1"}, headers=agent.headers
+        ).status_code
+        == 204
+    )
+    assert api.post(f"/api/agents/{agent.id}/upgrade", headers=admin).status_code == 409
+
+    data = b"!<arch>\nnew agent"
+    name = "carborewind-agent_0.2~dev1+abc_amd64.deb"
+    (dist / name).write_bytes(data)
+    manifest = {
+        "file": name,
+        "version": "0.2~dev1+abc",
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size": len(data),
+        "signature": "c2lnbmF0dXJl",
+    }
+    (dist / "agent-update.json").write_text(json.dumps(manifest))
+    view = api.get("/api/agents/update", headers=admin).json()
+    assert view["published"] == {"version": "0.2~dev1+abc", "size": len(data)}
+    mine = next(a for a in view["agents"] if a["id"] == agent.id)
+    # Not asked, not automatic: nothing offered (the agent's version is noted).
+    assert (
+        agent.api.get(
+            "/api/agent/upgrade", params={"version": "0.1~old"}, headers=agent.headers
+        ).status_code
+        == 204
+    )
+    view = api.get("/api/agents/update", headers=admin).json()
+    mine = next(a for a in view["agents"] if a["id"] == agent.id)
+    assert mine["version"] == "0.1~old" and mine["requested"] is False
+
+    r = api.post(f"/api/agents/{agent.id}/upgrade", headers=admin)
+    assert r.status_code == 200
+    assert next(a for a in r.json()["agents"] if a["id"] == agent.id)["requested"] is True
+    offer = agent.api.get(
+        "/api/agent/upgrade", params={"version": "0.1~old"}, headers=agent.headers
+    ).json()
+    assert offer == {k: manifest[k] for k in ("version", "sha256", "size", "signature")}
+    got = agent.api.get("/api/agent/upgrade/package", headers=agent.headers)
+    assert got.status_code == 200 and got.content == data
+    # Without a client certificate: refused.
+    assert api.get("/api/agent/upgrade/package").status_code == 401
+
+    assert agent.post("/upgrade-status", {"version": "0.2~dev1+abc", "ok": True}).status_code == 204
+    # Once the agent runs the new version, the request is done.
+    assert (
+        agent.api.get(
+            "/api/agent/upgrade", params={"version": "0.2~dev1+abc"}, headers=agent.headers
+        ).status_code
+        == 204
+    )
+    view = api.get("/api/agents/update", headers=admin).json()
+    mine = next(a for a in view["agents"] if a["id"] == agent.id)
+    assert mine["requested"] is False and mine["last"]["ok"] is True
+
+    # Automatic mode: offered to an agent on another version without asking.
+    assert api.put("/api/agents/update", json={"auto": True}, headers=admin).json()["auto"]
+    assert (
+        agent.api.get(
+            "/api/agent/upgrade", params={"version": "0.1~old"}, headers=agent.headers
+        ).status_code
+        == 200
+    )
+    api.put("/api/agents/update", json={"auto": False}, headers=admin)
+    # A manifest that does not match its file is ignored.
+    (dist / name).write_bytes(data + b"x")
+    assert api.get("/api/agents/update", headers=admin).json()["published"] is None
