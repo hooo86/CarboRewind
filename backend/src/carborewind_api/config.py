@@ -79,6 +79,9 @@ class Settings(BaseSettings):
     server_name: str | None = Field(
         default=None, validation_alias=AliasChoices("CARBOREWIND_SERVER_NAME", "SERVER_NAME")
     )
+    # Name in the Cloudflare zone served with the Let's Encrypt certificate, when it differs
+    # from server_name (install-server.sh --public-name); agents keep using server_name.
+    public_name: str | None = None
     tls_probe_host: str = "proxy"
     tls_probe_port: int = Field(default=443, ge=1, le=65535)
     acme_dir: Path = Path("/etc/carborewind-acme")

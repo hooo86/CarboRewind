@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-13
+
+### Added
+
+- Certificat HTTPS : nom public dans la zone Cloudflare (`install-server.sh --cloudflare --public-name carborewind.lnhc-dz.com`), quand la zone du nom du serveur n'est pas chez Cloudflare.
+  - nginx choisit le certificat selon le nom demandé (SNI) : Let's Encrypt pour le nom public (navigateurs), autorité locale pour le nom du serveur (agents, inchangés).
+  - La carte du tableau de bord et les alertes suivent chacun des certificats servis.
+
+### Fixed
+
+- La supervision ne regardait que le certificat du nom du serveur (`carborewind.lnhc.dz`), pas celui du nom présent dans la zone Cloudflare.
+
 ## [1.1.0] - 2026-12-13
 
 ### Added

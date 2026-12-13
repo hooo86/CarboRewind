@@ -132,7 +132,7 @@ def test_supervision_alerts_and_renewal_outcomes(
     with TestClient(create_app(settings), base_url="https://testserver") as api:
         h = login(api, engine)
         shown = api.get("/api/monitoring/server-certificate", headers=h).json()
-        assert shown["certificate"]["names"] == ["carborewind.test"]
+        assert shown["certificates"][0]["certificate"]["names"] == ["carborewind.test"]
         assert shown["acme"]["last_attempt"]["id"] == "c" * 32
         r = api.post("/api/monitoring/server-certificate/renew", json={"force": True}, headers=h)
         assert r.status_code == 202, r.text

@@ -7,8 +7,11 @@ Runs in the ``acme`` service (image certbot/dns-cloudflare, docker-compose.prod.
     acme.py loop              forever: an attempt every 12 h, or when the interface asks
 
 certbot keeps the certificate until 30 days before its expiry (``--keep-until-expiring``),
-then renews it. A new certificate is copied into ``/tls`` (deploy/tls: ``server.crt`` and
-``server.key``), which nginx reloads by itself (nginx/40-carborewind-tls-reload.sh).
+then renews it. The domain is ``ACME_DOMAIN`` (the public name in the Cloudflare zone, e.g.
+carborewind.example-dz.com) or else ``SERVER_NAME``. A new certificate is copied into ``/tls``
+(deploy/tls) as ``public.crt``/``public.key`` when the domain is a separate public name, nginx
+choosing it by SNI while the server name keeps the local CA the agents trust, or else as
+``server.crt``/``server.key``. nginx reloads it by itself (nginx/40-carborewind-tls-reload.sh).
 
 The outcome of every attempt goes to ``/acme/status.json`` (read by the API: tableau de bord,
 notifications); ``/acme/requests/renew.json`` (written by the API) asks for an attempt now.
@@ -28,9 +31,9 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-CERT_NAME = "carborewind"
 CREDENTIALS = Path("/secrets/cloudflare.ini")
-LIVE = Path("/etc/letsencrypt/live") / CERT_NAME
+# One certbot lineage per domain (named after it): changing the name starts a new one.
+LIVE_ROOT = Path("/etc/letsencrypt/live")
 TLS = Path("/tls")
 STATE = Path("/acme")
 STATUS = STATE / "status.json"
@@ -58,7 +61,7 @@ def certbot_args(server_name: str, email: str, staging: bool, force: bool) -> li
         "--non-interactive",
         "--agree-tos",
         "--cert-name",
-        CERT_NAME,
+        server_name,
         "-d",
         server_name,
         "--dns-cloudflare",
@@ -81,13 +84,24 @@ def certbot_args(server_name: str, email: str, staging: bool, force: bool) -> li
     return args
 
 
+def domain() -> str:
+    return os.environ.get("ACME_DOMAIN", "").strip() or os.environ.get("SERVER_NAME", "")
+
+
+def target() -> str:
+    """``public`` when the certificate is for a separate public name, else ``server``."""
+    name = domain()
+    return "server" if name == os.environ.get("SERVER_NAME", "") else "public"
+
+
 def install(live: Path | None = None, tls: Path | None = None) -> bool:
     """Copy the certificate into ``tls`` when it differs; True when it changed. The key is
     written first: nginx reloads when ``server.crt`` changes, and both must then match."""
-    live, tls = live or LIVE, tls or TLS
+    live, tls = live or LIVE_ROOT / domain(), tls or TLS
     chain = (live / "fullchain.pem").read_bytes()
     key = (live / "privkey.pem").read_bytes()
-    crt_path, key_path = tls / "server.crt", tls / "server.key"
+    stem = target()
+    crt_path, key_path = tls / f"{stem}.crt", tls / f"{stem}.key"
     try:
         if crt_path.read_bytes() == chain and key_path.read_bytes() == key:
             return False
@@ -150,7 +164,7 @@ def write_status(data: dict[str, object], path: Path | None = None) -> None:
 
 def attempt(force: bool = False, reason: str = "auto", run=subprocess.run) -> bool:
     """One certbot run, its installation and its outcome in status.json."""
-    server_name = os.environ.get("SERVER_NAME", "")
+    server_name = domain()
     email = os.environ.get("ACME_EMAIL", "").strip()
     staging = os.environ.get("ACME_STAGING", "0") == "1"
     started = now()
@@ -179,7 +193,9 @@ def attempt(force: bool = False, reason: str = "auto", run=subprocess.run) -> bo
     status.update(
         {
             "mode": "cloudflare",
-            "server_name": server_name,
+            "server_name": os.environ.get("SERVER_NAME", ""),
+            "domain": server_name,
+            "target": target(),
             "staging": staging,
             "last_attempt": result,
             "next_check": datetime.fromtimestamp(time.time() + CHECK_EVERY, UTC).isoformat(
@@ -189,7 +205,7 @@ def attempt(force: bool = False, reason: str = "auto", run=subprocess.run) -> bo
     )
     if result["ok"]:
         status["last_success"] = started
-        status["not_after"] = not_after(LIVE / "fullchain.pem")
+        status["not_after"] = not_after(LIVE_ROOT / server_name / "fullchain.pem")
     write_status(status)
     state = "renewed" if result["renewed"] else "ok" if result["ok"] else "FAILED"
     print(f"{started} acme ({reason}): {state} {result['error'] or ''}", flush=True)

@@ -3963,6 +3963,16 @@ button.with-icon {
   margin: 0 0 0.5rem;
   font-size: 1rem;
 }
+.server-cert-entry {
+  margin: 0.75rem 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+.server-cert-entry h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
 .server-cert-facts {
   display: grid;
   grid-template-columns: max-content 1fr;

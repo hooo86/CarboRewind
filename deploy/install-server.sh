@@ -4,7 +4,8 @@
 #   sudo ./deploy/install-server.sh --server-name carborewind.example.org \
 #        [--tls-cert fullchain.pem --tls-key privkey.pem] [--install-dir /opt/carborewind]
 #        [--local-ca] [--restore carborewind-<date>.crsb]
-#        [--cloudflare [--acme-email admin@example.org] [--cloudflare-new-token]]
+#        [--cloudflare [--public-name carborewind.example.com] [--acme-email admin@example.org]
+#         [--cloudflare-new-token]]
 #
 # Without --tls-cert, a local certificate authority (tls/local-ca.crt, to import into the
 # browsers' trusted roots) signs the HTTPS certificate. --local-ca re-issues it that way
@@ -13,6 +14,8 @@
 # works with a private address), renewed automatically and supervised (docs/https.md). The
 # API token (Zone → DNS → Edit) is asked once, or read from CLOUDFLARE_API_TOKEN, and kept
 # in secrets/cloudflare.ini (0600); --cloudflare-new-token replaces it. Kept on later runs.
+# --public-name: the certificate is for this name of the Cloudflare zone (browsers), while
+# --server-name keeps the local CA certificate that the agents use; nginx picks by SNI.
 #
 # --restore rebuilds the server from an encrypted server backup (Paramètres → Sauvegarde du
 # serveur): database, .env, tls/ and the agents' CA come back, so the agents reconnect by
@@ -34,6 +37,8 @@ FORCE_CLOUDFLARE=0
 ACME_EMAIL=""
 ACME_EMAIL_SET=0
 ACME_STAGING=0
+PUBLIC_NAME=""
+PUBLIC_NAME_SET=0
 
 die() { echo "error: $*" >&2; exit 1; }
 say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -51,7 +56,8 @@ while [ $# -gt 0 ]; do
         --acme-email) ACME_EMAIL="${2:-}"; ACME_EMAIL_SET=1; shift 2 ;;
         --acme-staging) ACME_STAGING=1; shift ;;
         --force-cloudflare) CLOUDFLARE=1; FORCE_CLOUDFLARE=1; shift ;;
-        -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+        --public-name) PUBLIC_NAME="${2:-}"; PUBLIC_NAME_SET=1; shift 2 ;;
+        -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
         *) die "unknown option $1" ;;
     esac
 done
@@ -68,6 +74,11 @@ fi
 if [ -n "$ACME_EMAIL" ] \
         && ! [[ "$ACME_EMAIL" =~ ^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$ ]]; then
     die "--acme-email must be an e-mail address"
+fi
+if [ -n "$PUBLIC_NAME" ]; then
+    [[ "$PUBLIC_NAME" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$ ]] \
+        || die "--public-name must be a DNS name, e.g. carborewind.example.com"
+    [ "$CLOUDFLARE" = 1 ] || die "--public-name goes with --cloudflare"
 fi
 command -v docker >/dev/null || die "Docker is required (https://docs.docker.com/engine/install/)"
 docker compose version >/dev/null 2>&1 || die "Docker Compose v2 plugin is required"
@@ -224,7 +235,7 @@ if [ "$TLS_MODE" = cloudflare ]; then
     if [ "$CF_NEW_TOKEN" = 1 ] || [ ! -s "$CF_INI" ] || [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
         CF_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
         if [ -z "$CF_TOKEN" ]; then
-            echo "Jeton d'API Cloudflare (droit Zone → DNS → Modifier sur la zone de $SERVER_NAME)"
+            echo "Jeton d'API Cloudflare (droit Zone → DNS → Modifier sur la zone du nom à certifier)"
             read -rsp "Jeton (non affiché) : " CF_TOKEN </dev/tty
             echo
         fi
@@ -239,12 +250,27 @@ if [ "$TLS_MODE" = cloudflare ]; then
         say "Cloudflare API token saved in $INSTALL_DIR/deploy/$CF_INI (mode 0600)"
     fi
     if [ "$ACME_EMAIL_SET" = 1 ]; then env_set CARBOREWIND_ACME_EMAIL "$ACME_EMAIL"; fi
+    if [ "$PUBLIC_NAME_SET" = 1 ]; then
+        if [ -n "$PUBLIC_NAME" ] && [ "$PUBLIC_NAME" != "$SERVER_NAME" ]; then
+            env_set CARBOREWIND_PUBLIC_NAME "$PUBLIC_NAME"
+        else
+            sed -i '/^CARBOREWIND_PUBLIC_NAME=/d' .env
+        fi
+    fi
+    PUBLIC_NAME="$(env_get CARBOREWIND_PUBLIC_NAME)"
     if [ "$CLOUDFLARE" = 1 ]; then env_set CARBOREWIND_ACME_STAGING "$ACME_STAGING"; fi
 else
     env_set CARBOREWIND_TLS_MODE "$TLS_MODE"
-    sed -i '/^COMPOSE_PROFILES=/d' .env
+    sed -i '/^COMPOSE_PROFILES=/d; /^CARBOREWIND_PUBLIC_NAME=/d' .env
+    PUBLIC_NAME=""
 fi
 chmod 600 .env
+# nginx serves tls/public.* for the public name (SNI): Let's Encrypt writes them; until
+# then, and without a public name, they are a copy of the server certificate.
+if [ -z "$PUBLIC_NAME" ] || [ ! -f tls/public.crt ]; then
+    install -m 0644 tls/server.crt tls/public.crt
+    install -m 0600 tls/server.key tls/public.key
+fi
 
 # Agent updates from the interface: packages are signed with this key (root only); the agents
 # install a package only when its signature verifies with the public key built into them.
@@ -375,10 +401,11 @@ fi
 "${COMPOSE[@]}" run --rm --user root --entrypoint sh api -c 'chmod 755 /var/lib/carborewind/pki'
 
 if [ "$TLS_MODE" = cloudflare ]; then
-    say "Let's Encrypt certificate of $SERVER_NAME (DNS-01 challenge through Cloudflare)"
+    say "Let's Encrypt certificate of ${PUBLIC_NAME:-$SERVER_NAME} (DNS-01 challenge through Cloudflare)"
     # Agents older than 1.1.0 trust only the local CA: they would lose the server, and
-    # could not even download the update that fixes it.
-    if [ "$PREV_MODE" != cloudflare ] && [ "$FORCE_CLOUDFLARE" != 1 ] \
+    # could not even download the update that fixes it. With a public name, the server name
+    # keeps the local CA certificate: nothing changes for the agents.
+    if [ "$PREV_MODE" != cloudflare ] && [ "$FORCE_CLOUDFLARE" != 1 ] && [ -z "$PUBLIC_NAME" ] \
             && ! "${COMPOSE[@]}" run --rm api carborewind-api tls-agents-ready; then
         echo "    warning: the agents above must update first (automatic, within about ten" >&2
         echo "    minutes when idle; versions on the Tableau de bord). The current certificate" >&2
@@ -386,7 +413,8 @@ if [ "$TLS_MODE" = cloudflare ]; then
         echo "    (--force-cloudflare to switch anyway)." >&2
         TLS_MODE="${PREV_MODE:-local_ca}"
         env_set CARBOREWIND_TLS_MODE "$TLS_MODE"
-        sed -i '/^COMPOSE_PROFILES=/d' .env
+        sed -i '/^COMPOSE_PROFILES=/d; /^CARBOREWIND_PUBLIC_NAME=/d' .env
+        PUBLIC_NAME=""
     else
         env_set CARBOREWIND_TLS_MODE cloudflare
         env_set COMPOSE_PROFILES cloudflare
@@ -430,7 +458,7 @@ done
 
 cat <<EOF
 
-CarboRewind server is running: https://$SERVER_NAME
+CarboRewind server is running: https://${PUBLIC_NAME:-$SERVER_NAME}
 
 Next steps (see docs/install.md):
   1. First super-admin:

@@ -50,10 +50,20 @@ export const resources = {
           "Renouvellement demandé le {{date}} par {{by}} : en cours (moins d'une minute)…",
         requested: "Renouvellement demandé.",
         localHint:
-          "Les navigateurs doivent importer local-ca.crt. Pour un certificat reconnu partout et renouvelé tout seul : install-server.sh --cloudflare (voir la documentation, « Certificat HTTPS »).",
+          "Les navigateurs doivent importer local-ca.crt. Pour un certificat reconnu partout et renouvelé tout seul : install-server.sh --cloudflare, avec --public-name si la zone du nom n'est pas chez Cloudflare (voir la documentation, « Certificat HTTPS »).",
         customHint:
           "Le renouvellement de ce certificat est manuel : install-server.sh --tls-cert … --tls-key …, ou --cloudflare pour Let's Encrypt.",
-        alertAt: "Alerte à {{days}} jours de l'expiration (notifications).",
+        alertAt: "alerte à {{days}} jours",
+        severity: { ok: "valide", warning: "à surveiller", error: "en erreur" },
+        role: {
+          public: "nom public (navigateurs)",
+          server: "nom du serveur (agents)",
+        },
+        kind: {
+          cloudflare: "Let's Encrypt",
+          local_ca: "autorité locale",
+          custom: "certificat fourni",
+        },
       },
       formTabs: {
         previous: "Précédent",
@@ -3047,10 +3057,20 @@ export const resources = {
           "Renewal requested on {{date}} by {{by}}: in progress (less than a minute)…",
         requested: "Renewal requested.",
         localHint:
-          'Browsers must import local-ca.crt. For a certificate trusted everywhere and renewed by itself: install-server.sh --cloudflare (see the documentation, "HTTPS certificate").',
+          'Browsers must import local-ca.crt. For a certificate trusted everywhere and renewed by itself: install-server.sh --cloudflare, with --public-name when the zone of the name is not at Cloudflare (see the documentation, "HTTPS certificate").',
         customHint:
           "This certificate is renewed by hand: install-server.sh --tls-cert … --tls-key …, or --cloudflare for Let's Encrypt.",
-        alertAt: "Alert {{days}} days before expiry (notifications).",
+        alertAt: "alert {{days}} days before",
+        severity: { ok: "valid", warning: "needs attention", error: "failing" },
+        role: {
+          public: "public name (browsers)",
+          server: "server name (agents)",
+        },
+        kind: {
+          cloudflare: "Let's Encrypt",
+          local_ca: "local authority",
+          custom: "given certificate",
+        },
       },
       formTabs: {
         previous: "Previous",

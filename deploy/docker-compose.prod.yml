@@ -101,9 +101,12 @@ services:
     ports: ["80:80", "443:443"]
     environment:
       SERVER_NAME: ${SERVER_NAME}
+      # Second name, served with the Let's Encrypt certificate (SNI); a placeholder otherwise.
+      PUBLIC_NAME: ${CARBOREWIND_PUBLIC_NAME:-public-name.invalid}
       PROXY_SECRET: ${CARBOREWIND_AGENT_PROXY_SECRET}
     volumes:
       - ./nginx/carborewind.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/carborewind-locations.inc:/etc/nginx/carborewind-locations.inc:ro
       - ./tls:/etc/nginx/tls:ro
       - pki:/pki:ro
       # Reloads nginx when the certificate is renewed.
@@ -124,6 +127,8 @@ services:
     command: ["loop"]
     environment:
       SERVER_NAME: ${SERVER_NAME}
+      # Name in the Cloudflare zone, when it differs from SERVER_NAME (--public-name).
+      ACME_DOMAIN: ${CARBOREWIND_PUBLIC_NAME:-}
       ACME_EMAIL: ${CARBOREWIND_ACME_EMAIL:-}
       ACME_STAGING: ${CARBOREWIND_ACME_STAGING:-0}
     volumes:

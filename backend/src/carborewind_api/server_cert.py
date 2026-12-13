@@ -2,7 +2,9 @@
 
 Three modes, chosen by ``install-server.sh`` (``CARBOREWIND_TLS_MODE`` in .env):
 
-- ``cloudflare``: Let's Encrypt through the Cloudflare DNS API, issued and renewed by the
+- ``cloudflare``: Let's Encrypt through the Cloudflare DNS API (for ``public_name`` when set,
+  the name in the Cloudflare zone; the server name then keeps the local CA), issued and
+  renewed by the
   ``acme`` service (deploy/certbot/acme.py), which writes the outcome of every attempt into
   ``status.json`` (mounted at ``acme_dir``) and reads the « renew now » requests from
   ``requests/renew.json``;
@@ -125,32 +127,63 @@ def request_renewal(directory: Path, user: str, force: bool, now: datetime) -> d
     return data
 
 
+def endpoints(settings: Settings) -> list[tuple[str, str | None, str]]:
+    """``(role, name, kind)`` of each certificate nginx serves, chosen by SNI.
+
+    With a public name (``--public-name``: the name in the Cloudflare zone), browsers use it
+    and get the Let's Encrypt certificate, while the server name keeps the certificate of
+    the local CA that the agents trust. Without it, the server name carries the mode's
+    certificate."""
+    mode = tls_mode(settings)
+    public = settings.public_name
+    if public and public != settings.server_name:
+        server_kind = "local_ca" if mode == "cloudflare" else mode
+        return [("public", public, mode), ("server", settings.server_name, server_kind)]
+    return [("server", settings.server_name, mode)]
+
+
+async def _probe_one(
+    settings: Settings, role: str, name: str | None, kind: str, now: datetime
+) -> dict[str, Any]:
+    entry: dict[str, Any] = {
+        "role": role,
+        "name": name or settings.tls_probe_host,
+        "kind": kind,
+        "alert_days": ALERT_DAYS[kind],
+        "certificate": None,
+        "error": None,
+    }
+    try:
+        der = await asyncio.to_thread(probe, settings.tls_probe_host, settings.tls_probe_port, name)
+        entry["certificate"] = describe(der, now)
+    except (OSError, ssl.SSLError, ValueError) as exc:
+        entry["error"] = f"{type(exc).__name__}: {exc}"[:300]
+    return entry
+
+
 async def check(settings: Settings | None = None, now: datetime | None = None) -> dict[str, Any]:
-    """The served certificate and the renewal state, as the interface shows them."""
+    """The served certificates and the renewal state, as the interface shows them."""
     settings = settings or get_settings()
     now = now or datetime.now(UTC)
     mode = tls_mode(settings)
     out: dict[str, Any] = {
         "mode": mode,
+        "server_name": settings.server_name,
+        "public_name": settings.public_name,
         "checked_at": now.isoformat(timespec="seconds"),
-        "certificate": None,
-        "error": None,
-        "alert_days": ALERT_DAYS[mode],
+        "certificates": [
+            await _probe_one(settings, role, name, kind, now)
+            for role, name, kind in endpoints(settings)
+        ],
         "acme": None,
         "renew_pending": None,
     }
-    try:
-        der = await asyncio.to_thread(
-            probe, settings.tls_probe_host, settings.tls_probe_port, settings.server_name
-        )
-        out["certificate"] = describe(der, now)
-    except (OSError, ssl.SSLError, ValueError) as exc:
-        out["error"] = f"{type(exc).__name__}: {exc}"[:300]
     if mode == "cloudflare":
         status = acme_status(settings.acme_dir) or {}
         last = status.get("last_attempt")
         attempt: dict[str, Any] = last if isinstance(last, dict) else {}
         out["acme"] = {
+            "domain": status.get("domain") or status.get("server_name"),
             "staging": bool(status.get("staging")),
             "last_success": status.get("last_success"),
             "next_check": status.get("next_check"),
@@ -166,16 +199,22 @@ async def check(settings: Settings | None = None, now: datetime | None = None) -
     return out
 
 
+def _entry_severity(entry: dict[str, Any]) -> str:
+    cert = entry.get("certificate")
+    if cert is None or float(cert["days_left"]) <= 0:
+        return "error"
+    return "warning" if float(cert["days_left"]) <= entry["alert_days"] else "ok"
+
+
 def severity(view: dict[str, Any]) -> str:
-    cert = view.get("certificate")
-    if cert is None:
-        return "error"
-    days = float(cert["days_left"])
+    """The worst state of the served certificates and of the last Let's Encrypt attempt."""
+    levels = [_entry_severity(e) for e in view.get("certificates") or []] or ["error"]
     attempt = (view.get("acme") or {}).get("last_attempt") or {}
-    if days <= 0:
-        return "error"
-    if days <= view["alert_days"] or attempt.get("ok") is False:
-        return "warning"
+    if attempt.get("ok") is False:
+        levels.append("warning")
+    for level in ("error", "warning"):
+        if level in levels:
+            return level
     return "ok"
 
 
@@ -200,29 +239,35 @@ async def supervise(
     view = await check(settings, now)
     view["severity"] = severity(view)
     previous = await load(db)
-    name = settings.server_name or settings.tls_probe_host
-    cert = view.get("certificate")
-    if cert is not None and float(cert["days_left"]) <= view["alert_days"]:
+    managed: dict[str, Any] = {}
+    for entry in view["certificates"]:
+        cert = entry.get("certificate")
+        if entry["kind"] == "cloudflare":
+            managed = entry
+        if cert is None or float(cert["days_left"]) > entry["alert_days"]:
+            continue
         days = float(cert["days_left"])
         await notify(
             db,
             "server_certificate_expired" if days <= 0 else "server_certificate_expiring",
             dedup_key=f"server_certificate:{cert['serial']}:{now:%Y%m%d}",
-            name=name,
+            name=entry["name"],
             days=f"{days:.1f}",
             not_after=cert["not_after"][:16].replace("T", " "),
-            mode=f"tls_{view['mode']}",
+            mode=f"tls_{entry['kind']}",
         )
+    name = managed.get("name") or settings.server_name or settings.tls_probe_host
     attempt = (view.get("acme") or {}).get("last_attempt") or {}
     before = ((previous.get("acme") or {}).get("last_attempt") or {}).get("id")
     if attempt.get("id") and attempt["id"] != before:
         if attempt.get("renewed"):
+            not_after = str((managed.get("certificate") or {}).get("not_after") or "?")
             await notify(
                 db,
                 "server_certificate_renewed",
                 dedup_key=f"server_certificate_renewed:{attempt['id']}",
                 name=name,
-                not_after=str((cert or {}).get("not_after") or "?")[:16].replace("T", " "),
+                not_after=not_after[:16].replace("T", " "),
             )
         elif attempt.get("ok") is False:
             output = str((view.get("acme") or {}).get("output") or "")
@@ -235,6 +280,16 @@ async def supervise(
             )
     await _save(db, view)
     return view
+
+
+def soonest_expiry(view: dict[str, Any]) -> datetime | None:
+    """Earliest expiry among the served certificates (Prometheus metric)."""
+    dates = [
+        datetime.fromisoformat(e["certificate"]["not_after"])
+        for e in view.get("certificates") or []
+        if e.get("certificate")
+    ]
+    return min(dates) if dates else None
 
 
 def _release(version: str | None) -> tuple[int, ...] | None:

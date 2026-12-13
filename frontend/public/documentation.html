@@ -4078,8 +4078,31 @@ date d&#39;installation) et, pour les super-administrateurs, chaque agent :<ul>
 <h2 id="https">Certificat HTTPS de CarboRewind (Let&#39;s Encrypt via Cloudflare)</h2>
 <p>Le serveur CarboRewind peut obtenir un certificat <strong>Let&#39;s Encrypt</strong>, reconnu par tous les
 navigateurs, <strong>renouvelé automatiquement</strong> et <strong>supervisé</strong>. La validation passe par le <strong>DNS de
-Cloudflare</strong> (défi DNS-01) : rien n&#39;a besoin d&#39;être ouvert depuis Internet, et le nom
-(<code>carborewind.lnhc.dz</code>) peut pointer vers une adresse privée (192.168.x.x).</p>
+Cloudflare</strong> (défi DNS-01) : rien n&#39;a besoin d&#39;être ouvert depuis Internet, et le nom peut
+pointer vers une adresse privée (192.168.x.x).</p>
+<h3 id="https--quel-nom-certifier">Quel nom certifier ?</h3>
+<p>Let&#39;s Encrypt ne peut certifier qu&#39;un nom dont la zone DNS est gérée par Cloudflare. Deux cas se
+présentent.</p>
+<ul>
+<li><p><strong>Le nom du serveur est dans la zone Cloudflare</strong> : <code>--cloudflare</code> seul. Le certificat Let&#39;s
+Encrypt remplace celui de l&#39;autorité locale, pour les navigateurs comme pour les agents.</p>
+</li>
+<li><p><strong>La zone du nom du serveur n&#39;est pas chez Cloudflare</strong> (par exemple <code>carborewind.lnhc.dz</code>,
+alors que la zone Cloudflare est <code>lnhc-dz.com</code>) : ajoutez un <strong>nom public</strong> pris dans la zone
+Cloudflare, avec <code>--public-name carborewind.lnhc-dz.com</code>. nginx choisit le certificat selon le nom
+demandé (SNI) :</p>
+<ul>
+<li><code>https://carborewind.lnhc-dz.com</code> sert le certificat <strong>Let&#39;s Encrypt</strong> ; c&#39;est l&#39;adresse à
+utiliser dans les navigateurs ;</li>
+<li><code>https://carborewind.lnhc.dz</code> garde le certificat de l&#39;<strong>autorité locale</strong>, que les agents
+continuent d&#39;utiliser sans aucun changement.</li>
+</ul>
+<p>Dans Cloudflare, créez l&#39;enregistrement <code>A</code> <code>carborewind</code> → <code>192.168.8.41</code> dans la zone
+<code>lnhc-dz.com</code>, en <strong>DNS only</strong> (nuage gris, non proxifié), ou un enregistrement équivalent sur
+le DNS interne. Les postes doivent résoudre ce nom vers le serveur.</p>
+</li>
+</ul>
+<p>La supervision suit les deux certificats.</p>
 <p>Les trois modes possibles sont les suivants.</p>
 <table>
 <thead>
@@ -4112,7 +4135,8 @@ gardent.</p>
 <strong>Edit zone DNS</strong>.</p>
 <ul>
 <li><strong>Permissions</strong> : <code>Zone</code> → <code>DNS</code> → <code>Edit</code>.</li>
-<li><strong>Zone Resources</strong> : <code>Include</code> → <code>Specific zone</code> → la zone du nom du serveur (<code>lnhc.dz</code>).</li>
+<li><strong>Zone Resources</strong> : <code>Include</code> → <code>Specific zone</code> → la zone du nom à certifier (par exemple
+<code>lnhc-dz.com</code>).</li>
 <li>Facultatif : <strong>Client IP Address Filtering</strong>, limité à l&#39;adresse publique de sortie du serveur.</li>
 </ul>
 <p>Copiez le jeton affiché, une seule fois. Il ne donne accès qu&#39;aux enregistrements DNS de cette zone.</p>
@@ -4122,6 +4146,8 @@ demande sans l&#39;afficher et l&#39;enregistre dans <code>/opt/carborewind/depl
 (root, mode 0600). Il ne va ni dans <code>.env</code>, ni dans la sauvegarde du serveur.</p>
 </blockquote>
 <h3 id="https--2-mettre-les-agents-a-jour-d-39-abord">2. Mettre les agents à jour d&#39;abord</h3>
+<p>Cette étape ne concerne que le cas sans nom public : avec <code>--public-name</code>, les agents gardent le
+certificat de l&#39;autorité locale.</p>
 <p>Avant la version 1.1.0, un agent ne fait confiance qu&#39;à l&#39;autorité locale reçue à l&#39;enrôlement. Il
 perdrait le serveur dès le passage à Let&#39;s Encrypt, et ne pourrait même plus télécharger la mise à
 jour qui corrige cela.</p>
@@ -4134,8 +4160,14 @@ jour est automatique, dans les dix minutes où l&#39;agent n&#39;a pas de tâche
 le nomme et garde le certificat actuel. <code>--force-cloudflare</code> passe outre ; l&#39;agent concerné devra
 alors être réinstallé à la main.</p>
 <h3 id="https--3-activer-let-39-s-encrypt">3. Activer Let&#39;s Encrypt</h3>
-<pre><code class="language-bash">cd ~/carborewind-m4 &amp;&amp; git pull &amp;&amp; ./deploy/install-server.sh --server-name carborewind.lnhc.dz --cloudflare --acme-email admin@lnhc.dz 2&gt;&amp;1 | tee /root/install.log
+<p>Avec un nom public dans la zone Cloudflare :</p>
+<pre><code class="language-bash">cd ~/carborewind-m4 &amp;&amp; git pull &amp;&amp; ./deploy/install-server.sh --server-name carborewind.lnhc.dz --cloudflare --public-name carborewind.lnhc-dz.com --acme-email admin@lnhc.dz 2&gt;&amp;1 | tee /root/install.log
 </code></pre>
+<p>Si le nom du serveur est lui-même dans la zone Cloudflare, sans nom public :</p>
+<pre><code class="language-bash">cd ~/carborewind-m4 &amp;&amp; git pull &amp;&amp; ./deploy/install-server.sh --server-name carborewind.example.com --cloudflare 2&gt;&amp;1 | tee /root/install.log
+</code></pre>
+<p>Le nom public est conservé aux mises à jour suivantes. Pour le retirer, passez
+<code>--public-name &quot;&quot;</code> avec <code>--cloudflare</code>.</p>
 <ul>
 <li>Le jeton est demandé au clavier, sans être affiché. On peut aussi le fournir par la variable
 d&#39;environnement <code>CLOUDFLARE_API_TOKEN</code>.</li>
@@ -4152,7 +4184,8 @@ certificat obtenu n&#39;est pas reconnu par les navigateurs.</li>
 <ul>
 <li>il vérifie le certificat toutes les 12 heures, et le renouvelle quand il lui reste moins de
 30 jours ;</li>
-<li>il copie le nouveau certificat dans <code>deploy/tls/</code> ;</li>
+<li>il copie le nouveau certificat dans <code>deploy/tls/</code> : <code>public.crt</code>/<code>public.key</code> pour un nom
+public, sinon <code>server.crt</code>/<code>server.key</code> ;</li>
 <li>nginx détecte le changement en moins d&#39;une minute, contrôle sa configuration, puis se recharge,
 sans coupure ;</li>
 <li>le compte Let&#39;s Encrypt et l&#39;historique sont gardés dans <code>deploy/letsencrypt/</code>, conservé d&#39;une
@@ -4165,7 +4198,8 @@ certificats identiques à 5 par semaine.</p>
 <h3 id="https--supervision">Supervision</h3>
 <ul>
 <li><strong>Tableau de bord → Certificat HTTPS de CarboRewind</strong> affiche :<ul>
-<li>le certificat réellement servi par nginx (noms, émetteur, date d&#39;expiration, jours restants) ;</li>
+<li>chaque certificat réellement servi par nginx (nom public et nom du serveur) : noms, émetteur,
+date d&#39;expiration, jours restants ;</li>
 <li>la dernière tentative, avec la sortie de certbot en cas d&#39;échec ;</li>
 <li>la date de la prochaine vérification.</li>
 </ul>
@@ -4205,7 +4239,7 @@ signifie que les renouvellements échouent depuis 9 jours), à 30 jours dans les
 </tr>
 <tr>
 <td><code>Could not find zone</code> / <code>zone_id</code></td>
-<td>le jeton ne couvre pas la zone du nom du serveur</td>
+<td>le jeton ne couvre pas la zone du nom certifié, ou cette zone n&#39;est pas chez Cloudflare (utiliser <code>--public-name</code>)</td>
 </tr>
 <tr>
 <td><code>too many certificates already issued</code></td>

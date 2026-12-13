@@ -214,20 +214,46 @@ describe("dashboard", () => {
     const calls = open(user("super_admin"), {
       "GET /api/monitoring/server-certificate": {
         mode: "cloudflare",
+        server_name: "carborewind.lnhc.dz",
+        public_name: "carborewind.lnhc-dz.com",
         checked_at: "2026-12-13T10:00:00Z",
         severity: "warning",
-        alert_days: 21,
-        error: null,
-        certificate: {
-          subject: "carborewind.lnhc.dz",
-          issuer: "E6",
-          issuer_org: "Let's Encrypt",
-          names: ["carborewind.lnhc.dz"],
-          not_before: "2026-10-01T00:00:00Z",
-          not_after: "2026-12-30T00:00:00Z",
-          days_left: 16.4,
-          serial: "abc",
-        },
+        certificates: [
+          {
+            role: "public",
+            name: "carborewind.lnhc-dz.com",
+            kind: "cloudflare",
+            alert_days: 21,
+            error: null,
+            certificate: {
+              subject: "carborewind.lnhc-dz.com",
+              issuer: "E6",
+              issuer_org: "Let's Encrypt",
+              names: ["carborewind.lnhc-dz.com"],
+              not_before: "2026-10-01T00:00:00Z",
+              not_after: "2026-12-30T00:00:00Z",
+              days_left: 16.4,
+              serial: "abc",
+            },
+          },
+          {
+            role: "server",
+            name: "carborewind.lnhc.dz",
+            kind: "local_ca",
+            alert_days: 30,
+            error: null,
+            certificate: {
+              subject: "carborewind.lnhc.dz",
+              issuer: "CarboRewind local CA (carborewind.lnhc.dz)",
+              issuer_org: null,
+              names: ["carborewind.lnhc.dz"],
+              not_before: "2026-12-01T00:00:00Z",
+              not_after: "2029-02-26T10:15:00Z",
+              days_left: 805.2,
+              serial: "def",
+            },
+          },
+        ],
         acme: {
           staging: false,
           last_success: "2026-10-01T00:00:00Z",
@@ -242,6 +268,7 @@ describe("dashboard", () => {
             error: "certbot exited with 1",
           },
           output: "Error determining zone_id: 9109 Invalid access token",
+          domain: "carborewind.lnhc-dz.com",
         },
         renew_pending: null,
       },
@@ -253,9 +280,14 @@ describe("dashboard", () => {
     const box = await screen.findByRole("region", {
       name: "CarboRewind HTTPS certificate",
     });
-    expect(box).toHaveTextContent("16 day(s)");
+    expect(box).toHaveTextContent("needs attention");
     expect(box).toHaveTextContent("Let's Encrypt through Cloudflare");
-    expect(box).toHaveTextContent("carborewind.lnhc.dz");
+    expect(box).toHaveTextContent(
+      /carborewind\.lnhc-dz\.com\s*public name \(browsers\) · Let's Encrypt\s*16 day\(s\)/,
+    );
+    expect(box).toHaveTextContent(
+      /carborewind\.lnhc\.dz\s*server name \(agents\) · local authority\s*805 day\(s\)/,
+    );
     expect(box).toHaveTextContent("certbot exited with 1");
     expect(box).toHaveTextContent("Invalid access token");
     fireEvent.click(within(box).getByLabelText("Force a new certificate"));

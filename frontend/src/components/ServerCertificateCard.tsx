@@ -54,7 +54,6 @@ export function ServerCertificateCard() {
     );
   }
   if (!view) return null;
-  const cert = view.certificate;
   const attempt = view.acme?.last_attempt ?? null;
 
   const renew = () => {
@@ -76,36 +75,16 @@ export function ServerCertificateCard() {
       <h2>
         <Icon name="lock" /> {t("serverCert.title")}{" "}
         <span className={`badge ${BADGE[view.severity]}`}>
-          {cert
-            ? cert.days_left <= 0
-              ? t("serverCert.expired")
-              : t("serverCert.daysLeft", { days: Math.floor(cert.days_left) })
-            : t("serverCert.attemptFailed")}
+          {t(`serverCert.severity.${view.severity}`)}
         </span>
       </h2>
       <p className="muted">
         {t(`serverCert.mode.${view.mode}`)}
         {view.acme?.staging && <> · {t("serverCert.staging")}</>}
       </p>
-      {cert ? (
-        <dl className="server-cert-facts">
-          <dt>{t("serverCert.names")}</dt>
-          <dd className="mono">{cert.names.join(", ") || cert.subject}</dd>
-          <dt>{t("serverCert.issuer")}</dt>
-          <dd>
-            {cert.issuer}
-            {cert.issuer_org && cert.issuer_org !== cert.issuer && (
-              <> ({cert.issuer_org})</>
-            )}
-          </dd>
-          <dt>{t("serverCert.expires")}</dt>
-          <dd>{formatDate(cert.not_after)}</dd>
-        </dl>
-      ) : (
-        <p className="error">
-          {t("serverCert.unreachable", { error: view.error ?? "?" })}
-        </p>
-      )}
+      {view.certificates.map((entry) => (
+        <ServedCertificate key={entry.role} entry={entry} />
+      ))}
       {view.mode === "cloudflare" && view.acme && (
         <dl className="server-cert-facts">
           {attempt && (
@@ -187,9 +166,62 @@ export function ServerCertificateCard() {
       {view.mode === "custom" && (
         <p className="muted small">{t("serverCert.customHint")}</p>
       )}
-      <p className="muted small">
-        {t("serverCert.alertAt", { days: view.alert_days })}
-      </p>
     </section>
+  );
+}
+
+type Served = ServerCertificate["certificates"][number];
+
+/** One certificate nginx serves: for the public name (browsers) or the server name (agents). */
+function ServedCertificate({ entry }: { entry: Served }) {
+  const { t } = useTranslation();
+  const cert = entry.certificate;
+  const level =
+    !cert || cert.days_left <= 0
+      ? "bad"
+      : cert.days_left <= entry.alert_days
+        ? "warn"
+        : "ok";
+  return (
+    <div className="server-cert-entry">
+      <h3>
+        <span className="mono">{entry.name}</span>{" "}
+        <span className="muted small">
+          {t(`serverCert.role.${entry.role}`)} ·{" "}
+          {t(`serverCert.kind.${entry.kind}`)}
+        </span>{" "}
+        <span className={`badge ${level}`}>
+          {cert
+            ? cert.days_left <= 0
+              ? t("serverCert.expired")
+              : t("serverCert.daysLeft", { days: Math.floor(cert.days_left) })
+            : t("serverCert.attemptFailed")}
+        </span>
+      </h3>
+      {cert ? (
+        <dl className="server-cert-facts">
+          <dt>{t("serverCert.names")}</dt>
+          <dd className="mono">{cert.names.join(", ") || cert.subject}</dd>
+          <dt>{t("serverCert.issuer")}</dt>
+          <dd>
+            {cert.issuer}
+            {cert.issuer_org && cert.issuer_org !== cert.issuer && (
+              <> ({cert.issuer_org})</>
+            )}
+          </dd>
+          <dt>{t("serverCert.expires")}</dt>
+          <dd>
+            {formatDate(cert.not_after)}{" "}
+            <span className="muted small">
+              {t("serverCert.alertAt", { days: entry.alert_days })}
+            </span>
+          </dd>
+        </dl>
+      ) : (
+        <p className="error">
+          {t("serverCert.unreachable", { error: entry.error ?? "?" })}
+        </p>
+      )}
+    </div>
   );
 }

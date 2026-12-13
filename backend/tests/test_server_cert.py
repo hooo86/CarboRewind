@@ -90,7 +90,9 @@ def tls_server(tmp_path: Path) -> Iterator[tuple[int, Path]]:
     listener.close()
 
 
-def settings_for(port: int, acme_dir: Path, mode: str = "cloudflare") -> Settings:
+def settings_for(
+    port: int, acme_dir: Path, mode: str = "cloudflare", public: str | None = None
+) -> Settings:
     return Settings(  # type: ignore[call-arg]
         environment="test",
         tls_mode=mode,
@@ -98,6 +100,7 @@ def settings_for(port: int, acme_dir: Path, mode: str = "cloudflare") -> Setting
         tls_probe_port=port,
         SERVER_NAME="carborewind.test",
         acme_dir=acme_dir,
+        public_name=public,
     )
 
 
@@ -118,8 +121,14 @@ def test_check_reads_the_served_certificate_and_the_renewals(
         )
     )
     view = asyncio.run(server_cert.check(settings_for(port, acme)))
-    cert = view["certificate"]
-    assert view["error"] is None and view["mode"] == "cloudflare"
+    [entry] = view["certificates"]
+    cert = entry["certificate"]
+    assert entry["error"] is None and view["mode"] == "cloudflare"
+    assert (entry["role"], entry["name"], entry["kind"]) == (
+        "server",
+        "carborewind.test",
+        "cloudflare",
+    )
     assert cert["names"] == ["carborewind.test"] and cert["issuer_org"] == "Let's Encrypt"
     assert 9 < cert["days_left"] <= 10
     assert view["acme"]["last_attempt"]["error"] == "certbot exited with 1"
@@ -130,13 +139,29 @@ def test_check_reads_the_served_certificate_and_the_renewals(
     assert server_cert.pending_request(acme) == asked
 
 
+def test_public_name_has_its_own_certificate(tls_server: tuple[int, Path], tmp_path: Path) -> None:
+    """Let's Encrypt for the public name (Cloudflare zone), the local CA for the agents."""
+    port, _ = tls_server
+    settings = settings_for(port, tmp_path, public="carborewind.example-dz.com")
+    view = asyncio.run(server_cert.check(settings))
+    roles = [(e["role"], e["name"], e["kind"], e["alert_days"]) for e in view["certificates"]]
+    assert roles == [
+        ("public", "carborewind.example-dz.com", "cloudflare", 21),
+        ("server", "carborewind.test", "local_ca", 30),
+    ]
+    assert server_cert.soonest_expiry(view) is not None
+    same = settings_for(port, tmp_path, public="carborewind.test")
+    assert [e["role"] for e in asyncio.run(server_cert.check(same))["certificates"]] == ["server"]
+
+
 def test_check_without_proxy_and_outside_cloudflare(tmp_path: Path) -> None:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]  # closed again: nothing listens there
     view = asyncio.run(server_cert.check(settings_for(port, tmp_path, mode="local_ca")))
-    assert view["certificate"] is None and view["error"]
-    assert view["acme"] is None and view["alert_days"] == 30
+    [entry] = view["certificates"]
+    assert entry["certificate"] is None and entry["error"]
+    assert view["acme"] is None and entry["alert_days"] == 30
     assert server_cert.severity(view) == "error"
     assert server_cert.tls_mode(settings_for(port, tmp_path, mode="bogus")) == "local_ca"
 
@@ -178,11 +203,11 @@ def test_certbot_arguments_are_validated(acme: ModuleType) -> None:
 def test_attempt_installs_the_certificate_and_records_it(
     acme: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    live, tls, state = tmp_path / "live", tmp_path / "tls", tmp_path / "acme"
+    live, tls, state = tmp_path / "live" / "carborewind.test", tmp_path / "tls", tmp_path / "acme"
     for d in (live, tls, state):
-        d.mkdir()
+        d.mkdir(parents=True)
     crt, key = make_cert(tmp_path, "carborewind.test", 90)
-    monkeypatch.setattr(acme, "LIVE", live)
+    monkeypatch.setattr(acme, "LIVE_ROOT", live.parent)
     monkeypatch.setattr(acme, "TLS", tls)
     monkeypatch.setattr(acme, "STATUS", state / "status.json")
     monkeypatch.setenv("SERVER_NAME", "carborewind.test")
@@ -222,3 +247,34 @@ def test_renewal_request_is_taken_once(acme: ModuleType, tmp_path: Path) -> None
     path.write_text(json.dumps({"force": True}))
     assert acme.take_request(path) == {"force": True}
     assert not path.exists()
+
+
+def test_public_name_certificate_goes_to_public_files(
+    acme: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = tmp_path / "live" / "carborewind.example-dz.com"
+    tls = tmp_path / "tls"
+    for d in (live, tls):
+        d.mkdir(parents=True)
+    crt, key = make_cert(tmp_path, "carborewind.example-dz.com", 90)
+    monkeypatch.setattr(acme, "LIVE_ROOT", live.parent)
+    monkeypatch.setattr(acme, "TLS", tls)
+    monkeypatch.setattr(acme, "STATUS", tmp_path / "status.json")
+    monkeypatch.setenv("SERVER_NAME", "carborewind.lnhc.dz")
+    monkeypatch.setenv("ACME_DOMAIN", "carborewind.example-dz.com")
+    seen: list[list[str]] = []
+
+    def certbot(args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        seen.append(args)
+        (live / "fullchain.pem").write_bytes(crt.read_bytes())
+        (live / "privkey.pem").write_bytes(key.read_bytes())
+        return subprocess.CompletedProcess(args, 0, "ok", "")
+
+    assert acme.attempt(run=certbot) is True
+    [args] = seen
+    assert args[args.index("-d") + 1] == "carborewind.example-dz.com"
+    assert args[args.index("--cert-name") + 1] == "carborewind.example-dz.com"
+    assert (tls / "public.crt").read_bytes() == crt.read_bytes()
+    assert not (tls / "server.crt").exists()  # the agents' certificate is left alone
+    status = json.loads((tmp_path / "status.json").read_text())
+    assert status["domain"] == "carborewind.example-dz.com" and status["target"] == "public"

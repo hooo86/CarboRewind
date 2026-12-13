@@ -181,21 +181,29 @@ export interface ServerVersion {
 /** HTTPS certificate of the CarboRewind server (GET /api/monitoring/server-certificate). */
 export interface ServerCertificate {
   mode: "cloudflare" | "local_ca" | "custom";
+  server_name: string | null;
+  public_name: string | null;
   checked_at: string;
   severity: "ok" | "warning" | "error";
-  alert_days: number;
-  error: string | null;
-  certificate: {
-    subject: string;
-    issuer: string;
-    issuer_org: string | null;
-    names: string[];
-    not_before: string;
-    not_after: string;
-    days_left: number;
-    serial: string;
-  } | null;
+  certificates: {
+    role: "public" | "server";
+    name: string;
+    kind: "cloudflare" | "local_ca" | "custom";
+    alert_days: number;
+    error: string | null;
+    certificate: {
+      subject: string;
+      issuer: string;
+      issuer_org: string | null;
+      names: string[];
+      not_before: string;
+      not_after: string;
+      days_left: number;
+      serial: string;
+    } | null;
+  }[];
   acme: {
+    domain: string | null;
     staging: boolean;
     last_success: string | null;
     next_check: string | null;

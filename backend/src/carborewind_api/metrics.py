@@ -204,12 +204,12 @@ async def collect(db: AsyncSession) -> str:
                 agent=agent.name,
             )
     # HTTPS certificate of this server, as last checked by the scheduler (hourly).
-    served = (await server_cert.load(db)).get("certificate") or {}
-    if served.get("not_after"):
+    expiry = server_cert.soonest_expiry(await server_cert.load(db))
+    if expiry is not None:
         out.gauge(
             "server_certificate_expiry_seconds",
-            "Seconds before the HTTPS certificate of the CarboRewind server expires",
-            (datetime.fromisoformat(served["not_after"]) - now).total_seconds(),
+            "Seconds before the first HTTPS certificate of the CarboRewind server expires",
+            (expiry - now).total_seconds(),
         )
     hour = now.replace(minute=0, second=0, microsecond=0)
     sent, spam_in, spam_out = (
