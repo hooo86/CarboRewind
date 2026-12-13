@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
@@ -14,6 +14,7 @@ import { useLoad } from "./common";
 import { formatRelative } from "../utils/format";
 
 const SEEN_KEY = "carborewind.notifications.seen";
+const READ_KEY = "carborewind.notifications.read";
 type Filter = "all" | FeedItem["category"];
 
 function readSeen(): number {
@@ -30,6 +31,47 @@ function writeSeen(id: number): void {
   } catch {
     /* not remembered: everything reads as new next time */
   }
+}
+
+/** Notifications opened one by one (above the « Tout lire » mark), newest last. */
+function readOpened(): number[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(READ_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "number") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeOpened(ids: number[]): void {
+  try {
+    localStorage.setItem(READ_KEY, JSON.stringify(ids.slice(-200)));
+  } catch {
+    /* not remembered */
+  }
+}
+
+/** Page that shows what a notification is about. */
+export function notificationLink(event: string): string {
+  if (/^server_certificate_/.test(event)) return "/?tab=security";
+  if (/^carbonio_(upgrade|autostart)/.test(event)) return "/carbonio-upgrade";
+  if (
+    /failed$/.test(event) &&
+    /^(job|restore|integrity|restore_test)/.test(event)
+  )
+    return "/jobs?status=failed";
+  if (event === "backup_partial")
+    return "/accounts?f=last_backup_status:in:partial";
+  if (/^(backup_run|restore_run)$/.test(event)) return "/jobs";
+  if (event === "migration_done") return "/migrations";
+  if (event === "archive_report") return "/archives";
+  if (event === "ip_blocked") return "/blocking?tab=ips";
+  if (/^mail_(limit|test)/.test(event)) return "/mail";
+  if (event === "password_expiring")
+    return "/accounts?sort=password_expires_at&order=asc";
+  if (event === "mailbox_quota") return "/accounts?sort=usage_pct&order=desc";
+  if (event === "daily_digest") return "/?tab=analytics";
+  return "/monitoring";
 }
 
 const EVENT_ICONS: [RegExp, IconName][] = [
@@ -79,6 +121,9 @@ export function NotificationCenter() {
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [seen, setSeen] = useState(readSeen);
+  const [opened, setOpened] = useState<number[]>(readOpened);
+  const navigate = useNavigate();
+  const isUnread = (n: FeedItem) => n.id > seen && !opened.includes(n.id);
   const [feed, reload] = useLoad<{ items: FeedItem[] }>(
     () => api.notificationFeed(),
     [],
@@ -86,7 +131,7 @@ export function NotificationCenter() {
   );
   const panel = useRef<HTMLDivElement>(null);
   const items = feed.state === "ready" ? feed.data.items : [];
-  const unread = items.filter((i) => i.id > seen).length;
+  const unread = items.filter(isUnread).length;
   const count = (c: Filter) =>
     c === "all" ? items.length : items.filter((i) => i.category === c).length;
   const shown =
@@ -106,6 +151,18 @@ export function NotificationCenter() {
     const top = Math.max(seen, ...items.map((i) => i.id));
     writeSeen(top);
     setSeen(top);
+    writeOpened([]);
+    setOpened([]);
+  };
+
+  const follow = (n: FeedItem) => {
+    if (isUnread(n)) {
+      const next = [...opened, n.id];
+      writeOpened(next);
+      setOpened(next);
+    }
+    setOpen(false);
+    navigate(notificationLink(n.event));
   };
 
   return (
@@ -195,37 +252,46 @@ export function NotificationCenter() {
                 )}
                 <ul className="notif-list">
                   {shown.map((n) => (
-                    <li
-                      key={n.id}
-                      className={`notif ${n.severity}${n.id > seen ? " unread" : ""}`}
-                    >
-                      <span className={`notif-icon ${n.severity}`}>
-                        <Icon name={iconOf(n)} size={20} />
-                      </span>
-                      <div className="notif-main">
-                        <div className="notif-head">
-                          <strong>
-                            {n.subject}
-                            {n.id > seen && (
-                              <span
-                                className="unread-dot"
-                                title={t("notifCenter.unreadMark")}
-                              />
-                            )}
-                          </strong>
-                          <time className="mono muted" dateTime={n.created_at}>
-                            {timeOf(n.created_at)}
-                          </time>
-                        </div>
-                        <p className="notif-body">{n.body}</p>
-                        {n.severity !== "ok" && (
-                          <span
-                            className={`pill ${n.severity === "critical" ? "bad" : "warn"}`}
-                          >
-                            {t(`notifCenter.${n.severity}`)}
+                    <li key={n.id}>
+                      <button
+                        type="button"
+                        className={`notif ${n.severity}${isUnread(n) ? " unread" : ""}`}
+                        onClick={() => follow(n)}
+                      >
+                        <span className={`notif-icon ${n.severity}`}>
+                          <Icon name={iconOf(n)} size={20} />
+                        </span>
+                        <span className="notif-main">
+                          <span className="notif-head">
+                            <strong>
+                              {n.subject}
+                              {isUnread(n) && (
+                                <span
+                                  className="unread-dot"
+                                  title={t("notifCenter.unreadMark")}
+                                />
+                              )}
+                            </strong>
+                            <time
+                              className="mono muted"
+                              dateTime={n.created_at}
+                            >
+                              {timeOf(n.created_at)}
+                            </time>
                           </span>
-                        )}
-                      </div>
+                          <span className="notif-body">{n.body}</span>
+                          {n.severity !== "ok" && (
+                            <span
+                              className={`pill ${n.severity === "critical" ? "bad" : "warn"}`}
+                            >
+                              {t(`notifCenter.${n.severity}`)}
+                            </span>
+                          )}
+                        </span>
+                        <span className="notif-go" aria-hidden="true">
+                          <Icon name="chevronRight" size={18} />
+                        </span>
+                      </button>
                     </li>
                   ))}
                 </ul>

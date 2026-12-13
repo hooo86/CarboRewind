@@ -491,6 +491,13 @@ describe("dashboard", () => {
         ],
       },
     });
+    expect(
+      await screen.findByRole("tab", { name: "Carbonio update 2" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Carbonio CE update available" }),
+    ).toBeNull(); // no longer above the tabs
+    await goTab("Carbonio update");
     const widget = await screen.findByRole("region", {
       name: "Carbonio CE update available",
     });
@@ -500,10 +507,10 @@ describe("dashboard", () => {
     expect(
       within(widget).getByText(/run different versions of Carbonio/),
     ).toBeInTheDocument();
-    expect(within(widget).queryByText("carbonio-core")).toBeNull();
-    fireEvent.click(
-      within(widget).getByRole("button", { name: /Show details/ }),
-    );
+    // Details open from the start in the tab.
+    expect(
+      within(widget).getByRole("button", { name: /Hide details/ }),
+    ).toBeInTheDocument();
     expect(
       within(widget).getByRole("table", { name: "Packages to update on mx1" }),
     ).toBeInTheDocument();
@@ -856,6 +863,7 @@ describe("dashboard tabs, analytics and notification centre", () => {
 
   it("lists the notifications, filters them and marks them read", async () => {
     localStorage.removeItem("carborewind.notifications.seen");
+    localStorage.removeItem("carborewind.notifications.read");
     open(user("super_admin"), {
       "GET /api/notifications/feed": {
         items: [
@@ -891,16 +899,30 @@ describe("dashboard tabs, analytics and notification centre", () => {
     const drawer = screen.getByRole("dialog", { name: "Notification centre" });
     expect(within(drawer).getByText("6 backups failed")).toBeInTheDocument();
     expect(within(drawer).getByText("Critical")).toBeInTheDocument();
-    fireEvent.click(within(drawer).getByRole("button", { name: "System (1)" }));
-    expect(within(drawer).queryByText("6 backups failed")).toBeNull();
+    fireEvent.click(
+      within(drawer).getByRole("button", { name: /6 backups failed/ }),
+    );
+    // Opened: the page of the failed jobs, the drawer closes, one unread left.
+    await waitFor(() =>
+      expect(window.location.pathname + window.location.search).toBe(
+        "/jobs?status=failed",
+      ),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Notifications — 1 unread" }),
+    );
+    const again = screen.getByRole("dialog", { name: "Notification centre" });
+    fireEvent.click(within(again).getByRole("button", { name: "System (1)" }));
+    expect(within(again).queryByText("6 backups failed")).toBeNull();
     expect(
-      within(drawer).getByText("HTTPS certificate renewed"),
+      within(again).getByText("HTTPS certificate renewed"),
     ).toBeInTheDocument();
     fireEvent.click(
-      within(drawer).getByRole("button", { name: "Mark all read" }),
+      within(again).getByRole("button", { name: "Mark all read" }),
     );
     expect(localStorage.getItem("carborewind.notifications.seen")).toBe("12");
-    fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
+    fireEvent.click(within(again).getByRole("button", { name: "Close" }));
     expect(
       screen.getByRole("button", { name: "Notifications" }),
     ).toBeInTheDocument();

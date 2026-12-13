@@ -456,12 +456,14 @@ export type DashTab =
   | "jobs"
   | "storage"
   | "security"
+  | "updates"
   | "analytics";
 export const WIDGET_TABS: DashTab[] = [
   "overview",
   "jobs",
   "storage",
   "security",
+  "updates",
   "analytics",
 ];
 const TYPE_TAB: Record<WidgetType, DashTab> = {
@@ -1066,12 +1068,15 @@ function newId(type: WidgetType, taken: Widget[]): string {
 export function CarbonioUpdateWidget({
   servers,
   versionsDiffer,
+  defaultOpen = false,
 }: {
   servers: CarbonioServer[];
   versionsDiffer: boolean;
+  /** Details shown from the start (the « Mise à jour Carbonio » tab). */
+  defaultOpen?: boolean;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const total = servers.reduce((n, s) => n + s.available, 0);
   if (total === 0 && !versionsDiffer) return null;
   const roleLabel = (s: CarbonioServer) =>
@@ -1237,6 +1242,60 @@ export function CarbonioUpdateWidget({
   );
 }
 
+/** « Mise à jour Carbonio » tab: the pending packages, or each server's version. */
+function CarbonioUpdates({ d }: { d: Dashboard }) {
+  const { t } = useTranslation();
+  const servers = d.carbonio_servers ?? [];
+  const pending =
+    servers.some((s) => s.available > 0) || !!d.carbonio_versions_differ;
+  if (pending)
+    return (
+      <CarbonioUpdateWidget
+        servers={servers}
+        versionsDiffer={d.carbonio_versions_differ ?? false}
+        defaultOpen
+      />
+    );
+  return (
+    <section className="card stack" aria-label={t("carbonioUpdate.tabTitle")}>
+      <div className="widget-head">
+        <h2>
+          <span className="widget-icon">
+            <Icon name="check" size={18} />
+          </span>
+          {t("carbonioUpdate.allUpToDate")}
+        </h2>
+        <Link to="/carbonio-upgrade" className="small">
+          {t("carbonioUpdate.openPage")}
+        </Link>
+      </div>
+      {servers.length === 0 ? (
+        <p className="muted">{t("carbonioUpdate.noReport")}</p>
+      ) : (
+        <ul className="plain-list">
+          {servers.map((s) => (
+            <li key={s.agent}>
+              <strong>{s.agent}</strong> (
+              {t(`carbonioUpdate.role.${s.role}`, { defaultValue: s.role })}) —{" "}
+              {t("carbonioUpdate.version", { version: s.core_version ?? "?" })}
+              {s.checked_at && (
+                <span className="muted">
+                  {" "}
+                  ·{" "}
+                  {t("carbonioUpdate.checked", {
+                    when: formatRelative(s.checked_at),
+                  })}
+                </span>
+              )}
+              {s.error && <span className="bad-text"> · {s.error}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function DashboardPage() {
   const { t } = useTranslation();
   const { canManageSettings } = useAuth();
@@ -1309,6 +1368,10 @@ export function DashboardPage() {
 
   const d = stats.state === "ready" ? stats.data : null;
   const failed = d?.jobs_failed_24h ?? 0;
+  const updatesAvailable = (d?.carbonio_servers ?? []).reduce(
+    (n, s) => n + s.available,
+    0,
+  );
   const securityIssues =
     (d?.services_down?.length ?? 0) +
     (d?.blacklisted?.length ?? 0) +
@@ -1340,6 +1403,15 @@ export function DashboardPage() {
         ? { text: String(securityIssues), tone: "bad" }
         : d
           ? { text: t("dashboard.tabs.securityOk"), tone: "ok" }
+          : undefined,
+    },
+    {
+      id: "updates",
+      icon: "download",
+      badge: updatesAvailable
+        ? { text: String(updatesAvailable), tone: "warn" }
+        : d?.carbonio_versions_differ
+          ? { text: "≠", tone: "warn" }
           : undefined,
     },
     { id: "analytics", icon: "chart" },
@@ -1395,12 +1467,6 @@ export function DashboardPage() {
             <Link to="/monitoring">{t("alerts.seeMonitoring")}</Link>
           </p>
         )}
-      {stats.state === "ready" && (
-        <CarbonioUpdateWidget
-          servers={stats.data.carbonio_servers ?? []}
-          versionsDiffer={stats.data.carbonio_versions_differ ?? false}
-        />
-      )}
       {stats.state === "ready" &&
         (stats.data.server_disk_alerts ?? []).map((a) => (
           <p key={a.agent} role="alert" className="alert error">
@@ -1564,9 +1630,11 @@ export function DashboardPage() {
           <AnalyticsPanel />
         ) : (
           <>
-            {shown.length === 0 && tab !== "overview" && !editing && (
-              <p className="muted">{t("widgets.emptyTab")}</p>
-            )}
+            {!editing && tab === "updates" && d && <CarbonioUpdates d={d} />}
+            {shown.length === 0 &&
+              tab !== "overview" &&
+              tab !== "updates" &&
+              !editing && <p className="muted">{t("widgets.emptyTab")}</p>}
             {layout.length === 0 && editing && (
               <p className="muted">{t("widgets.empty")}</p>
             )}

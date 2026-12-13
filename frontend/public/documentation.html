@@ -2518,12 +2518,17 @@ exemple <code>/?tab=analytics</code>) :</p>
 <td>IP bloquées, origine du spam, certificat HTTPS de CarboRewind, versions ; pastille « OK » ou nombre d&#39;alertes (services arrêtés, IP en liste noire, IP bloquées)</td>
 </tr>
 <tr>
+<td><strong>Mise à jour Carbonio</strong></td>
+<td>paquets Carbonio CE à mettre à jour sur chaque serveur (détail ouvert), écart de version entre le principal et le secours, liens « Procédure » et « Lancer la mise à jour » ; sinon « Carbonio CE est à jour » avec la version de chaque serveur. Pastille orange = nombre de paquets en attente (« ≠ » si les versions diffèrent)</td>
+</tr>
+<tr>
 <td><strong>Analytique</strong></td>
 <td>tendances sur 7, 30 ou 90 jours, filtrables par direction : taux de réussite (et écart avec la période précédente), débit moyen, durée moyenne d&#39;une sauvegarde, croissance du dépôt, courbe du volume sauvegardé, réussies / partielles / échecs, et tableau par direction (comptes, volume des boîtes, volume stocké, réussite, dernière sauvegarde)</td>
 </tr>
 </tbody></table>
 <p>« Personnaliser » montre tous les widgets ; le champ <strong>Onglet</strong> de chacun le range dans
-l&#39;onglet voulu. Les bannières d&#39;alerte restent au-dessus des onglets.</p>
+l&#39;onglet voulu. Les bannières d&#39;alerte restent au-dessus des onglets. La mise à jour
+Carbonio CE n&#39;est plus une bannière : elle a son onglet.</p>
 <p>L&#39;analytique vient de <code>GET /api/dashboard/analytics?days=7|30|90&amp;org_unit_id=…</code> (limité aux
 domaines de l&#39;utilisateur). Une direction regroupe la DG ou la DR et toutes les structures en
 dessous ; les comptes sans structure forment la ligne « Sans structure ».</p>
@@ -2531,8 +2536,10 @@ dessous ; les comptes sans structure forment la ligne « Sans structure ».</p>
 agent, rouge au-delà de 10 minutes) et cloche du <strong>centre de notifications</strong>. Le centre liste les
 40 derniers messages envoyés par e-mail ou Telegram (<code>GET /api/notifications/feed</code>). Un
 message envoyé sur les deux canaux n&#39;apparaît qu&#39;une fois. Les filtres sont Toutes, Alertes,
-Jobs et Système. Les non lus sont comptés dans ce navigateur ; « Tout lire » les remet à
-zéro. Sans canal de notification configuré, rien n&#39;est enregistré et le centre reste vide.</p>
+Jobs et Système. <strong>Un clic sur un message ouvre la page concernée</strong> (jobs en échec,
+Supervision, Mise à jour Carbonio, IP bloquées, Trafic mail, Archives, Migrations, onglet
+Sécurité pour le certificat HTTPS…) et le marque comme lu. Les non lus sont comptés dans ce
+navigateur ; « Tout lire » les remet à zéro. Sans canal de notification configuré, rien n&#39;est enregistré et le centre reste vide.</p>
 <h3 id="monitoring--ce-qui-est-suivi">Ce qui est suivi</h3>
 <table>
 <thead>

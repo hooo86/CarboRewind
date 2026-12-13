@@ -4743,3 +4743,57 @@ a.tile-link .tile-label {
     flex-wrap: wrap;
   }
 }
+
+/* Notification centre: each message opens the page it is about. */
+.notif-list button.notif {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  display: flex;
+  gap: 12px;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+.notif-list button.notif:hover,
+.notif-list button.notif:focus-visible {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+.notif-list button.notif.critical.unread {
+  border-color: var(--bad-solid);
+}
+.notif-list button.notif.warning.unread {
+  border-color: var(--warn-solid);
+}
+.notif-main,
+.notif-head {
+  display: block;
+}
+.notif-main .notif-head {
+  display: flex;
+}
+.notif-body {
+  display: -webkit-box;
+}
+.notif-go {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--text-2);
+}
+
+/* « Mise à jour Carbonio » tab when everything is up to date. */
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

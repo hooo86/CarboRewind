@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-13
+
+### Changed
+
+- Tableau de bord : la mise à jour Carbonio CE a son propre onglet « Mise à jour Carbonio » au lieu d'une bannière au-dessus des onglets :
+  - l'onglet affiche une pastille avec le nombre de paquets en attente ;
+  - le détail par serveur est ouvert d'emblée ;
+  - quand tout est à jour, l'onglet affiche la version de chaque serveur.
+- Centre de notifications : chaque message est cliquable. Il ouvre la page concernée et passe en « lu ».
+
 ## [1.5.0] - 2026-12-13
 
 ### Added

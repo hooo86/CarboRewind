@@ -13,10 +13,12 @@ exemple `/?tab=analytics`) :
 | **Sauvegardes & Jobs** | derniers jobs ; pastille rouge = échecs des dernières 24 h |
 | **Stockage** | stockage des e-mails, disques des serveurs, NAS, copie 2 ; pastille = alertes disque |
 | **Sécurité & Système** | IP bloquées, origine du spam, certificat HTTPS de CarboRewind, versions ; pastille « OK » ou nombre d'alertes (services arrêtés, IP en liste noire, IP bloquées) |
+| **Mise à jour Carbonio** | paquets Carbonio CE à mettre à jour sur chaque serveur (détail ouvert), écart de version entre le principal et le secours, liens « Procédure » et « Lancer la mise à jour » ; sinon « Carbonio CE est à jour » avec la version de chaque serveur. Pastille orange = nombre de paquets en attente (« ≠ » si les versions diffèrent) |
 | **Analytique** | tendances sur 7, 30 ou 90 jours, filtrables par direction : taux de réussite (et écart avec la période précédente), débit moyen, durée moyenne d'une sauvegarde, croissance du dépôt, courbe du volume sauvegardé, réussies / partielles / échecs, et tableau par direction (comptes, volume des boîtes, volume stocké, réussite, dernière sauvegarde) |
 
 « Personnaliser » montre tous les widgets ; le champ **Onglet** de chacun le range dans
-l'onglet voulu. Les bannières d'alerte restent au-dessus des onglets.
+l'onglet voulu. Les bannières d'alerte restent au-dessus des onglets. La mise à jour
+Carbonio CE n'est plus une bannière : elle a son onglet.
 
 L'analytique vient de `GET /api/dashboard/analytics?days=7|30|90&org_unit_id=…` (limité aux
 domaines de l'utilisateur). Une direction regroupe la DG ou la DR et toutes les structures en
@@ -26,8 +28,10 @@ dessous ; les comptes sans structure forment la ligne « Sans structure ».
 agent, rouge au-delà de 10 minutes) et cloche du **centre de notifications**. Le centre liste les
 40 derniers messages envoyés par e-mail ou Telegram (`GET /api/notifications/feed`). Un
 message envoyé sur les deux canaux n'apparaît qu'une fois. Les filtres sont Toutes, Alertes,
-Jobs et Système. Les non lus sont comptés dans ce navigateur ; « Tout lire » les remet à
-zéro. Sans canal de notification configuré, rien n'est enregistré et le centre reste vide.
+Jobs et Système. **Un clic sur un message ouvre la page concernée** (jobs en échec,
+Supervision, Mise à jour Carbonio, IP bloquées, Trafic mail, Archives, Migrations, onglet
+Sécurité pour le certificat HTTPS…) et le marque comme lu. Les non lus sont comptés dans ce
+navigateur ; « Tout lire » les remet à zéro. Sans canal de notification configuré, rien n'est enregistré et le centre reste vide.
 
 ## Ce qui est suivi
 
