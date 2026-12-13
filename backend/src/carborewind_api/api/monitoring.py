@@ -18,11 +18,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
 
-from .. import agent_tuning, audit, blacklist, mail_queue, monitoring, restore_test
+from .. import agent_tuning, audit, blacklist, mail_queue, monitoring, restore_test, server_cert
 from ..authz import Permission
 from ..db.models import Account, AccountStatus, Agent, AgentStatus, Job, JobStatus, Outcome
 from ..scheduling import Cron, CronError, zone
-from .deps import AppSettings, DbSession, Principal, client_ip, require
+from .deps import AppSettings, CurrentPrincipal, DbSession, Principal, client_ip, require
 
 router = APIRouter(prefix="/api/monitoring", tags=["monitoring"])
 
@@ -547,3 +547,61 @@ async def pause_autostart(
         details={"until": cfg.autostart_paused_until},
     )
     return {"paused_until": cfg.autostart_paused_until}
+
+
+# ------------------------------------------------- HTTPS certificate of this server
+
+
+@router.get("/server-certificate")
+async def server_certificate(principal: CurrentPrincipal, settings: AppSettings) -> dict[str, Any]:
+    """The certificate the proxy serves now, and the Let's Encrypt renewals (Cloudflare)."""
+    view = await server_cert.check(settings)
+    view["severity"] = server_cert.severity(view)
+    return view
+
+
+class ServerCertRenewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # A new certificate even when the current one is far from its expiry (Let's Encrypt
+    # allows 5 identical certificates a week).
+    force: bool = False
+
+
+@router.post("/server-certificate/renew", status_code=status.HTTP_202_ACCEPTED)
+async def server_certificate_renew(
+    body: ServerCertRenewIn,
+    principal: Admin,
+    db: DbSession,
+    settings: AppSettings,
+    request: Request,
+) -> dict[str, Any]:
+    """Ask the acme service for a Let's Encrypt attempt now (within 30 seconds)."""
+    if server_cert.tls_mode(settings) != "cloudflare":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "automatic renewal needs Let's Encrypt through Cloudflare (install-server.sh "
+            "--cloudflare)",
+        )
+    if server_cert.pending_request(settings.acme_dir) is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "a renewal is already requested")
+    try:
+        ask = server_cert.request_renewal(
+            settings.acme_dir, principal.user.username, body.force, datetime.now(UTC)
+        )
+    except OSError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, f"cannot reach the acme service: {exc}"
+        ) from exc
+    await audit.record(
+        db,
+        action="server_certificate.renew_request",
+        outcome=Outcome.SUCCESS,
+        actor_id=str(principal.user.id),
+        actor_name=principal.user.username,
+        source_ip=client_ip(request),
+        target_type="settings",
+        target_id="server_certificate",
+        details={"force": body.force},
+    )
+    return ask

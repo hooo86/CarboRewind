@@ -20,6 +20,41 @@ export const resources = {
         noPackage: "aucun paquet proposé par le serveur",
         package: "Paquet proposé aux agents : {{version}}",
       },
+      serverCert: {
+        title: "Certificat HTTPS de CarboRewind",
+        mode: {
+          cloudflare:
+            "Let's Encrypt via Cloudflare (renouvellement automatique)",
+          local_ca: "Autorité de certification locale",
+          custom: "Certificat fourni à l'installation",
+        },
+        staging: "environnement de test Let's Encrypt",
+        issuer: "Émetteur",
+        names: "Noms",
+        expires: "Expire le",
+        daysLeft: "{{days}} jour(s)",
+        expired: "expiré",
+        unreachable: "Certificat illisible : {{error}}",
+        lastAttempt: "Dernière tentative",
+        attemptOk: "réussie",
+        attemptRenewed: "certificat renouvelé",
+        attemptFailed: "échec",
+        lastSuccess: "Dernier succès",
+        nextCheck: "Prochaine vérification",
+        output: "Sortie de certbot",
+        renew: "Renouveler maintenant",
+        force: "Forcer un nouveau certificat",
+        forceHint:
+          "Let's Encrypt limite à 5 certificats identiques par semaine. Sans forcer, le certificat n'est renouvelé qu'à 30 jours de son expiration.",
+        pending:
+          "Renouvellement demandé le {{date}} par {{by}} : en cours (moins d'une minute)…",
+        requested: "Renouvellement demandé.",
+        localHint:
+          "Les navigateurs doivent importer local-ca.crt. Pour un certificat reconnu partout et renouvelé tout seul : install-server.sh --cloudflare (voir la documentation, « Certificat HTTPS »).",
+        customHint:
+          "Le renouvellement de ce certificat est manuel : install-server.sh --tls-cert … --tls-key …, ou --cloudflare pour Let's Encrypt.",
+        alertAt: "Alerte à {{days}} jours de l'expiration (notifications).",
+      },
       formTabs: {
         previous: "Précédent",
         next: "Suivant",
@@ -1551,6 +1586,13 @@ export const resources = {
           certificate_expired: "Certificat TLS expiré",
           certificate_renewed: "Certificat TLS renouvelé",
           certificate_renew_failed: "Échec du renouvellement du certificat",
+          server_certificate_expiring:
+            "Certificat HTTPS de CarboRewind bientôt expiré",
+          server_certificate_expired: "Certificat HTTPS de CarboRewind expiré",
+          server_certificate_renewed:
+            "Certificat HTTPS de CarboRewind renouvelé (Let's Encrypt)",
+          server_certificate_renew_failed:
+            "Échec du renouvellement du certificat HTTPS de CarboRewind",
         },
         digestHour: "Heure du résumé",
         saved: "Paramètres enregistrés.",
@@ -2975,6 +3017,40 @@ export const resources = {
         updateFailed: "update failed",
         noPackage: "no package offered by the server",
         package: "Package offered to the agents: {{version}}",
+      },
+      serverCert: {
+        title: "CarboRewind HTTPS certificate",
+        mode: {
+          cloudflare: "Let's Encrypt through Cloudflare (automatic renewal)",
+          local_ca: "Local certificate authority",
+          custom: "Certificate given at installation",
+        },
+        staging: "Let's Encrypt test environment",
+        issuer: "Issuer",
+        names: "Names",
+        expires: "Expires on",
+        daysLeft: "{{days}} day(s)",
+        expired: "expired",
+        unreachable: "Certificate unreadable: {{error}}",
+        lastAttempt: "Last attempt",
+        attemptOk: "succeeded",
+        attemptRenewed: "certificate renewed",
+        attemptFailed: "failed",
+        lastSuccess: "Last success",
+        nextCheck: "Next check",
+        output: "certbot output",
+        renew: "Renew now",
+        force: "Force a new certificate",
+        forceHint:
+          "Let's Encrypt allows 5 identical certificates a week. Without forcing, the certificate is only renewed 30 days before it expires.",
+        pending:
+          "Renewal requested on {{date}} by {{by}}: in progress (less than a minute)…",
+        requested: "Renewal requested.",
+        localHint:
+          'Browsers must import local-ca.crt. For a certificate trusted everywhere and renewed by itself: install-server.sh --cloudflare (see the documentation, "HTTPS certificate").',
+        customHint:
+          "This certificate is renewed by hand: install-server.sh --tls-cert … --tls-key …, or --cloudflare for Let's Encrypt.",
+        alertAt: "Alert {{days}} days before expiry (notifications).",
       },
       formTabs: {
         previous: "Previous",
@@ -4483,6 +4559,12 @@ export const resources = {
           certificate_expired: "TLS certificate expired",
           certificate_renewed: "TLS certificate renewed",
           certificate_renew_failed: "Certificate renewal failed",
+          server_certificate_expiring: "CarboRewind HTTPS certificate expiring",
+          server_certificate_expired: "CarboRewind HTTPS certificate expired",
+          server_certificate_renewed:
+            "CarboRewind HTTPS certificate renewed (Let's Encrypt)",
+          server_certificate_renew_failed:
+            "CarboRewind HTTPS certificate renewal failed",
         },
         digestHour: "Digest hour",
         saved: "Settings saved.",

@@ -210,6 +210,66 @@ describe("dashboard", () => {
     );
   });
 
+  it("shows the HTTPS certificate of CarboRewind and asks for a renewal", async () => {
+    const calls = open(user("super_admin"), {
+      "GET /api/monitoring/server-certificate": {
+        mode: "cloudflare",
+        checked_at: "2026-12-13T10:00:00Z",
+        severity: "warning",
+        alert_days: 21,
+        error: null,
+        certificate: {
+          subject: "carborewind.lnhc.dz",
+          issuer: "E6",
+          issuer_org: "Let's Encrypt",
+          names: ["carborewind.lnhc.dz"],
+          not_before: "2026-10-01T00:00:00Z",
+          not_after: "2026-12-30T00:00:00Z",
+          days_left: 16.4,
+          serial: "abc",
+        },
+        acme: {
+          staging: false,
+          last_success: "2026-10-01T00:00:00Z",
+          next_check: "2026-12-13T22:00:00Z",
+          last_attempt: {
+            id: "a",
+            at: "2026-12-13T10:00:00Z",
+            reason: "auto",
+            ok: false,
+            renewed: false,
+            forced: false,
+            error: "certbot exited with 1",
+          },
+          output: "Error determining zone_id: 9109 Invalid access token",
+        },
+        renew_pending: null,
+      },
+      "POST /api/monitoring/server-certificate/renew": {
+        status: 202,
+        body: { at: "2026-12-13T10:01:00Z" },
+      },
+    });
+    const box = await screen.findByRole("region", {
+      name: "CarboRewind HTTPS certificate",
+    });
+    expect(box).toHaveTextContent("16 day(s)");
+    expect(box).toHaveTextContent("Let's Encrypt through Cloudflare");
+    expect(box).toHaveTextContent("carborewind.lnhc.dz");
+    expect(box).toHaveTextContent("certbot exited with 1");
+    expect(box).toHaveTextContent("Invalid access token");
+    fireEvent.click(within(box).getByLabelText("Force a new certificate"));
+    fireEvent.click(within(box).getByRole("button", { name: "Renew now" }));
+    await waitFor(() =>
+      expect(
+        calls.find(
+          (c) =>
+            c.method === "POST" && c.url.includes("server-certificate/renew"),
+        )?.body,
+      ).toEqual({ force: true }),
+    );
+  });
+
   it("warns when a server address is blacklisted", async () => {
     open(user("super_admin"), {
       "GET /api/dashboard": {

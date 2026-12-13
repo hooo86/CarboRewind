@@ -9759,6 +9759,18 @@
         "title": "ServerBackupResultIn",
         "type": "object"
       },
+      "ServerCertRenewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
+          }
+        },
+        "title": "ServerCertRenewIn",
+        "type": "object"
+      },
       "ServerLogOut": {
         "properties": {
           "available": {
@@ -14435,7 +14447,7 @@
   "info": {
     "description": "Hot, point-in-time backup and restore for Carbonio mail servers.",
     "title": "CarboRewind API",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -21942,6 +21954,74 @@
           }
         },
         "summary": "Run Restore Test",
+        "tags": [
+          "monitoring"
+        ]
+      }
+    },
+    "/api/monitoring/server-certificate": {
+      "get": {
+        "description": "The certificate the proxy serves now, and the Let's Encrypt renewals (Cloudflare).",
+        "operationId": "server_certificate_api_monitoring_server_certificate_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Server Certificate Api Monitoring Server Certificate Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Server Certificate",
+        "tags": [
+          "monitoring"
+        ]
+      }
+    },
+    "/api/monitoring/server-certificate/renew": {
+      "post": {
+        "description": "Ask the acme service for a Let's Encrypt attempt now (within 30 seconds).",
+        "operationId": "server_certificate_renew_api_monitoring_server_certificate_renew_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServerCertRenewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Server Certificate Renew Api Monitoring Server Certificate Renew Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Server Certificate Renew",
         "tags": [
           "monitoring"
         ]

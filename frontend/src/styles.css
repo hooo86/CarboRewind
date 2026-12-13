@@ -3952,6 +3952,44 @@ button.with-icon {
   color: var(--faint);
 }
 
+/* ---- dashboard: HTTPS certificate of the CarboRewind server */
+.server-cert {
+  margin-top: 1.5rem;
+}
+.server-cert h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.server-cert-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0;
+}
+.server-cert-facts dt {
+  color: var(--faint);
+}
+.server-cert-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.server-cert-output {
+  max-height: 16rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 0.78rem;
+}
+.server-cert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+}
+
 /* ---- dashboard: versions of CarboRewind and of the agents */
 .versions {
   margin-top: 1.5rem;

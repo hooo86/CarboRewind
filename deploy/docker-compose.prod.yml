@@ -48,6 +48,9 @@ services:
       # Agent package for Reconstruction (the page checks it is there).
       - ./agent-dist:/opt/carborewind/agent-dist:ro
       - ./carbonio:/opt/carborewind/carbonio:ro
+      # Let's Encrypt certificate: outcome of the renewals (read) and the « renew now »
+      # requests of the interface (requests/, writable).
+      - ./acme:/etc/carborewind-acme
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -69,6 +72,8 @@ services:
       - ./agent-dist:/opt/carborewind/agent-dist:ro
       - ./carbonio:/opt/carborewind/carbonio:ro
       - ./server-state:/etc/carborewind-server:ro
+      # Let's Encrypt certificate (acme service): outcome of the renewals, read-only.
+      - ./acme:/etc/carborewind-acme:ro
     depends_on:
       db: { condition: service_healthy }
       api: { condition: service_healthy }
@@ -80,8 +85,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
-    # egress: outbound SMTP for notifications, SSH to the new VM (Reconstruction).
-    networks: [backend, egress]
+    # egress: outbound SMTP for notifications, SSH to the new VM (Reconstruction);
+    # frontend: reads the HTTPS certificate served by the proxy (supervision).
+    networks: [backend, egress, frontend]
 
   frontend:
     build: ../frontend
@@ -100,8 +106,33 @@ services:
       - ./nginx/carborewind.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ./tls:/etc/nginx/tls:ro
       - pki:/pki:ro
+      # Reloads nginx when the certificate is renewed.
+      - ./nginx/40-carborewind-tls-reload.sh:/docker-entrypoint.d/40-carborewind-tls-reload.sh:ro
     depends_on: [api, frontend]
     networks: [frontend]
+
+  # Let's Encrypt certificate of the server through the Cloudflare DNS API (DNS-01: works
+  # even when the name resolves to a private address). Enabled by install-server.sh
+  # --cloudflare (COMPOSE_PROFILES=cloudflare in .env): issued, renewed 30 days before its
+  # expiry and copied into tls/, which nginx reloads. The API token stays in
+  # secrets/cloudflare.ini (root, 0600), never in .env nor in the server backup.
+  acme:
+    image: certbot/dns-cloudflare:v5.10.0
+    profiles: [cloudflare]
+    restart: unless-stopped
+    entrypoint: ["python3", "/opt/carborewind/acme.py"]
+    command: ["loop"]
+    environment:
+      SERVER_NAME: ${SERVER_NAME}
+      ACME_EMAIL: ${CARBOREWIND_ACME_EMAIL:-}
+      ACME_STAGING: ${CARBOREWIND_ACME_STAGING:-0}
+    volumes:
+      - ./certbot/acme.py:/opt/carborewind/acme.py:ro
+      - ./letsencrypt:/etc/letsencrypt
+      - ./secrets/cloudflare.ini:/secrets/cloudflare.ini:ro
+      - ./tls:/tls
+      - ./acme:/acme
+    networks: [egress]
 
 networks:
   backend:

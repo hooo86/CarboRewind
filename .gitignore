@@ -46,3 +46,7 @@ deploy/carbonio/*/carbonio_customLogo.sh
 deploy/agent-signing.key
 deploy/carbonio-ssh.key
 deploy/carbonio-ssh.key.pub
+
+# Let's Encrypt state of the server (install-server.sh --cloudflare) — never commit
+deploy/letsencrypt/
+deploy/acme/

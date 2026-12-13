@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from . import blacklist, monitoring
+from . import blacklist, monitoring, server_cert
 from .db.models import (
     Account,
     AccountStatus,
@@ -203,6 +203,14 @@ async def collect(db: AsyncSession) -> str:
                 (agent.cert_not_after - now).total_seconds(),
                 agent=agent.name,
             )
+    # HTTPS certificate of this server, as last checked by the scheduler (hourly).
+    served = (await server_cert.load(db)).get("certificate") or {}
+    if served.get("not_after"):
+        out.gauge(
+            "server_certificate_expiry_seconds",
+            "Seconds before the HTTPS certificate of the CarboRewind server expires",
+            (datetime.fromisoformat(served["not_after"]) - now).total_seconds(),
+        )
     hour = now.replace(minute=0, second=0, microsecond=0)
     sent, spam_in, spam_out = (
         await db.execute(

@@ -42,6 +42,7 @@ from . import (
     rebuild,
     restore_test,
     server_backup,
+    server_cert,
     standby,
     storage_settings,
 )
@@ -432,6 +433,11 @@ async def tick(db: AsyncSession, now: datetime, *, retention: bool = True) -> Ti
     except Exception as exc:  # DNS trouble must not stop the scheduler
         report.errors.append(f"blacklist check: {exc!r}")
     if retention:
+        try:  # HTTPS certificate of this server: expiry, Let's Encrypt renewals
+            async with db.begin_nested():
+                await server_cert.supervise(db, now)
+        except Exception as exc:
+            report.errors.append(f"server certificate check: {exc!r}")
         report.notifications_queued += await monitoring.periodic_alerts(db, now)
         await monitoring.prune(db, now)
         await mail_traffic.prune(db, now)

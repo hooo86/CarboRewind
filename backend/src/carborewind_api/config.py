@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -72,6 +72,16 @@ class Settings(BaseSettings):
     # Copy of the server's .env and tls/ directory (made by install-server.sh), put into the
     # encrypted server backup so that a new installation gets everything back.
     server_state_dir: Path = Path("/etc/carborewind-server")
+    # --- HTTPS certificate of this server (server_cert.py): the mode install-server.sh set
+    # up (cloudflare = Let's Encrypt by the acme service), where the proxy serves it, and the
+    # directory of the acme service (status of the renewals, « renew now » requests).
+    tls_mode: str = "local_ca"
+    server_name: str | None = Field(
+        default=None, validation_alias=AliasChoices("CARBOREWIND_SERVER_NAME", "SERVER_NAME")
+    )
+    tls_probe_host: str = "proxy"
+    tls_probe_port: int = Field(default=443, ge=1, le=65535)
+    acme_dir: Path = Path("/etc/carborewind-acme")
     agent_cert_days: int = Field(default=90, ge=1, le=825)
     agent_enrollment_minutes: int = Field(default=60, ge=5, le=7 * 24 * 60)
     # Headers set by the proxy after verifying the client certificate against our CA

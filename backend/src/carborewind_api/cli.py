@@ -404,6 +404,22 @@ def _org_units_update(
     return 1 if report.errors else 0
 
 
+async def tls_agents_ready() -> int:
+    """Exit 0 when every active agent trusts a Let's Encrypt certificate (1.1.0 or later):
+    install-server.sh checks it before switching the server to Cloudflare."""
+    from .server_cert import agents_not_ready
+
+    engine, factory = _sessionmaker()
+    try:
+        async with factory() as db:
+            late = await agents_not_ready(db)
+    finally:
+        await engine.dispose()
+    for name, version in late:
+        print(f"    agent {name}: version {version or 'unknown'} (1.1.0 or later needed)")
+    return 1 if late else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="carborewind-api")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -419,6 +435,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     sched.add_argument("--once", action="store_true", help="run a single tick and exit")
     sub.add_parser("audit-verify", help="recompute the audit hash chain (exit 1 if broken)")
     sub.add_parser("pki-init", help="create the agents' certificate authority")
+    sub.add_parser(
+        "tls-agents-ready",
+        help="exit 1 if an agent would not trust a Let's Encrypt certificate yet",
+    )
     agent = sub.add_parser("agent-create", help="register an agent, print its enrolment token")
     agent.add_argument("name")
     agent.add_argument("hostname")
@@ -471,6 +491,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "scheduler":
         return asyncio.run(run_scheduler(args.interval, args.once))
+    if args.command == "tls-agents-ready":
+        return asyncio.run(tls_agents_ready())
     if args.command == "audit-verify":
         return asyncio.run(audit_verify())
     if args.command == "server-restore":

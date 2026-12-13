@@ -1,0 +1,224 @@
+"""HTTPS certificate of the server: probe of the served certificate, acme service script."""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import json
+import socket
+import ssl
+import subprocess
+import threading
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
+
+from carborewind_api import server_cert
+from carborewind_api.config import Settings
+
+ACME_SCRIPT = Path(__file__).resolve().parents[2] / "deploy" / "certbot" / "acme.py"
+
+
+def make_cert(tmp_path: Path, name: str, days: int) -> tuple[Path, Path]:
+    key = ec.generate_private_key(ec.SECP256R1())
+    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
+    issuer = x509.Name(
+        [
+            x509.NameAttribute(NameOID.COMMON_NAME, "R11"),
+            x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Let's Encrypt"),
+        ]
+    )
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(subject)
+        .issuer_name(issuer)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=days))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
+        .sign(key, hashes.SHA256())
+    )
+    crt, pem = tmp_path / f"{name}.crt", tmp_path / f"{name}.key"
+    crt.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    pem.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    return crt, pem
+
+
+@pytest.fixture
+def tls_server(tmp_path: Path) -> Iterator[tuple[int, Path]]:
+    """A TLS server presenting a 10-day certificate for carborewind.test."""
+    crt, key = make_cert(tmp_path, "carborewind.test", 10)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(crt, key)
+    listener = socket.create_server(("127.0.0.1", 0))
+    listener.settimeout(0.2)
+    stop = threading.Event()
+
+    def serve() -> None:
+        while not stop.is_set():
+            try:
+                conn, _ = listener.accept()
+            except TimeoutError:
+                continue
+            try:
+                with context.wrap_socket(conn, server_side=True):
+                    pass
+            except (OSError, ssl.SSLError):
+                pass
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    yield listener.getsockname()[1], crt
+    stop.set()
+    thread.join(2)
+    listener.close()
+
+
+def settings_for(port: int, acme_dir: Path, mode: str = "cloudflare") -> Settings:
+    return Settings(  # type: ignore[call-arg]
+        environment="test",
+        tls_mode=mode,
+        tls_probe_host="127.0.0.1",
+        tls_probe_port=port,
+        SERVER_NAME="carborewind.test",
+        acme_dir=acme_dir,
+    )
+
+
+def test_check_reads_the_served_certificate_and_the_renewals(
+    tls_server: tuple[int, Path], tmp_path: Path
+) -> None:
+    port, _ = tls_server
+    acme = tmp_path / "acme"
+    (acme / "requests").mkdir(parents=True)
+    attempt = {"id": "a" * 32, "at": "2026-12-13T10:00:00+00:00", "ok": False, "renewed": False}
+    (acme / "status.json").write_text(
+        json.dumps(
+            {
+                "last_attempt": {**attempt, "error": "certbot exited with 1", "output": "x" * 4000},
+                "last_success": "2026-11-01T10:00:00+00:00",
+                "next_check": "2026-12-13T22:00:00+00:00",
+            }
+        )
+    )
+    view = asyncio.run(server_cert.check(settings_for(port, acme)))
+    cert = view["certificate"]
+    assert view["error"] is None and view["mode"] == "cloudflare"
+    assert cert["names"] == ["carborewind.test"] and cert["issuer_org"] == "Let's Encrypt"
+    assert 9 < cert["days_left"] <= 10
+    assert view["acme"]["last_attempt"]["error"] == "certbot exited with 1"
+    assert len(view["acme"]["output"]) == 1500
+    assert server_cert.severity(view) == "warning"  # 10 days left, and the last attempt failed
+    assert view["renew_pending"] is None
+    asked = server_cert.request_renewal(acme, "admin", True, datetime.now(UTC))
+    assert server_cert.pending_request(acme) == asked
+
+
+def test_check_without_proxy_and_outside_cloudflare(tmp_path: Path) -> None:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]  # closed again: nothing listens there
+    view = asyncio.run(server_cert.check(settings_for(port, tmp_path, mode="local_ca")))
+    assert view["certificate"] is None and view["error"]
+    assert view["acme"] is None and view["alert_days"] == 30
+    assert server_cert.severity(view) == "error"
+    assert server_cert.tls_mode(settings_for(port, tmp_path, mode="bogus")) == "local_ca"
+
+
+def test_agents_release_parsing() -> None:
+    assert server_cert._release("1.1.0+202612131030.abc1234") == (1, 1, 0)
+    assert server_cert._release("1.0.0") == (1, 0, 0)
+    assert server_cert._release("0.1.0~dev5+abc") is None
+    assert server_cert._release(None) is None
+
+
+# ---------------------------------------------------------------- acme service script
+
+
+@pytest.fixture
+def acme() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("carborewind_acme_script", ACME_SCRIPT)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_certbot_arguments_are_validated(acme: ModuleType) -> None:
+    args = acme.certbot_args("carborewind.lnhc.dz", "admin@lnhc.dz", False, False)
+    assert args[:2] == ["certbot", "certonly"]
+    assert "--dns-cloudflare" in args and "--keep-until-expiring" in args
+    assert args[args.index("-d") + 1] == "carborewind.lnhc.dz"
+    assert args[args.index("--email") + 1] == "admin@lnhc.dz"
+    anonymous = acme.certbot_args("carborewind.lnhc.dz", "", True, True)
+    assert "--register-unsafely-without-email" in anonymous
+    assert "--staging" in anonymous and "--force-renewal" in anonymous
+    with pytest.raises(ValueError):
+        acme.certbot_args("x; reboot", "", False, False)
+    with pytest.raises(ValueError):
+        acme.certbot_args("carborewind.lnhc.dz", "a@b.c --dry-run", False, False)
+
+
+def test_attempt_installs_the_certificate_and_records_it(
+    acme: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live, tls, state = tmp_path / "live", tmp_path / "tls", tmp_path / "acme"
+    for d in (live, tls, state):
+        d.mkdir()
+    crt, key = make_cert(tmp_path, "carborewind.test", 90)
+    monkeypatch.setattr(acme, "LIVE", live)
+    monkeypatch.setattr(acme, "TLS", tls)
+    monkeypatch.setattr(acme, "STATUS", state / "status.json")
+    monkeypatch.setenv("SERVER_NAME", "carborewind.test")
+    monkeypatch.setenv("ACME_EMAIL", "")
+    calls: list[list[str]] = []
+
+    def certbot(args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        (live / "fullchain.pem").write_bytes(crt.read_bytes())
+        (live / "privkey.pem").write_bytes(key.read_bytes())
+        return subprocess.CompletedProcess(args, 0, "ok", "")
+
+    assert acme.attempt(run=certbot) is True
+    assert (tls / "server.crt").read_bytes() == crt.read_bytes()
+    assert (tls / "server.key").stat().st_mode & 0o777 == 0o600
+    status = json.loads((state / "status.json").read_text())
+    assert status["last_attempt"]["renewed"] is True and status["last_success"]
+    # Same certificate again: nothing to install.
+    assert acme.attempt(run=certbot) is True
+    status = json.loads((state / "status.json").read_text())
+    assert status["last_attempt"]["ok"] is True and status["last_attempt"]["renewed"] is False
+
+    def failing(args: list[str], **_: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 1, "", "Error: Cloudflare 403 Invalid token")
+
+    assert acme.attempt(force=True, reason="manual", run=failing) is False
+    status = json.loads((state / "status.json").read_text())
+    assert status["last_attempt"]["error"] == "certbot exited with 1"
+    assert "Invalid token" in status["last_attempt"]["output"]
+    assert status["last_success"]  # the previous success is kept
+    assert len(calls) == 2
+
+
+def test_renewal_request_is_taken_once(acme: ModuleType, tmp_path: Path) -> None:
+    path = tmp_path / "renew.json"
+    assert acme.take_request(path) is None
+    path.write_text(json.dumps({"force": True}))
+    assert acme.take_request(path) == {"force": True}
+    assert not path.exists()

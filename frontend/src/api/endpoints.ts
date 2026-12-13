@@ -1,5 +1,6 @@
 import { downloadFile, request } from "./client";
 import type {
+  ServerCertificate,
   Mailbox,
   MailboxInput,
   MailboxUpdate,
@@ -523,6 +524,16 @@ export const api = {
   mailQueue: () => request<MailQueueAgent[]>("GET", "/api/monitoring/queue"),
   mailTest: (agent_id: string) =>
     request<{ id: string }>("POST", "/api/monitoring/mail-test", { agent_id }),
+  serverCertificate: () =>
+    request<ServerCertificate>("GET", "/api/monitoring/server-certificate"),
+  renewServerCertificate: (force: boolean) =>
+    request<{ at: string }>(
+      "POST",
+      "/api/monitoring/server-certificate/renew",
+      {
+        force,
+      },
+    ),
   certRenew: (agent_id: string) =>
     request<{ id: string }>("POST", "/api/monitoring/cert-renew", { agent_id }),
   pauseAutostart: (minutes: number) =>

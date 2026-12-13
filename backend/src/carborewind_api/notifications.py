@@ -83,6 +83,10 @@ EVENTS = (
     "certificate_expired",
     "certificate_renewed",
     "certificate_renew_failed",
+    "server_certificate_expiring",
+    "server_certificate_expired",
+    "server_certificate_renewed",
+    "server_certificate_renew_failed",
     "carbonio_upgrade_done",
     "carbonio_upgrade_failed",
 )
@@ -112,6 +116,9 @@ URGENT_EVENTS = {
     "certificate_expiring",
     "certificate_expired",
     "certificate_renew_failed",
+    "server_certificate_expiring",
+    "server_certificate_expired",
+    "server_certificate_renew_failed",
 }
 TELEGRAM_KEY = "telegram"
 TELEGRAM_API = "https://api.telegram.org"
@@ -464,6 +471,44 @@ TEXTS: dict[str, dict[str, str]] = {
             "{error}\n\nVérifiez que le port 80 de {name} est joignable depuis Internet "
             "(validation Let's Encrypt).\n"
         ),
+        "server_certificate_expiring": (
+            "[CarboRewind] Certificat HTTPS de CarboRewind ({name}) : expire dans {days} jour(s)"
+        ),
+        "server_certificate_expiring_body": (
+            "Le certificat HTTPS du serveur CarboRewind ({name}) expire le {not_after} "
+            "({days} jour(s)).\n{mode}\nCette alerte est répétée chaque jour.\n"
+        ),
+        "server_certificate_expired": "[CarboRewind] Certificat HTTPS de CarboRewind EXPIRÉ",
+        "server_certificate_expired_body": (
+            "Le certificat HTTPS du serveur CarboRewind ({name}) a expiré le {not_after} : les "
+            "navigateurs et les agents refusent la connexion.\n{mode}\n"
+        ),
+        "mode.tls_cloudflare": (
+            "Let's Encrypt (Cloudflare) : le renouvellement automatique échoue, voir Tableau de "
+            "bord → Certificat HTTPS, ou : docker compose -f docker-compose.prod.yml logs acme"
+        ),
+        "mode.tls_local_ca": (
+            "Certificat de l'autorité locale : relancez install-server.sh avec --local-ca, ou "
+            "passez à Let's Encrypt avec --cloudflare (docs/https.md)."
+        ),
+        "mode.tls_custom": (
+            "Certificat fourni (--tls-cert) : installez le nouveau avec install-server.sh "
+            "--tls-cert … --tls-key …, ou passez à Let's Encrypt avec --cloudflare."
+        ),
+        "server_certificate_renewed": "[CarboRewind] Certificat HTTPS de CarboRewind renouvelé",
+        "server_certificate_renewed_body": (
+            "Le certificat Let's Encrypt du serveur CarboRewind ({name}) a été renouvelé : "
+            "valable jusqu'au {not_after}. nginx le recharge de lui-même.\n"
+        ),
+        "server_certificate_renew_failed": (
+            "[CarboRewind] Échec du renouvellement du certificat HTTPS de CarboRewind"
+        ),
+        "server_certificate_renew_failed_body": (
+            "Le renouvellement Let's Encrypt du certificat de {name} (défi DNS Cloudflare) a "
+            "échoué :\n\n{error}\n\nVérifiez le jeton d'API Cloudflare (droit Zone → DNS → "
+            "Modifier sur la zone) : install-server.sh --cloudflare-new-token. Une nouvelle "
+            "tentative a lieu toutes les 12 heures.\n"
+        ),
         "mail_queue": "[CarboRewind] File d'attente mail : {count} message(s)",
         "mail_queue_body": (
             "La file d'attente du MTA ({agent}) contient {count} message(s) (seuil : {limit}) : "
@@ -701,6 +746,44 @@ TEXTS: dict[str, dict[str, str]] = {
             "The renewal of the certificate of {name} (server of agent {agent}) failed:\n\n"
             "{error}\n\nCheck that port 80 of {name} is reachable from the Internet "
             "(Let's Encrypt validation).\n"
+        ),
+        "server_certificate_expiring": (
+            "[CarboRewind] HTTPS certificate of CarboRewind ({name}): expires in {days} day(s)"
+        ),
+        "server_certificate_expiring_body": (
+            "The HTTPS certificate of the CarboRewind server ({name}) expires on {not_after} "
+            "({days} day(s)).\n{mode}\nThis alert is repeated every day.\n"
+        ),
+        "server_certificate_expired": "[CarboRewind] HTTPS certificate of CarboRewind EXPIRED",
+        "server_certificate_expired_body": (
+            "The HTTPS certificate of the CarboRewind server ({name}) expired on {not_after}: "
+            "browsers and agents refuse the connection.\n{mode}\n"
+        ),
+        "mode.tls_cloudflare": (
+            "Let's Encrypt (Cloudflare): the automatic renewal fails, see Dashboard → HTTPS "
+            "certificate, or: docker compose -f docker-compose.prod.yml logs acme"
+        ),
+        "mode.tls_local_ca": (
+            "Certificate of the local authority: run install-server.sh again with --local-ca, "
+            "or switch to Let's Encrypt with --cloudflare (docs/https.md)."
+        ),
+        "mode.tls_custom": (
+            "Certificate given with --tls-cert: install the new one with install-server.sh "
+            "--tls-cert … --tls-key …, or switch to Let's Encrypt with --cloudflare."
+        ),
+        "server_certificate_renewed": "[CarboRewind] HTTPS certificate of CarboRewind renewed",
+        "server_certificate_renewed_body": (
+            "The Let's Encrypt certificate of the CarboRewind server ({name}) was renewed: "
+            "valid until {not_after}. nginx reloads it by itself.\n"
+        ),
+        "server_certificate_renew_failed": (
+            "[CarboRewind] Renewal of the CarboRewind HTTPS certificate failed"
+        ),
+        "server_certificate_renew_failed_body": (
+            "The Let's Encrypt renewal of the certificate of {name} (Cloudflare DNS challenge) "
+            "failed:\n\n{error}\n\nCheck the Cloudflare API token (permission Zone → DNS → "
+            "Edit on the zone): install-server.sh --cloudflare-new-token. Another attempt is "
+            "made every 12 hours.\n"
         ),
         "mail_queue": "[CarboRewind] Mail queue: {count} message(s)",
         "mail_queue_body": (

@@ -157,6 +157,10 @@ d'administration (Windows : `certutil -addstore -user Root local-ca.crt`). Une i
 ancienne, au certificat auto-signé, passe à ce modèle avec `install-server.sh --local-ca` ; recopiez
 ensuite `server.crt` vers `/etc/carborewind/api-ca.crt` sur Carbonio.
 
+Pour un certificat **Let's Encrypt** reconnu partout, sans import dans les postes, renouvelé et
+supervisé automatiquement, utilisez `--cloudflare` (validation par le DNS de Cloudflare, voir
+[Certificat HTTPS](https.md)).
+
 Si le certificat de Carbonio est auto-signé, renseignez `CARBOREWIND_AGENT_CARBONIO_CA_FILE`. La
 vérification TLS n'est jamais désactivée.
 

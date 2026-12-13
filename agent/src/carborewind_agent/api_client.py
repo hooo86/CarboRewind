@@ -30,10 +30,15 @@ class ApiError(Exception):
 
 
 def tls_context(server_ca: Path | None, client: tuple[Path, Path] | None = None) -> ssl.SSLContext:
-    """TLS context verifying the API (``server_ca`` or system CAs), with the agent's client
-    certificate when given. Built explicitly: httpx ignores ``cert=`` combined with a
+    """TLS context verifying the API, with the agent's client certificate when given.
+
+    Trusts the system CAs *and* ``server_ca`` (the local CA given at enrolment): the server
+    can switch from its local CA to Let's Encrypt (install-server.sh --cloudflare) without
+    reconfiguring the agents. Built explicitly: httpx ignores ``cert=`` combined with a
     CA-file ``verify`` in recent versions, which silently dropped the client certificate."""
-    context = ssl.create_default_context(cafile=str(server_ca) if server_ca else None)
+    context = ssl.create_default_context()
+    if server_ca is not None:
+        context.load_verify_locations(cafile=str(server_ca))
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     if client is not None:
         context.load_cert_chain(certfile=str(client[0]), keyfile=str(client[1]))

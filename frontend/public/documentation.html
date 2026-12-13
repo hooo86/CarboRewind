@@ -47,7 +47,7 @@ blockquote{margin:12px 0;padding:4px 14px;border-left:4px solid var(--accent);co
 <li><span class="toc-chapter">Sauvegarde et restauration</span><ul><li><a href="#scheduling">Planification, rétention et purge</a></li><li><a href="#backup-engine">Moteur de sauvegarde</a></li><li><a href="#restore">Restauration</a></li><li><a href="#server-backup">Sauvegarde et restauration du serveur CarboRewind</a></li><li><a href="#standby">Serveur de secours (reprise rapide après sinistre)</a></li><li><a href="#rebuild">Reconstruction du serveur Carbonio (menu Reconstruction)</a></li></ul></li>
 <li><span class="toc-chapter">Archives et migrations</span><ul><li><a href="#archives">Archivage</a></li><li><a href="#migrations">Migrations IMAP vers Carbonio</a></li></ul></li>
 <li><span class="toc-chapter">Supervision et sécurité</span><ul><li><a href="#monitoring">Supervision</a></li><li><a href="#notifications">Notifications par e-mail</a></li><li><a href="#mail-traffic">Trafic mail : limites d'envoi, spams</a></li><li><a href="#security-logins">Connexions échouées, IP bloquées et origine du spam</a></li><li><a href="#logs">Journaux dans l'interface</a></li><li><a href="#audit">Journal d'audit</a></li></ul></li>
-<li><span class="toc-chapter">Exploitation de Carbonio</span><ul><li><a href="#carbonio-update">Mise à jour de Carbonio CE (serveur mail.lnhc.dz)</a></li><li><a href="#versions">Versions</a></li></ul></li>
+<li><span class="toc-chapter">Exploitation de Carbonio</span><ul><li><a href="#carbonio-update">Mise à jour de Carbonio CE (serveur mail.lnhc.dz)</a></li><li><a href="#versions">Versions</a></li><li><a href="#https">Certificat HTTPS de CarboRewind (Let's Encrypt via Cloudflare)</a></li></ul></li>
 <li><span class="toc-chapter">Utilisateurs et droits</span><ul><li><a href="#rbac">Rôles et permissions (RBAC)</a></li><li><a href="#authentication">Authentification</a></li></ul></li>
 <li><span class="toc-chapter">Référence technique</span><ul><li><a href="#carbonio-integration">Intégration Carbonio</a></li><li><a href="#agent-protocol">Protocole agent ↔ API</a></li><li><a href="#data-model">Modèle de données</a></li><li><a href="#roadmap">Feuille de route</a></li></ul></li>
 </ul>
@@ -192,6 +192,9 @@ importez <code>/opt/carborewind/deploy/tls/local-ca.crt</code> dans les racines 
 d&#39;administration (Windows : <code>certutil -addstore -user Root local-ca.crt</code>). Une installation plus
 ancienne, au certificat auto-signé, passe à ce modèle avec <code>install-server.sh --local-ca</code> ; recopiez
 ensuite <code>server.crt</code> vers <code>/etc/carborewind/api-ca.crt</code> sur Carbonio.</p>
+<p>Pour un certificat <strong>Let&#39;s Encrypt</strong> reconnu partout, sans import dans les postes, renouvelé et
+supervisé automatiquement, utilisez <code>--cloudflare</code> (validation par le DNS de Cloudflare, voir
+<a href="#https">Certificat HTTPS</a>).</p>
 <p>Si le certificat de Carbonio est auto-signé, renseignez <code>CARBOREWIND_AGENT_CARBONIO_CA_FILE</code>. La
 vérification TLS n&#39;est jamais désactivée.</p>
 <h4 id="install--4-2-depot-de-sauvegarde-et-cle-de-chiffrement">4.2 Dépôt de sauvegarde et clé de chiffrement</h4>
@@ -4070,6 +4073,151 @@ date d&#39;installation) et, pour les super-administrateurs, chaque agent :<ul>
 <li>API : <code>GET /api/dashboard</code> (<code>server_version</code>, <code>agent_package</code>, <code>agent_versions</code>),
 <code>GET /healthz</code> (<code>version</code>).</li>
 </ul>
+</article>
+<article class="doc-page" id="page-https">
+<h2 id="https">Certificat HTTPS de CarboRewind (Let&#39;s Encrypt via Cloudflare)</h2>
+<p>Le serveur CarboRewind peut obtenir un certificat <strong>Let&#39;s Encrypt</strong>, reconnu par tous les
+navigateurs, <strong>renouvelé automatiquement</strong> et <strong>supervisé</strong>. La validation passe par le <strong>DNS de
+Cloudflare</strong> (défi DNS-01) : rien n&#39;a besoin d&#39;être ouvert depuis Internet, et le nom
+(<code>carborewind.lnhc.dz</code>) peut pointer vers une adresse privée (192.168.x.x).</p>
+<p>Les trois modes possibles sont les suivants.</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Option de <code>install-server.sh</code></th>
+<th>Renouvellement</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Let&#39;s Encrypt via Cloudflare</td>
+<td><code>--cloudflare</code></td>
+<td>automatique, 30 jours avant l&#39;expiration</td>
+</tr>
+<tr>
+<td>Autorité locale (par défaut)</td>
+<td><code>--local-ca</code></td>
+<td>manuel : relancer avec <code>--local-ca</code> (tous les 825 jours)</td>
+</tr>
+<tr>
+<td>Certificat fourni</td>
+<td><code>--tls-cert … --tls-key …</code></td>
+<td>manuel</td>
+</tr>
+</tbody></table>
+<p>Le mode choisi est conservé : les mises à jour suivantes (<code>install-server.sh</code> sans option TLS) le
+gardent.</p>
+<h3 id="https--1-creer-le-jeton-d-39-api-cloudflare">1. Créer le jeton d&#39;API Cloudflare</h3>
+<p>Dans le tableau de bord Cloudflare : <strong>My Profile → API Tokens → Create Token</strong>, puis le modèle
+<strong>Edit zone DNS</strong>.</p>
+<ul>
+<li><strong>Permissions</strong> : <code>Zone</code> → <code>DNS</code> → <code>Edit</code>.</li>
+<li><strong>Zone Resources</strong> : <code>Include</code> → <code>Specific zone</code> → la zone du nom du serveur (<code>lnhc.dz</code>).</li>
+<li>Facultatif : <strong>Client IP Address Filtering</strong>, limité à l&#39;adresse publique de sortie du serveur.</li>
+</ul>
+<p>Copiez le jeton affiché, une seule fois. Il ne donne accès qu&#39;aux enregistrements DNS de cette zone.</p>
+<blockquote>
+<p>Le jeton ne se colle <strong>jamais</strong> dans un ticket, un chat ou un dépôt Git. <code>install-server.sh</code> le
+demande sans l&#39;afficher et l&#39;enregistre dans <code>/opt/carborewind/deploy/secrets/cloudflare.ini</code>
+(root, mode 0600). Il ne va ni dans <code>.env</code>, ni dans la sauvegarde du serveur.</p>
+</blockquote>
+<h3 id="https--2-mettre-les-agents-a-jour-d-39-abord">2. Mettre les agents à jour d&#39;abord</h3>
+<p>Avant la version 1.1.0, un agent ne fait confiance qu&#39;à l&#39;autorité locale reçue à l&#39;enrôlement. Il
+perdrait le serveur dès le passage à Let&#39;s Encrypt, et ne pourrait même plus télécharger la mise à
+jour qui corrige cela.</p>
+<ol>
+<li>Mettez le serveur à jour normalement (sans <code>--cloudflare</code>).</li>
+<li>Attendez que le <strong>tableau de bord → Versions</strong> montre chaque agent en 1.1.0 ou plus. La mise à
+jour est automatique, dans les dix minutes où l&#39;agent n&#39;a pas de tâche en cours.</li>
+</ol>
+<p><code>install-server.sh --cloudflare</code> vérifie lui-même cette condition. S&#39;il reste un agent trop ancien, il
+le nomme et garde le certificat actuel. <code>--force-cloudflare</code> passe outre ; l&#39;agent concerné devra
+alors être réinstallé à la main.</p>
+<h3 id="https--3-activer-let-39-s-encrypt">3. Activer Let&#39;s Encrypt</h3>
+<pre><code class="language-bash">cd ~/carborewind-m4 &amp;&amp; git pull &amp;&amp; ./deploy/install-server.sh --server-name carborewind.lnhc.dz --cloudflare --acme-email admin@lnhc.dz 2&gt;&amp;1 | tee /root/install.log
+</code></pre>
+<ul>
+<li>Le jeton est demandé au clavier, sans être affiché. On peut aussi le fournir par la variable
+d&#39;environnement <code>CLOUDFLARE_API_TOKEN</code>.</li>
+<li><code>--acme-email</code> est facultatif : Let&#39;s Encrypt y envoie ses avis.</li>
+<li>Le certificat est demandé immédiatement, et la sortie de certbot s&#39;affiche. Une validation DNS
+prend environ une minute.</li>
+<li>En cas d&#39;échec, HTTPS garde le certificat précédent, et le service retente toutes les 12 heures.</li>
+<li><code>--acme-staging</code> utilise l&#39;environnement de test de Let&#39;s Encrypt, pour un essai sans quota : le
+certificat obtenu n&#39;est pas reconnu par les navigateurs.</li>
+</ul>
+<p>Une fois le certificat en place, plus besoin d&#39;importer <code>local-ca.crt</code> dans les postes.</p>
+<h3 id="https--renouvellement-automatique">Renouvellement automatique</h3>
+<p>Le conteneur <code>acme</code> (image <code>certbot/dns-cloudflare</code>) fait le travail suivant :</p>
+<ul>
+<li>il vérifie le certificat toutes les 12 heures, et le renouvelle quand il lui reste moins de
+30 jours ;</li>
+<li>il copie le nouveau certificat dans <code>deploy/tls/</code> ;</li>
+<li>nginx détecte le changement en moins d&#39;une minute, contrôle sa configuration, puis se recharge,
+sans coupure ;</li>
+<li>le compte Let&#39;s Encrypt et l&#39;historique sont gardés dans <code>deploy/letsencrypt/</code>, conservé d&#39;une
+mise à jour à l&#39;autre.</li>
+</ul>
+<p>Le bouton <strong>Renouveler maintenant</strong> du tableau de bord (administrateurs) demande une tentative
+immédiate, qui démarre dans les 30 secondes. Avec <strong>Forcer un nouveau certificat</strong>, un nouveau
+certificat est émis même si l&#39;actuel est encore loin de son expiration. Let&#39;s Encrypt limite ces
+certificats identiques à 5 par semaine.</p>
+<h3 id="https--supervision">Supervision</h3>
+<ul>
+<li><strong>Tableau de bord → Certificat HTTPS de CarboRewind</strong> affiche :<ul>
+<li>le certificat réellement servi par nginx (noms, émetteur, date d&#39;expiration, jours restants) ;</li>
+<li>la dernière tentative, avec la sortie de certbot en cas d&#39;échec ;</li>
+<li>la date de la prochaine vérification.</li>
+</ul>
+</li>
+<li><strong>Notifications</strong> (Paramètres → Notifications, courriel et Telegram) :<ul>
+<li><strong>Échec du renouvellement</strong>, une fois par tentative ;</li>
+<li><strong>Certificat renouvelé</strong> ;</li>
+<li><strong>Bientôt expiré</strong>, chaque jour : à 21 jours de l&#39;expiration en mode Let&#39;s Encrypt (ce qui
+signifie que les renouvellements échouent depuis 9 jours), à 30 jours dans les autres modes ;</li>
+<li><strong>Expiré</strong>.</li>
+</ul>
+</li>
+<li><strong>Prometheus</strong> : la métrique <code>carborewind_server_certificate_expiry_seconds</code> déclenche l&#39;alerte
+<code>CarboRewindServerCertificateExpiring</code> (voir <code>deploy/monitoring/carborewind-alerts.yml</code>).</li>
+</ul>
+<h3 id="https--depannage">Dépannage</h3>
+<p>Pour voir les tentatives et la sortie de certbot :</p>
+<pre><code class="language-bash">cd /opt/carborewind/deploy &amp;&amp; docker compose -f docker-compose.prod.yml logs --tail 100 acme
+</code></pre>
+<p>Pour remplacer un jeton expiré ou révoqué (il est redemandé) :</p>
+<pre><code class="language-bash">cd ~/carborewind-m4 &amp;&amp; ./deploy/install-server.sh --server-name carborewind.lnhc.dz --cloudflare-new-token 2&gt;&amp;1 | tee /root/install.log
+</code></pre>
+<p>Pour revenir à l&#39;autorité locale (le service <code>acme</code> est arrêté) :</p>
+<pre><code class="language-bash">cd ~/carborewind-m4 &amp;&amp; ./deploy/install-server.sh --server-name carborewind.lnhc.dz --local-ca 2&gt;&amp;1 | tee /root/install.log
+</code></pre>
+<p>Messages fréquents de certbot :</p>
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Cause</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Invalid access token</code>, <code>Authentication error</code></td>
+<td>jeton erroné, expiré ou révoqué : <code>--cloudflare-new-token</code></td>
+</tr>
+<tr>
+<td><code>Could not find zone</code> / <code>zone_id</code></td>
+<td>le jeton ne couvre pas la zone du nom du serveur</td>
+</tr>
+<tr>
+<td><code>too many certificates already issued</code></td>
+<td>quota de Let&#39;s Encrypt atteint (forçages répétés) : attendre une semaine</td>
+</tr>
+<tr>
+<td><code>Incorrect TXT record</code></td>
+<td>propagation DNS lente : la tentative suivante passe en général</td>
+</tr>
+</tbody></table>
+<p>Après une <strong>restauration</strong> du serveur (<code>--restore</code>), le mode Let&#39;s Encrypt est repris. Le jeton,
+absent de la sauvegarde, est redemandé.</p>
 </article></section>
 <section class="chapter" id="chapitre-7"><h1>Utilisateurs et droits</h1>
 <article class="doc-page" id="page-rbac">

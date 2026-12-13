@@ -4,10 +4,15 @@
 #   sudo ./deploy/install-server.sh --server-name carborewind.example.org \
 #        [--tls-cert fullchain.pem --tls-key privkey.pem] [--install-dir /opt/carborewind]
 #        [--local-ca] [--restore carborewind-<date>.crsb]
+#        [--cloudflare [--acme-email admin@example.org] [--cloudflare-new-token]]
 #
 # Without --tls-cert, a local certificate authority (tls/local-ca.crt, to import into the
 # browsers' trusted roots) signs the HTTPS certificate. --local-ca re-issues it that way
 # (e.g. to replace an older self-signed certificate that browsers refuse).
+# --cloudflare: Let's Encrypt certificate through the Cloudflare DNS API (DNS-01 challenge,
+# works with a private address), renewed automatically and supervised (docs/https.md). The
+# API token (Zone → DNS → Edit) is asked once, or read from CLOUDFLARE_API_TOKEN, and kept
+# in secrets/cloudflare.ini (0600); --cloudflare-new-token replaces it. Kept on later runs.
 #
 # --restore rebuilds the server from an encrypted server backup (Paramètres → Sauvegarde du
 # serveur): database, .env, tls/ and the agents' CA come back, so the agents reconnect by
@@ -23,6 +28,12 @@ TLS_CERT=""
 TLS_KEY=""
 LOCAL_CA=0
 RESTORE=""
+CLOUDFLARE=0
+CF_NEW_TOKEN=0
+FORCE_CLOUDFLARE=0
+ACME_EMAIL=""
+ACME_EMAIL_SET=0
+ACME_STAGING=0
 
 die() { echo "error: $*" >&2; exit 1; }
 say() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -35,7 +46,12 @@ while [ $# -gt 0 ]; do
         --install-dir) INSTALL_DIR="${2:-}"; shift 2 ;;
         --local-ca) LOCAL_CA=1; shift ;;
         --restore) RESTORE="${2:-}"; shift 2 ;;
-        -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+        --cloudflare) CLOUDFLARE=1; shift ;;
+        --cloudflare-new-token) CLOUDFLARE=1; CF_NEW_TOKEN=1; shift ;;
+        --acme-email) ACME_EMAIL="${2:-}"; ACME_EMAIL_SET=1; shift 2 ;;
+        --acme-staging) ACME_STAGING=1; shift ;;
+        --force-cloudflare) CLOUDFLARE=1; FORCE_CLOUDFLARE=1; shift ;;
+        -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
         *) die "unknown option $1" ;;
     esac
 done
@@ -45,6 +61,13 @@ done
     || die "--server-name must be a DNS name, e.g. carborewind.example.org"
 if [ -n "$TLS_CERT$TLS_KEY" ]; then
     [ -r "$TLS_CERT" ] && [ -r "$TLS_KEY" ] || die "--tls-cert and --tls-key must both be readable files"
+fi
+if [ "$CLOUDFLARE" = 1 ] && { [ -n "$TLS_CERT" ] || [ "$LOCAL_CA" = 1 ]; }; then
+    die "--cloudflare cannot be combined with --tls-cert or --local-ca"
+fi
+if [ -n "$ACME_EMAIL" ] \
+        && ! [[ "$ACME_EMAIL" =~ ^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$ ]]; then
+    die "--acme-email must be an e-mail address"
 fi
 command -v docker >/dev/null || die "Docker is required (https://docs.docker.com/engine/install/)"
 docker compose version >/dev/null 2>&1 || die "Docker Compose v2 plugin is required"
@@ -68,7 +91,8 @@ if [ "$SRC" != "$(cd "$INSTALL_DIR" && pwd)" ]; then
         cp -a "$SRC/$part" "$INSTALL_DIR/$part.new"
         # Keep the generated secrets and TLS files of a previous installation.
         if [ "$part" = deploy ] && [ -d "$INSTALL_DIR/deploy" ]; then
-            for keep in .env tls agent-dist agent-signing.key carbonio-ssh.key carbonio-ssh.key.pub; do
+            for keep in .env tls agent-dist agent-signing.key carbonio-ssh.key carbonio-ssh.key.pub \
+                    secrets letsencrypt acme; do
                 [ -e "$INSTALL_DIR/deploy/$keep" ] && cp -a "$INSTALL_DIR/deploy/$keep" "$INSTALL_DIR/deploy.new/"
             done
         fi
@@ -138,6 +162,25 @@ if ! grep -q '^CARBOREWIND_METRICS_TOKEN=' .env; then
 fi
 chmod 600 .env
 
+# .env helpers (values are validated before: no shell nor sed metacharacters).
+env_get() { sed -n "s/^$1=//p" .env | tail -1; }
+env_set() {
+    if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >> .env; fi
+}
+# HTTPS certificate mode: cloudflare (Let's Encrypt), local_ca or custom (--tls-cert).
+PREV_MODE="$(env_get CARBOREWIND_TLS_MODE)"
+if [ -n "$TLS_CERT" ]; then TLS_MODE=custom
+elif [ "$LOCAL_CA" = 1 ]; then TLS_MODE=local_ca
+elif [ "$CLOUDFLARE" = 1 ]; then TLS_MODE=cloudflare
+elif [ -n "$PREV_MODE" ]; then TLS_MODE="$PREV_MODE"
+elif [ -f tls/local-ca.key ] || [ ! -f tls/server.crt ]; then TLS_MODE=local_ca
+else TLS_MODE=custom
+fi
+case "$TLS_MODE" in cloudflare|local_ca|custom) ;; *) TLS_MODE=local_ca ;; esac
+# Let's Encrypt state (acme service): status.json (read by the API), requests/ (written by it).
+install -d -m 755 acme
+install -d -o 10001 -g 10001 -m 700 acme/requests
+
 mkdir -p tls
 if [ -n "$TLS_CERT" ]; then
     say "installing the provided TLS certificate"
@@ -175,6 +218,34 @@ fi
 # The nginx master process reads the key as root at startup: owner-only is enough.
 chmod 600 tls/server.key
 
+CF_INI=secrets/cloudflare.ini
+if [ "$TLS_MODE" = cloudflare ]; then
+    install -d -m 700 secrets letsencrypt
+    if [ "$CF_NEW_TOKEN" = 1 ] || [ ! -s "$CF_INI" ] || [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+        CF_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
+        if [ -z "$CF_TOKEN" ]; then
+            echo "Jeton d'API Cloudflare (droit Zone → DNS → Modifier sur la zone de $SERVER_NAME)"
+            read -rsp "Jeton (non affiché) : " CF_TOKEN </dev/tty
+            echo
+        fi
+        [[ "$CF_TOKEN" =~ ^[A-Za-z0-9_-]{20,200}$ ]] \
+            || die "the Cloudflare API token looks wrong (letters, digits, _ and - only)"
+        printf '# Cloudflare API token (Zone → DNS → Edit), written by install-server.sh\n%s\n' \
+            "dns_cloudflare_api_token = $CF_TOKEN" > "$CF_INI.new"
+        unset CF_TOKEN
+        chown root:root "$CF_INI.new"
+        chmod 600 "$CF_INI.new"
+        mv "$CF_INI.new" "$CF_INI"
+        say "Cloudflare API token saved in $INSTALL_DIR/deploy/$CF_INI (mode 0600)"
+    fi
+    if [ "$ACME_EMAIL_SET" = 1 ]; then env_set CARBOREWIND_ACME_EMAIL "$ACME_EMAIL"; fi
+    if [ "$CLOUDFLARE" = 1 ]; then env_set CARBOREWIND_ACME_STAGING "$ACME_STAGING"; fi
+else
+    env_set CARBOREWIND_TLS_MODE "$TLS_MODE"
+    sed -i '/^COMPOSE_PROFILES=/d' .env
+fi
+chmod 600 .env
+
 # Agent updates from the interface: packages are signed with this key (root only); the agents
 # install a package only when its signature verifies with the public key built into them.
 if [ ! -f agent-signing.key ]; then
@@ -199,12 +270,16 @@ chmod 600 carbonio-ssh.key
 chmod 644 carbonio-ssh.key.pub
 
 # What the API puts into the encrypted server backup (it cannot read the root-only originals).
+copy_server_state_tls() {
+    install -o 10001 -g 10001 -m 600 .env server-state/env
+    rm -rf server-state/tls
+    cp -a tls server-state/tls
+    chown -R 10001:10001 server-state/tls
+    chmod -R u=rwX,go= server-state/tls
+}
 rm -rf server-state
 install -d -o 10001 -g 10001 -m 700 server-state
-install -o 10001 -g 10001 -m 600 .env server-state/env
-cp -a tls server-state/tls
-chown -R 10001:10001 server-state/tls
-chmod -R u=rwX,go= server-state/tls
+copy_server_state_tls
 install -o 10001 -g 10001 -m 600 agent-signing.key server-state/agent-signing.key
 install -o 10001 -g 10001 -m 600 carbonio-ssh.key server-state/carbonio-ssh.key
 install -o 10001 -g 10001 -m 644 carbonio-ssh.key.pub server-state/carbonio-ssh.key.pub
@@ -299,6 +374,37 @@ fi
 # nginx needs to read ca.crt (public) through the read-only volume.
 "${COMPOSE[@]}" run --rm --user root --entrypoint sh api -c 'chmod 755 /var/lib/carborewind/pki'
 
+if [ "$TLS_MODE" = cloudflare ]; then
+    say "Let's Encrypt certificate of $SERVER_NAME (DNS-01 challenge through Cloudflare)"
+    # Agents older than 1.1.0 trust only the local CA: they would lose the server, and
+    # could not even download the update that fixes it.
+    if [ "$PREV_MODE" != cloudflare ] && [ "$FORCE_CLOUDFLARE" != 1 ] \
+            && ! "${COMPOSE[@]}" run --rm api carborewind-api tls-agents-ready; then
+        echo "    warning: the agents above must update first (automatic, within about ten" >&2
+        echo "    minutes when idle; versions on the Tableau de bord). The current certificate" >&2
+        echo "    is kept; run the same command with --cloudflare again afterwards" >&2
+        echo "    (--force-cloudflare to switch anyway)." >&2
+        TLS_MODE="${PREV_MODE:-local_ca}"
+        env_set CARBOREWIND_TLS_MODE "$TLS_MODE"
+        sed -i '/^COMPOSE_PROFILES=/d' .env
+    else
+        env_set CARBOREWIND_TLS_MODE cloudflare
+        env_set COMPOSE_PROFILES cloudflare
+        if "${COMPOSE[@]}" run --rm acme issue; then
+            echo "    certificate installed into tls/ (renewed automatically 30 days before expiry)"
+        else
+            echo "    warning: the certificate could not be issued (see the certbot output above);" >&2
+            echo "    HTTPS keeps the previous certificate and the acme service retries every 12 h." >&2
+        fi
+    fi
+    chmod 600 .env
+    copy_server_state_tls
+fi
+if [ "$TLS_MODE" != cloudflare ]; then
+    # Back from Let's Encrypt: the renewal service would overwrite the new certificate.
+    "${COMPOSE[@]}" --profile cloudflare rm -sf acme >/dev/null 2>&1 || true
+fi
+
 say "starting the whole stack"
 # The containers that bind-mount files of deploy/ (server-state/, agent-dist/, tls/) are
 # always recreated: deploy/ and server-state/ were replaced above, and a container kept
@@ -307,6 +413,9 @@ say "starting the whole stack"
 "${COMPOSE[@]}" up -d --wait --force-recreate --no-deps api scheduler
 "${COMPOSE[@]}" up -d --wait
 "${COMPOSE[@]}" up -d --wait --force-recreate --no-deps proxy
+if [ "$TLS_MODE" = cloudflare ]; then
+    "${COMPOSE[@]}" up -d --wait --force-recreate --no-deps acme
+fi
 "${COMPOSE[@]}" exec -T api test -f /etc/carborewind-server/env \
     || die "the API does not see server-state/env — see: ${COMPOSE[*]} logs api"
 
@@ -328,7 +437,18 @@ Next steps (see docs/install.md):
        cd $INSTALL_DIR/deploy && docker compose -f docker-compose.prod.yml run --rm api carborewind-api create-user admin
   2. Register the agent of your Carbonio server and get its one-time token:
        docker compose -f docker-compose.prod.yml run --rm api carborewind-api agent-create mx1 mail.example.org
-  3. Without --tls-cert: copy the local CA to the Carbonio server, and import it into the
-     browsers' trusted roots (Windows: certutil -addstore -user Root local-ca.crt):
-       $INSTALL_DIR/deploy/tls/local-ca.crt   ->   /etc/carborewind/api-ca.crt
 EOF
+if [ "$TLS_MODE" = cloudflare ]; then
+    cat <<EOF
+  3. HTTPS: Let's Encrypt certificate through Cloudflare, renewed automatically; state and
+     alerts on the Tableau de bord (Certificat HTTPS).
+       docker compose -f docker-compose.prod.yml logs acme
+EOF
+elif [ "$TLS_MODE" = local_ca ]; then
+    cat <<EOF
+  3. Copy the local CA to the Carbonio server, and import it into the browsers' trusted
+     roots (Windows: certutil -addstore -user Root local-ca.crt):
+       $INSTALL_DIR/deploy/tls/local-ca.crt   ->   /etc/carborewind/api-ca.crt
+     Or a Let's Encrypt certificate, nothing to import: --cloudflare (docs/https.md).
+EOF
+fi

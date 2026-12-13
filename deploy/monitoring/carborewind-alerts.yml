@@ -49,6 +49,12 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "Certificate of agent {{ $labels.agent }} expires in {{ $value | humanizeDuration }}"
+      - alert: CarboRewindServerCertificateExpiring
+        # Let's Encrypt renews 30 days before expiry: below 21 days, renewals are failing.
+        expr: carborewind_server_certificate_expiry_seconds < 21 * 86400
+        labels: { severity: warning }
+        annotations:
+          summary: "HTTPS certificate of CarboRewind expires in {{ $value | humanizeDuration }}"
       - alert: CarboRewindSpamSent
         expr: carborewind_mail_spam_sent_current_hour > 0
         labels: { severity: warning }

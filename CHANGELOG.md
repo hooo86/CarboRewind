@@ -5,6 +5,22 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- Certificat HTTPS Let's Encrypt pour CarboRewind, validé par le DNS de Cloudflare (`install-server.sh --cloudflare`, voir `docs/https.md`).
+  - Fonctionne même si le nom du serveur pointe vers une adresse privée.
+  - Le jeton d'API Cloudflare est demandé sans être affiché, puis gardé dans `deploy/secrets/cloudflare.ini` (root, 0600) ; il n'est ni dans `.env`, ni dans la sauvegarde.
+  - Renouvellement automatique par le nouveau service `acme` (certbot), 30 jours avant l'expiration ; nginx recharge le nouveau certificat de lui-même.
+  - Supervision : carte « Certificat HTTPS de CarboRewind » sur le tableau de bord (certificat réellement servi, dernière tentative, sortie de certbot, bouton « Renouveler maintenant »).
+  - Notifications : expiration proche, certificat expiré, renouvellement réussi ou en échec. Métrique Prometheus `carborewind_server_certificate_expiry_seconds` et alerte associée.
+  - `install-server.sh` refuse la bascule tant qu'un agent n'est pas en 1.1.0 (`--force-cloudflare` pour passer outre).
+
+### Changed
+
+- L'agent fait confiance aux autorités du système en plus de l'autorité locale reçue à l'enrôlement : le serveur peut passer à Let's Encrypt sans reconfigurer les agents.
+
 ## [1.0.0] - 2026-12-13
 
 Première version numérotée. Elle regroupe tout ce qui a été livré jusqu'ici ; à partir de

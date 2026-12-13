@@ -22,6 +22,7 @@ import type {
 import { useAuth } from "../auth/AuthContext";
 import { Icon, type IconName } from "../components/Icon";
 import { JobTable } from "../components/JobTable";
+import { ServerCertificateCard } from "../components/ServerCertificateCard";
 import {
   BlockedIpsPanel,
   SpamSourcesPanel,
@@ -1394,6 +1395,7 @@ export function DashboardPage() {
           );
         })}
       </div>
+      <ServerCertificateCard />
       {stats.state === "ready" && <Versions d={stats.data} />}
     </>
   );

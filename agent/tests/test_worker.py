@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import ssl
 from pathlib import Path
 from typing import Any
 
@@ -403,7 +404,9 @@ def test_tls_context_loads_client_certificate(tmp_path: Path) -> None:
     ctx = tls_context(crt, (crt, pem_key))  # self-signed cert doubles as the test CA
     assert ctx.verify_mode.name == "CERT_REQUIRED"
     assert ctx.check_hostname
-    assert ctx.cert_store_stats()["x509"] == 1  # the given CA file, not the system store
+    # The given CA file in addition to the system store (Let's Encrypt, --cloudflare).
+    system = ssl.create_default_context().cert_store_stats()["x509"]
+    assert ctx.cert_store_stats()["x509"] == system + 1
     with pytest.raises(FileNotFoundError):
         tls_context(None, (tmp_path / "missing.crt", pem_key))
 
