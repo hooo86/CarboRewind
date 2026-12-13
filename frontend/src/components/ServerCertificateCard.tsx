@@ -55,6 +55,8 @@ export function ServerCertificateCard() {
   }
   if (!view) return null;
   const attempt = view.acme?.last_attempt ?? null;
+  // Renewed by the acme service: Let's Encrypt, or the local CA again.
+  const renewable = view.mode === "cloudflare" || view.mode === "local_ca";
 
   const renew = () => {
     setBusy(true);
@@ -85,7 +87,7 @@ export function ServerCertificateCard() {
       {view.certificates.map((entry) => (
         <ServedCertificate key={entry.role} entry={entry} />
       ))}
-      {view.mode === "cloudflare" && view.acme && (
+      {renewable && view.acme && (
         <dl className="server-cert-facts">
           {attempt && (
             <>
@@ -125,7 +127,7 @@ export function ServerCertificateCard() {
           <pre className="server-cert-output">{view.acme.output}</pre>
         </details>
       )}
-      {view.mode === "cloudflare" && view.renew_pending && (
+      {renewable && view.renew_pending && (
         <p className="muted" role="status">
           {t("serverCert.pending", {
             date: formatDate(view.renew_pending.at),
@@ -133,28 +135,26 @@ export function ServerCertificateCard() {
           })}
         </p>
       )}
-      {view.mode === "cloudflare" &&
-        canManageSettings &&
-        !view.renew_pending && (
-          <div className="server-cert-actions">
-            <button
-              type="button"
-              className="with-icon"
-              disabled={busy}
-              onClick={renew}
-            >
-              <Icon name="resume" /> {t("serverCert.renew")}
-            </button>
-            <label title={t("serverCert.forceHint")}>
-              <input
-                type="checkbox"
-                checked={force}
-                onChange={(e) => setForce(e.target.checked)}
-              />{" "}
-              {t("serverCert.force")}
-            </label>
-          </div>
-        )}
+      {renewable && canManageSettings && !view.renew_pending && (
+        <div className="server-cert-actions">
+          <button
+            type="button"
+            className="with-icon"
+            disabled={busy}
+            onClick={renew}
+          >
+            <Icon name="resume" /> {t("serverCert.renew")}
+          </button>
+          <label title={t("serverCert.forceHint")}>
+            <input
+              type="checkbox"
+              checked={force}
+              onChange={(e) => setForce(e.target.checked)}
+            />{" "}
+            {t("serverCert.force")}
+          </label>
+        </div>
+      )}
       {message && (
         <p className="muted" role="status">
           {message}

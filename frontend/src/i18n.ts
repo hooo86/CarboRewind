@@ -25,7 +25,8 @@ export const resources = {
         mode: {
           cloudflare:
             "Let's Encrypt via Cloudflare (renouvellement automatique)",
-          local_ca: "Autorité de certification locale",
+          local_ca:
+            "Autorité de certification locale (renouvellement automatique)",
           custom: "Certificat fourni à l'installation",
         },
         staging: "environnement de test Let's Encrypt",
@@ -45,12 +46,12 @@ export const resources = {
         renew: "Renouveler maintenant",
         force: "Forcer un nouveau certificat",
         forceHint:
-          "Let's Encrypt limite à 5 certificats identiques par semaine. Sans forcer, le certificat n'est renouvelé qu'à 30 jours de son expiration.",
+          "Sans forcer, le certificat n'est renouvelé qu'à 30 jours de son expiration. Avec Let's Encrypt, 5 certificats identiques par semaine au plus.",
         pending:
           "Renouvellement demandé le {{date}} par {{by}} : en cours (moins d'une minute)…",
         requested: "Renouvellement demandé.",
         localHint:
-          "Les navigateurs doivent importer local-ca.crt. Pour un certificat reconnu partout et renouvelé tout seul : install-server.sh --cloudflare, avec --public-name si la zone du nom n'est pas chez Cloudflare (voir la documentation, « Certificat HTTPS »).",
+          "Renouvelé tout seul par l'autorité locale, à laquelle les agents font confiance ; les navigateurs doivent importer local-ca.crt. Pour un certificat reconnu partout sans import : install-server.sh --cloudflare, avec --public-name si la zone du nom n'est pas chez Cloudflare (voir la documentation, « Certificat HTTPS »).",
         customHint:
           "Le renouvellement de ce certificat est manuel : install-server.sh --tls-cert … --tls-key …, ou --cloudflare pour Let's Encrypt.",
         alertAt: "alerte à {{days}} jours",
@@ -3032,7 +3033,7 @@ export const resources = {
         title: "CarboRewind HTTPS certificate",
         mode: {
           cloudflare: "Let's Encrypt through Cloudflare (automatic renewal)",
-          local_ca: "Local certificate authority",
+          local_ca: "Local certificate authority (automatic renewal)",
           custom: "Certificate given at installation",
         },
         staging: "Let's Encrypt test environment",
@@ -3052,12 +3053,12 @@ export const resources = {
         renew: "Renew now",
         force: "Force a new certificate",
         forceHint:
-          "Let's Encrypt allows 5 identical certificates a week. Without forcing, the certificate is only renewed 30 days before it expires.",
+          "Without forcing, the certificate is only renewed 30 days before it expires. With Let's Encrypt, 5 identical certificates a week at most.",
         pending:
           "Renewal requested on {{date}} by {{by}}: in progress (less than a minute)…",
         requested: "Renewal requested.",
         localHint:
-          'Browsers must import local-ca.crt. For a certificate trusted everywhere and renewed by itself: install-server.sh --cloudflare, with --public-name when the zone of the name is not at Cloudflare (see the documentation, "HTTPS certificate").',
+          'Renewed by itself by the local authority, which the agents trust; browsers must import local-ca.crt. For a certificate trusted everywhere without import: install-server.sh --cloudflare, with --public-name when the zone of the name is not at Cloudflare (see the documentation, "HTTPS certificate").',
         customHint:
           "This certificate is renewed by hand: install-server.sh --tls-cert … --tls-key …, or --cloudflare for Let's Encrypt.",
         alertAt: "alert {{days}} days before",

@@ -14447,7 +14447,7 @@
   "info": {
     "description": "Hot, point-in-time backup and restore for Carbonio mail servers.",
     "title": "CarboRewind API",
-    "version": "1.2.0"
+    "version": "1.3.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -21985,7 +21985,7 @@
     },
     "/api/monitoring/server-certificate/renew": {
       "post": {
-        "description": "Ask the acme service for a Let's Encrypt attempt now (within 30 seconds).",
+        "description": "Ask the acme service for a renewal attempt now, within 30 seconds (local CA or Let's\nEncrypt; ``force``: a new certificate even far from its expiry).",
         "operationId": "server_certificate_renew_api_monitoring_server_certificate_renew_post",
         "requestBody": {
           "content": {

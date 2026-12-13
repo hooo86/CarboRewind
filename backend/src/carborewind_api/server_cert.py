@@ -42,8 +42,11 @@ STATE_KEY = "server_certificate"
 STATUS_FILE = "status.json"
 REQUEST_FILE = Path("requests") / "renew.json"
 MODES = ("cloudflare", "local_ca", "custom")
-# Let's Encrypt renews 30 days before expiry: an alert below 21 days means renewals fail.
-ALERT_DAYS = {"cloudflare": 21, "local_ca": 30, "custom": 30}
+# The acme service renews 30 days before expiry (Let's Encrypt, local CA): an alert below
+# 21 days means the renewals fail. A given certificate (--tls-cert) is renewed by hand.
+ALERT_DAYS = {"cloudflare": 21, "local_ca": 21, "custom": 30}
+# Modes the acme service renews by itself (and on « Renouveler maintenant »).
+RENEWABLE = ("cloudflare", "local_ca")
 # The agents trust the system authorities (Let's Encrypt) from this release on.
 AGENT_TRUST_RELEASE = (1, 1, 0)
 
@@ -178,8 +181,10 @@ async def check(settings: Settings | None = None, now: datetime | None = None) -
         "acme": None,
         "renew_pending": None,
     }
-    if mode == "cloudflare":
+    if mode in RENEWABLE:
         status = acme_status(settings.acme_dir) or {}
+        if status.get("mode") not in (None, mode):
+            status = {}  # outcome of the previous mode: not this certificate
         last = status.get("last_attempt")
         attempt: dict[str, Any] = last if isinstance(last, dict) else {}
         out["acme"] = {
@@ -242,7 +247,7 @@ async def supervise(
     managed: dict[str, Any] = {}
     for entry in view["certificates"]:
         cert = entry.get("certificate")
-        if entry["kind"] == "cloudflare":
+        if entry["kind"] == view["mode"] and not managed:
             managed = entry
         if cert is None or float(cert["days_left"]) > entry["alert_days"]:
             continue
@@ -267,6 +272,7 @@ async def supervise(
                 "server_certificate_renewed",
                 dedup_key=f"server_certificate_renewed:{attempt['id']}",
                 name=name,
+                mode=f"renewed_{view['mode']}",
                 not_after=not_after[:16].replace("T", " "),
             )
         elif attempt.get("ok") is False:
@@ -276,6 +282,7 @@ async def supervise(
                 "server_certificate_renew_failed",
                 dedup_key=f"server_certificate_renew_failed:{attempt['id']}",
                 name=name,
+                mode=f"renew_failed_{view['mode']}",
                 error=str(attempt.get("error") or "") + (f"\n\n{output}" if output else ""),
             )
     await _save(db, view)

@@ -230,8 +230,9 @@ fi
 chmod 600 tls/server.key
 
 CF_INI=secrets/cloudflare.ini
+# Mounted into the acme service whatever the mode (only cloudflare uses them).
+install -d -m 700 secrets letsencrypt
 if [ "$TLS_MODE" = cloudflare ]; then
-    install -d -m 700 secrets letsencrypt
     if [ "$CF_NEW_TOKEN" = 1 ] || [ ! -s "$CF_INI" ] || [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
         CF_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
         if [ -z "$CF_TOKEN" ]; then
@@ -417,7 +418,7 @@ if [ "$TLS_MODE" = cloudflare ]; then
         PUBLIC_NAME=""
     else
         env_set CARBOREWIND_TLS_MODE cloudflare
-        env_set COMPOSE_PROFILES cloudflare
+        sed -i '/^COMPOSE_PROFILES=/d' .env
         if "${COMPOSE[@]}" run --rm acme issue; then
             echo "    certificate installed into tls/ (renewed automatically 30 days before expiry)"
         else
@@ -428,10 +429,6 @@ if [ "$TLS_MODE" = cloudflare ]; then
     chmod 600 .env
     copy_server_state_tls
 fi
-if [ "$TLS_MODE" != cloudflare ]; then
-    # Back from Let's Encrypt: the renewal service would overwrite the new certificate.
-    "${COMPOSE[@]}" --profile cloudflare rm -sf acme >/dev/null 2>&1 || true
-fi
 
 say "starting the whole stack"
 # The containers that bind-mount files of deploy/ (server-state/, agent-dist/, tls/) are
@@ -441,9 +438,8 @@ say "starting the whole stack"
 "${COMPOSE[@]}" up -d --wait --force-recreate --no-deps api scheduler
 "${COMPOSE[@]}" up -d --wait
 "${COMPOSE[@]}" up -d --wait --force-recreate --no-deps proxy
-if [ "$TLS_MODE" = cloudflare ]; then
-    "${COMPOSE[@]}" up -d --wait --force-recreate --no-deps acme
-fi
+# The renewal service follows the mode just set (TLS_MODE in .env).
+"${COMPOSE[@]}" up -d --wait --force-recreate --no-deps acme
 "${COMPOSE[@]}" exec -T api test -f /etc/carborewind-server/env \
     || die "the API does not see server-state/env — see: ${COMPOSE[*]} logs api"
 

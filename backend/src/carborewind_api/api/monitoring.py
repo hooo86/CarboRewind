@@ -563,8 +563,8 @@ async def server_certificate(principal: CurrentPrincipal, settings: AppSettings)
 class ServerCertRenewIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # A new certificate even when the current one is far from its expiry (Let's Encrypt
-    # allows 5 identical certificates a week).
+    # A new certificate even when the current one is far from its expiry (with Let's
+    # Encrypt: 5 identical certificates a week at most).
     force: bool = False
 
 
@@ -576,12 +576,13 @@ async def server_certificate_renew(
     settings: AppSettings,
     request: Request,
 ) -> dict[str, Any]:
-    """Ask the acme service for a Let's Encrypt attempt now (within 30 seconds)."""
-    if server_cert.tls_mode(settings) != "cloudflare":
+    """Ask the acme service for a renewal attempt now, within 30 seconds (local CA or Let's
+    Encrypt; ``force``: a new certificate even far from its expiry)."""
+    if server_cert.tls_mode(settings) not in server_cert.RENEWABLE:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "automatic renewal needs Let's Encrypt through Cloudflare (install-server.sh "
-            "--cloudflare)",
+            "the certificate was given at installation (--tls-cert): renew it with "
+            "install-server.sh, or switch to the local CA or to Let's Encrypt (--cloudflare)",
         )
     if server_cert.pending_request(settings.acme_dir) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "a renewal is already requested")

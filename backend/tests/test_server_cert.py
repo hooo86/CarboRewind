@@ -147,7 +147,7 @@ def test_public_name_has_its_own_certificate(tls_server: tuple[int, Path], tmp_p
     roles = [(e["role"], e["name"], e["kind"], e["alert_days"]) for e in view["certificates"]]
     assert roles == [
         ("public", "carborewind.example-dz.com", "cloudflare", 21),
-        ("server", "carborewind.test", "local_ca", 30),
+        ("server", "carborewind.test", "local_ca", 21),
     ]
     assert server_cert.soonest_expiry(view) is not None
     same = settings_for(port, tmp_path, public="carborewind.test")
@@ -161,7 +161,17 @@ def test_check_without_proxy_and_outside_cloudflare(tmp_path: Path) -> None:
     view = asyncio.run(server_cert.check(settings_for(port, tmp_path, mode="local_ca")))
     [entry] = view["certificates"]
     assert entry["certificate"] is None and entry["error"]
-    assert view["acme"] is None and entry["alert_days"] == 30
+    assert view["acme"] == {
+        "domain": None,
+        "staging": False,
+        "last_success": None,
+        "next_check": None,
+        "last_attempt": None,
+        "output": None,
+    }  # local CA: renewed by the acme service too, nothing reported yet
+    assert entry["alert_days"] == 21
+    custom = asyncio.run(server_cert.check(settings_for(port, tmp_path, mode="custom")))
+    assert custom["acme"] is None and custom["certificates"][0]["alert_days"] == 30
     assert server_cert.severity(view) == "error"
     assert server_cert.tls_mode(settings_for(port, tmp_path, mode="bogus")) == "local_ca"
 
@@ -210,6 +220,7 @@ def test_attempt_installs_the_certificate_and_records_it(
     monkeypatch.setattr(acme, "LIVE_ROOT", live.parent)
     monkeypatch.setattr(acme, "TLS", tls)
     monkeypatch.setattr(acme, "STATUS", state / "status.json")
+    monkeypatch.setenv("TLS_MODE", "cloudflare")
     monkeypatch.setenv("SERVER_NAME", "carborewind.test")
     monkeypatch.setenv("ACME_EMAIL", "")
     calls: list[list[str]] = []
@@ -260,6 +271,7 @@ def test_public_name_certificate_goes_to_public_files(
     monkeypatch.setattr(acme, "LIVE_ROOT", live.parent)
     monkeypatch.setattr(acme, "TLS", tls)
     monkeypatch.setattr(acme, "STATUS", tmp_path / "status.json")
+    monkeypatch.setenv("TLS_MODE", "cloudflare")
     monkeypatch.setenv("SERVER_NAME", "carborewind.lnhc.dz")
     monkeypatch.setenv("ACME_DOMAIN", "carborewind.example-dz.com")
     seen: list[list[str]] = []
@@ -278,3 +290,73 @@ def test_public_name_certificate_goes_to_public_files(
     assert not (tls / "server.crt").exists()  # the agents' certificate is left alone
     status = json.loads((tmp_path / "status.json").read_text())
     assert status["domain"] == "carborewind.example-dz.com" and status["target"] == "public"
+
+
+def test_local_ca_certificate_is_renewed_near_its_expiry(
+    acme: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Local CA mode: issued again 30 days before expiry, or when forced (interface)."""
+    tls = tmp_path / "tls"
+    tls.mkdir()
+    ca_key = ec.generate_private_key(ec.SECP256R1())
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "CarboRewind local CA")])
+    now = datetime.now(UTC)
+    ca = (
+        x509.CertificateBuilder()
+        .subject_name(ca_name)
+        .issuer_name(ca_name)
+        .public_key(ca_key.public_key())
+        .serial_number(1)
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=3650))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+        .sign(ca_key, hashes.SHA256())
+    )
+    (tls / "local-ca.crt").write_bytes(ca.public_bytes(serialization.Encoding.PEM))
+    (tls / "local-ca.key").write_bytes(
+        ca_key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    old_crt, old_key = make_cert(tmp_path, "carborewind.test", 10)  # 10 days left
+    (tls / "server.crt").write_bytes(old_crt.read_bytes())
+    (tls / "server.key").write_bytes(old_key.read_bytes())
+    monkeypatch.setattr(acme, "TLS", tls)
+    monkeypatch.setattr(acme, "STATUS", tmp_path / "status.json")
+    monkeypatch.setenv("TLS_MODE", "local_ca")
+    monkeypatch.setenv("SERVER_NAME", "carborewind.test")
+    monkeypatch.delenv("ACME_DOMAIN", raising=False)
+
+    def no_certbot(*_: Any, **__: Any) -> Any:
+        raise AssertionError("certbot is not used with the local CA")
+
+    assert acme.attempt(run=no_certbot) is True
+    chain = (tls / "server.crt").read_bytes()
+    leaf = x509.load_pem_x509_certificate(chain)
+    assert leaf.issuer == ca_name
+    assert leaf.not_valid_after_utc - now > timedelta(days=800)
+    assert leaf.extensions.get_extension_for_class(
+        x509.SubjectAlternativeName
+    ).value.get_values_for_type(x509.DNSName) == ["carborewind.test"]
+    leaf.verify_directly_issued_by(ca)
+    key = serialization.load_pem_private_key((tls / "server.key").read_bytes(), None)
+    assert key.public_key() == leaf.public_key()
+    assert (tls / "server.key").stat().st_mode & 0o777 == 0o600
+    assert (tls / "public.crt").read_bytes() == chain  # placeholder public name
+    status = json.loads((tmp_path / "status.json").read_text())
+    assert status["mode"] == "local_ca" and status["last_attempt"]["renewed"] is True
+    # Far from expiry now: nothing to do, unless forced from the interface.
+    assert acme.attempt(run=no_certbot) is True
+    assert (tls / "server.crt").read_bytes() == chain
+    assert acme.attempt(force=True, reason="manual", run=no_certbot) is True
+    assert (tls / "server.crt").read_bytes() != chain
+    # Without the CA files: a failure with an explanation.
+    (tls / "local-ca.key").unlink()
+    assert acme.attempt(force=True, run=no_certbot) is False
+    status = json.loads((tmp_path / "status.json").read_text())
+    assert "local certificate authority" in status["last_attempt"]["error"]
+    # A given certificate: never touched.
+    monkeypatch.setenv("TLS_MODE", "custom")
+    assert acme.attempt(force=True, run=no_certbot) is False

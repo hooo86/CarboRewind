@@ -4120,7 +4120,7 @@ le DNS interne. Les postes doivent résoudre ce nom vers le serveur.</p>
 <tr>
 <td>Autorité locale (par défaut)</td>
 <td><code>--local-ca</code></td>
-<td>manuel : relancer avec <code>--local-ca</code> (tous les 825 jours)</td>
+<td>automatique, 30 jours avant l&#39;expiration (825 jours de validité)</td>
 </tr>
 <tr>
 <td>Certificat fourni</td>
@@ -4180,7 +4180,11 @@ certificat obtenu n&#39;est pas reconnu par les navigateurs.</li>
 </ul>
 <p>Une fois le certificat en place, plus besoin d&#39;importer <code>local-ca.crt</code> dans les postes.</p>
 <h3 id="https--renouvellement-automatique">Renouvellement automatique</h3>
-<p>Le conteneur <code>acme</code> (image <code>certbot/dns-cloudflare</code>) fait le travail suivant :</p>
+<p>Le conteneur <code>acme</code> tourne dans tous les modes. Avec l&#39;<strong>autorité locale</strong>, il réémet le certificat
+du nom du serveur 30 jours avant son expiration, avec la même autorité : rien ne change pour les
+agents ni pour les postes qui ont déjà importé <code>local-ca.crt</code>. Un certificat fourni à l&#39;installation
+(<code>--tls-cert</code>) n&#39;est jamais touché ; il se renouvelle à la main.</p>
+<p>En mode Let&#39;s Encrypt, le conteneur <code>acme</code> (image <code>certbot/dns-cloudflare</code>) fait le travail suivant :</p>
 <ul>
 <li>il vérifie le certificat toutes les 12 heures, et le renouvelle quand il lui reste moins de
 30 jours ;</li>
@@ -4192,9 +4196,10 @@ sans coupure ;</li>
 mise à jour à l&#39;autre.</li>
 </ul>
 <p>Le bouton <strong>Renouveler maintenant</strong> du tableau de bord (administrateurs) demande une tentative
-immédiate, qui démarre dans les 30 secondes. Avec <strong>Forcer un nouveau certificat</strong>, un nouveau
-certificat est émis même si l&#39;actuel est encore loin de son expiration. Let&#39;s Encrypt limite ces
-certificats identiques à 5 par semaine.</p>
+immédiate, qui démarre dans les 30 secondes. Il est présent avec l&#39;autorité locale comme avec Let&#39;s
+Encrypt. Avec <strong>Forcer un nouveau certificat</strong>, un nouveau
+certificat est émis même si l&#39;actuel est encore loin de son expiration ; avec Let&#39;s Encrypt, ces
+certificats identiques sont limités à 5 par semaine.</p>
 <h3 id="https--supervision">Supervision</h3>
 <ul>
 <li><strong>Tableau de bord → Certificat HTTPS de CarboRewind</strong> affiche :<ul>

@@ -302,6 +302,68 @@ describe("dashboard", () => {
     );
   });
 
+  it("renews the local CA certificate from the interface too", async () => {
+    const calls = open(user("super_admin"), {
+      "GET /api/monitoring/server-certificate": {
+        mode: "local_ca",
+        server_name: "carborewind.lnhc.dz",
+        public_name: null,
+        checked_at: "2026-12-13T10:00:00Z",
+        severity: "ok",
+        certificates: [
+          {
+            role: "server",
+            name: "carborewind.lnhc.dz",
+            kind: "local_ca",
+            alert_days: 21,
+            error: null,
+            certificate: {
+              subject: "carborewind.lnhc.dz",
+              issuer: "CarboRewind local CA (carborewind.lnhc.dz)",
+              issuer_org: null,
+              names: ["carborewind.lnhc.dz"],
+              not_before: "2026-12-01T00:00:00Z",
+              not_after: "2029-02-26T10:15:00Z",
+              days_left: 805.2,
+              serial: "def",
+            },
+          },
+        ],
+        acme: {
+          domain: null,
+          staging: false,
+          last_success: null,
+          next_check: null,
+          last_attempt: null,
+          output: null,
+        },
+        renew_pending: null,
+      },
+      "POST /api/monitoring/server-certificate/renew": {
+        status: 202,
+        body: { at: "2026-12-13T10:01:00Z" },
+      },
+    });
+    const box = await screen.findByRole("region", {
+      name: "CarboRewind HTTPS certificate",
+    });
+    expect(box).toHaveTextContent(
+      "Local certificate authority (automatic renewal)",
+    );
+    fireEvent.click(within(box).getByRole("button", { name: "Renew now" }));
+    await waitFor(() =>
+      expect(
+        calls.find(
+          (c) =>
+            c.method === "POST" && c.url.includes("server-certificate/renew"),
+        )?.body,
+      ).toEqual({ force: false }),
+    );
+    expect(
+      await within(box).findByText("Renewal requested."),
+    ).toBeInTheDocument();
+  });
+
   it("warns when a server address is blacklisted", async () => {
     open(user("super_admin"), {
       "GET /api/dashboard": {

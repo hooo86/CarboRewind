@@ -488,8 +488,9 @@ TEXTS: dict[str, dict[str, str]] = {
             "bord → Certificat HTTPS, ou : docker compose -f docker-compose.prod.yml logs acme"
         ),
         "mode.tls_local_ca": (
-            "Certificat de l'autorité locale : relancez install-server.sh avec --local-ca, ou "
-            "passez à Let's Encrypt avec --cloudflare (docs/https.md)."
+            "Certificat de l'autorité locale : il est renouvelé de lui-même 30 jours avant "
+            "l'expiration ; si ce n'est pas le cas, voir Tableau de bord → Certificat HTTPS "
+            "(bouton « Renouveler maintenant »)."
         ),
         "mode.tls_custom": (
             "Certificat fourni (--tls-cert) : installez le nouveau avec install-server.sh "
@@ -497,17 +498,28 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "server_certificate_renewed": "[CarboRewind] Certificat HTTPS de CarboRewind renouvelé",
         "server_certificate_renewed_body": (
-            "Le certificat Let's Encrypt du serveur CarboRewind ({name}) a été renouvelé : "
-            "valable jusqu'au {not_after}. nginx le recharge de lui-même.\n"
+            "Le certificat HTTPS du serveur CarboRewind ({name}) a été renouvelé : valable "
+            "jusqu'au {not_after}. {mode}\n"
+        ),
+        "mode.renewed_cloudflare": "Émis par Let's Encrypt ; nginx le recharge de lui-même.",
+        "mode.renewed_local_ca": (
+            "Émis par l'autorité locale, celle à laquelle les agents et les postes font déjà "
+            "confiance ; nginx le recharge de lui-même."
         ),
         "server_certificate_renew_failed": (
             "[CarboRewind] Échec du renouvellement du certificat HTTPS de CarboRewind"
         ),
         "server_certificate_renew_failed_body": (
-            "Le renouvellement Let's Encrypt du certificat de {name} (défi DNS Cloudflare) a "
-            "échoué :\n\n{error}\n\nVérifiez le jeton d'API Cloudflare (droit Zone → DNS → "
-            "Modifier sur la zone) : install-server.sh --cloudflare-new-token. Une nouvelle "
-            "tentative a lieu toutes les 12 heures.\n"
+            "Le renouvellement du certificat HTTPS de {name} a échoué :\n\n{error}\n\n{mode}"
+            "\nUne nouvelle tentative a lieu toutes les 12 heures.\n"
+        ),
+        "mode.renew_failed_cloudflare": (
+            "Let's Encrypt (défi DNS Cloudflare) : vérifiez le jeton d'API Cloudflare (droit "
+            "Zone → DNS → Modifier sur la zone) : install-server.sh --cloudflare-new-token."
+        ),
+        "mode.renew_failed_local_ca": (
+            "Autorité locale : vérifiez que tls/local-ca.crt et local-ca.key sont présents "
+            "(install-server.sh --local-ca les recrée)."
         ),
         "mail_queue": "[CarboRewind] File d'attente mail : {count} message(s)",
         "mail_queue_body": (
@@ -764,8 +776,8 @@ TEXTS: dict[str, dict[str, str]] = {
             "certificate, or: docker compose -f docker-compose.prod.yml logs acme"
         ),
         "mode.tls_local_ca": (
-            "Certificate of the local authority: run install-server.sh again with --local-ca, "
-            "or switch to Let's Encrypt with --cloudflare (docs/https.md)."
+            "Certificate of the local authority: it renews by itself 30 days before expiry; "
+            "otherwise see Dashboard → HTTPS certificate (Renew now button)."
         ),
         "mode.tls_custom": (
             "Certificate given with --tls-cert: install the new one with install-server.sh "
@@ -773,17 +785,28 @@ TEXTS: dict[str, dict[str, str]] = {
         ),
         "server_certificate_renewed": "[CarboRewind] HTTPS certificate of CarboRewind renewed",
         "server_certificate_renewed_body": (
-            "The Let's Encrypt certificate of the CarboRewind server ({name}) was renewed: "
-            "valid until {not_after}. nginx reloads it by itself.\n"
+            "The HTTPS certificate of the CarboRewind server ({name}) was renewed: valid "
+            "until {not_after}. {mode}\n"
+        ),
+        "mode.renewed_cloudflare": "Issued by Let's Encrypt; nginx reloads it by itself.",
+        "mode.renewed_local_ca": (
+            "Issued by the local authority, already trusted by the agents and the "
+            "workstations; nginx reloads it by itself."
         ),
         "server_certificate_renew_failed": (
             "[CarboRewind] Renewal of the CarboRewind HTTPS certificate failed"
         ),
         "server_certificate_renew_failed_body": (
-            "The Let's Encrypt renewal of the certificate of {name} (Cloudflare DNS challenge) "
-            "failed:\n\n{error}\n\nCheck the Cloudflare API token (permission Zone → DNS → "
-            "Edit on the zone): install-server.sh --cloudflare-new-token. Another attempt is "
-            "made every 12 hours.\n"
+            "The renewal of the HTTPS certificate of {name} failed:\n\n{error}\n\n{mode}"
+            "\nAnother attempt is made every 12 hours.\n"
+        ),
+        "mode.renew_failed_cloudflare": (
+            "Let's Encrypt (Cloudflare DNS challenge): check the Cloudflare API token "
+            "(permission Zone → DNS → Edit on the zone): install-server.sh --cloudflare-new-token."
+        ),
+        "mode.renew_failed_local_ca": (
+            "Local authority: check that tls/local-ca.crt and local-ca.key are there "
+            "(install-server.sh --local-ca creates them again)."
         ),
         "mail_queue": "[CarboRewind] Mail queue: {count} message(s)",
         "mail_queue_body": (

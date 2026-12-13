@@ -99,13 +99,14 @@ def test_supervision_alerts_and_renewal_outcomes(
         (acme / "status.json").write_text(
             json.dumps(
                 {
+                    "mode": "cloudflare",
                     "last_attempt": {
                         "id": ident,
                         "ok": ok,
                         "renewed": renewed,
                         "error": None if ok else "certbot exited with 1",
                         "output": None if ok else "Cloudflare: Invalid API token",
-                    }
+                    },
                 }
             )
         )
@@ -143,8 +144,19 @@ def test_supervision_alerts_and_renewal_outcomes(
         metrics = api.get("/metrics", headers={"Authorization": "Bearer prom-token"}).text
         assert "carborewind_server_certificate_expiry_seconds " in metrics
 
+    (acme / "requests" / "renew.json").unlink()
     local = settings_for(migrated, tmp_path, port, mode="local_ca")
     with TestClient(create_app(local), base_url="https://testserver") as api:
+        h = login(api, engine)
+        r = api.post("/api/monitoring/server-certificate/renew", json={}, headers=h)
+        assert r.status_code == 202, r.text  # the local CA certificate is renewable too
+        # The Let's Encrypt outcome of the previous mode is not shown for this certificate.
+        assert (
+            api.get("/api/monitoring/server-certificate", headers=h).json()["acme"]["last_attempt"]
+            is None
+        )
+    custom = settings_for(migrated, tmp_path, port, mode="custom")
+    with TestClient(create_app(custom), base_url="https://testserver") as api:
         h = login(api, engine)
         r = api.post("/api/monitoring/server-certificate/renew", json={}, headers=h)
         assert r.status_code == 409

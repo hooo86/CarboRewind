@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-13
+
+### Added
+
+- Certificat HTTPS de l'autorité locale renouvelé automatiquement, 30 jours avant son expiration, avec la même autorité (rien ne change pour les agents ni pour les postes).
+- Bouton « Renouveler maintenant » (tableau de bord, administrateurs) aussi en mode autorité locale, avec l'option « Forcer un nouveau certificat ».
+
+### Changed
+
+- Le service `acme` tourne dans tous les modes. Il suit le mode choisi par `install-server.sh` : autorité locale, Let's Encrypt via Cloudflare, ou certificat fourni (jamais touché).
+
 ## [1.2.0] - 2026-12-13
 
 ### Added

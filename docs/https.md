@@ -32,7 +32,7 @@ Les trois modes possibles sont les suivants.
 | Mode | Option de `install-server.sh` | Renouvellement |
 |---|---|---|
 | Let's Encrypt via Cloudflare | `--cloudflare` | automatique, 30 jours avant l'expiration |
-| Autorité locale (par défaut) | `--local-ca` | manuel : relancer avec `--local-ca` (tous les 825 jours) |
+| Autorité locale (par défaut) | `--local-ca` | automatique, 30 jours avant l'expiration (825 jours de validité) |
 | Certificat fourni | `--tls-cert … --tls-key …` | manuel |
 
 Le mode choisi est conservé : les mises à jour suivantes (`install-server.sh` sans option TLS) le
@@ -101,7 +101,12 @@ Une fois le certificat en place, plus besoin d'importer `local-ca.crt` dans les 
 
 ## Renouvellement automatique
 
-Le conteneur `acme` (image `certbot/dns-cloudflare`) fait le travail suivant :
+Le conteneur `acme` tourne dans tous les modes. Avec l'**autorité locale**, il réémet le certificat
+du nom du serveur 30 jours avant son expiration, avec la même autorité : rien ne change pour les
+agents ni pour les postes qui ont déjà importé `local-ca.crt`. Un certificat fourni à l'installation
+(`--tls-cert`) n'est jamais touché ; il se renouvelle à la main.
+
+En mode Let's Encrypt, le conteneur `acme` (image `certbot/dns-cloudflare`) fait le travail suivant :
 
 - il vérifie le certificat toutes les 12 heures, et le renouvelle quand il lui reste moins de
   30 jours ;
@@ -113,9 +118,10 @@ Le conteneur `acme` (image `certbot/dns-cloudflare`) fait le travail suivant :
   mise à jour à l'autre.
 
 Le bouton **Renouveler maintenant** du tableau de bord (administrateurs) demande une tentative
-immédiate, qui démarre dans les 30 secondes. Avec **Forcer un nouveau certificat**, un nouveau
-certificat est émis même si l'actuel est encore loin de son expiration. Let's Encrypt limite ces
-certificats identiques à 5 par semaine.
+immédiate, qui démarre dans les 30 secondes. Il est présent avec l'autorité locale comme avec Let's
+Encrypt. Avec **Forcer un nouveau certificat**, un nouveau
+certificat est émis même si l'actuel est encore loin de son expiration ; avec Let's Encrypt, ces
+certificats identiques sont limités à 5 par semaine.
 
 ## Supervision
 
