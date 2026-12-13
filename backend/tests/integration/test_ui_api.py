@@ -233,3 +233,64 @@ def test_backup_request_returns_account_email(
     assert r.status_code == 202, r.text
     assert r.json()["account_email"].startswith("bob@")
     assert r.json()["backup_type"] == "full"
+
+
+def test_dashboard_analytics_scoped(
+    api: TestClient, engine: Engine, world: dict[str, uuid.UUID]
+) -> None:
+    now = datetime.now(UTC)
+    with Session(engine) as s, s.begin():
+        s.add(
+            Job(
+                kind=JobKind.BACKUP,
+                status=JobStatus.SUCCEEDED,
+                account_id=world["alice"],
+                started_at=now - timedelta(hours=1, seconds=10),
+                finished_at=now - timedelta(hours=1),
+            )
+        )
+    _login(api, engine, Role.DOMAIN_ADMIN, world["d1"])
+    r = api.get("/api/dashboard/analytics", params={"days": 7})
+    assert r.status_code == 200, r.text
+    a = r.json()
+    assert a["days"] == 7
+    assert a["current"]["succeeded"] == 1 and a["current"]["failed"] == 1
+    assert a["current"]["success_rate"] == 50.0
+    assert a["current"]["partial"] == 1
+    assert a["avg_duration_s"] == 10.0
+    assert a["throughput_bps"] == 10500 / 10  # alice's two snapshots read 10 500 bytes
+    assert a["stored_bytes"] == 1050 and a["growth_bytes"] == 1050
+    assert len(a["volume"]) == 8 and a["volume"][-1]["stored_bytes"] == 1050
+    # No structure: one row, without a name; carol's domain is not counted.
+    assert [(e["name"], e["accounts"]) for e in a["entities"]] == [(None, 2)]
+    assert api.get("/api/dashboard/analytics", params={"days": 12}).status_code == 422
+    # Notifications are global: administrators only.
+    assert api.get("/api/notifications/feed").status_code == 403
+
+
+def test_notification_feed_merges_channels(
+    api: TestClient, engine: Engine, world: dict[str, uuid.UUID]
+) -> None:
+    from carborewind_api.db.models import Notification
+
+    tag = uuid.uuid4().hex[:8]
+    with Session(engine) as s, s.begin():
+        for channel in ("email", "telegram"):
+            s.add(
+                Notification(
+                    event="job_failed",
+                    subject=f"Échec {tag}",
+                    body="b",
+                    recipients=[],
+                    channel=channel,
+                )
+            )
+        s.add(Notification(event="certificate_renewed", subject=f"OK {tag}", body="b"))
+    _login(api, engine, Role.SUPER_ADMIN, None)
+    items = [i for i in api.get("/api/notifications/feed").json()["items"] if tag in i["subject"]]
+    assert len(items) == 2
+    failed = next(i for i in items if i["event"] == "job_failed")
+    assert sorted(failed["channels"]) == ["email", "telegram"]
+    assert failed["category"] == "job" and failed["severity"] == "critical"
+    renewed = next(i for i in items if i["event"] == "certificate_renewed")
+    assert renewed["category"] == "system" and renewed["severity"] == "ok"

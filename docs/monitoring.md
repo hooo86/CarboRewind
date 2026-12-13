@@ -2,6 +2,33 @@
 
 Menu **Supervision** (super-administrateurs) et métriques Prometheus.
 
+## Tableau de bord
+
+La page d'accueil est découpée en **onglets** (l'onglet ouvert figure dans l'adresse, par
+exemple `/?tab=analytics`) :
+
+| Onglet | Contenu par défaut |
+|---|---|
+| **Vue d'ensemble** | chiffres clés (4 grandes tuiles : comptes, sauvegardés < 24 h, échecs < 24 h, volume stocké ; puis les autres chiffres), sauvegarde manuelle, capacité des disques (lien « Détails » vers Stockage) |
+| **Sauvegardes & Jobs** | derniers jobs ; pastille rouge = échecs des dernières 24 h |
+| **Stockage** | stockage des e-mails, disques des serveurs, NAS, copie 2 ; pastille = alertes disque |
+| **Sécurité & Système** | IP bloquées, origine du spam, certificat HTTPS de CarboRewind, versions ; pastille « OK » ou nombre d'alertes (services arrêtés, IP en liste noire, IP bloquées) |
+| **Analytique** | tendances sur 7, 30 ou 90 jours, filtrables par direction : taux de réussite (et écart avec la période précédente), débit moyen, durée moyenne d'une sauvegarde, croissance du dépôt, courbe du volume sauvegardé, réussies / partielles / échecs, et tableau par direction (comptes, volume des boîtes, volume stocké, réussite, dernière sauvegarde) |
+
+« Personnaliser » montre tous les widgets ; le champ **Onglet** de chacun le range dans
+l'onglet voulu. Les bannières d'alerte restent au-dessus des onglets.
+
+L'analytique vient de `GET /api/dashboard/analytics?days=7|30|90&org_unit_id=…` (limité aux
+domaines de l'utilisateur). Une direction regroupe la DG ou la DR et toutes les structures en
+dessous ; les comptes sans structure forment la ligne « Sans structure ».
+
+**Barre du haut** (super-administrateurs) : pastille « Signal agent » (dernier contact d'un
+agent, rouge au-delà de 10 minutes) et cloche du **centre de notifications**. Le centre liste les
+40 derniers messages envoyés par e-mail ou Telegram (`GET /api/notifications/feed`). Un
+message envoyé sur les deux canaux n'apparaît qu'une fois. Les filtres sont Toutes, Alertes,
+Jobs et Système. Les non lus sont comptés dans ce navigateur ; « Tout lire » les remet à
+zéro. Sans canal de notification configuré, rien n'est enregistré et le centre reste vide.
+
 ## Ce qui est suivi
 
 | Sujet | Détail | Alerte e-mail |

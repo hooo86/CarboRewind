@@ -2491,6 +2491,48 @@ l&#39;alerte « job en échec ».</p>
 <article class="doc-page" id="page-monitoring">
 <h2 id="monitoring">Supervision</h2>
 <p>Menu <strong>Supervision</strong> (super-administrateurs) et métriques Prometheus.</p>
+<h3 id="monitoring--tableau-de-bord">Tableau de bord</h3>
+<p>La page d&#39;accueil est découpée en <strong>onglets</strong> (l&#39;onglet ouvert figure dans l&#39;adresse, par
+exemple <code>/?tab=analytics</code>) :</p>
+<table>
+<thead>
+<tr>
+<th>Onglet</th>
+<th>Contenu par défaut</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Vue d&#39;ensemble</strong></td>
+<td>chiffres clés (4 grandes tuiles : comptes, sauvegardés &lt; 24 h, échecs &lt; 24 h, volume stocké ; puis les autres chiffres), sauvegarde manuelle, capacité des disques (lien « Détails » vers Stockage)</td>
+</tr>
+<tr>
+<td><strong>Sauvegardes &amp; Jobs</strong></td>
+<td>derniers jobs ; pastille rouge = échecs des dernières 24 h</td>
+</tr>
+<tr>
+<td><strong>Stockage</strong></td>
+<td>stockage des e-mails, disques des serveurs, NAS, copie 2 ; pastille = alertes disque</td>
+</tr>
+<tr>
+<td><strong>Sécurité &amp; Système</strong></td>
+<td>IP bloquées, origine du spam, certificat HTTPS de CarboRewind, versions ; pastille « OK » ou nombre d&#39;alertes (services arrêtés, IP en liste noire, IP bloquées)</td>
+</tr>
+<tr>
+<td><strong>Analytique</strong></td>
+<td>tendances sur 7, 30 ou 90 jours, filtrables par direction : taux de réussite (et écart avec la période précédente), débit moyen, durée moyenne d&#39;une sauvegarde, croissance du dépôt, courbe du volume sauvegardé, réussies / partielles / échecs, et tableau par direction (comptes, volume des boîtes, volume stocké, réussite, dernière sauvegarde)</td>
+</tr>
+</tbody></table>
+<p>« Personnaliser » montre tous les widgets ; le champ <strong>Onglet</strong> de chacun le range dans
+l&#39;onglet voulu. Les bannières d&#39;alerte restent au-dessus des onglets.</p>
+<p>L&#39;analytique vient de <code>GET /api/dashboard/analytics?days=7|30|90&amp;org_unit_id=…</code> (limité aux
+domaines de l&#39;utilisateur). Une direction regroupe la DG ou la DR et toutes les structures en
+dessous ; les comptes sans structure forment la ligne « Sans structure ».</p>
+<p><strong>Barre du haut</strong> (super-administrateurs) : pastille « Signal agent » (dernier contact d&#39;un
+agent, rouge au-delà de 10 minutes) et cloche du <strong>centre de notifications</strong>. Le centre liste les
+40 derniers messages envoyés par e-mail ou Telegram (<code>GET /api/notifications/feed</code>). Un
+message envoyé sur les deux canaux n&#39;apparaît qu&#39;une fois. Les filtres sont Toutes, Alertes,
+Jobs et Système. Les non lus sont comptés dans ce navigateur ; « Tout lire » les remet à
+zéro. Sans canal de notification configuré, rien n&#39;est enregistré et le centre reste vide.</p>
 <h3 id="monitoring--ce-qui-est-suivi">Ce qui est suivi</h3>
 <table>
 <thead>

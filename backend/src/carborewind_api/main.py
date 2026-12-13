@@ -18,6 +18,7 @@ from .api import account_list as account_list_api
 from .api import accounts as accounts_api
 from .api import agent as agent_api
 from .api import agents as agents_api
+from .api import analytics as analytics_api
 from .api import archives as archives_api
 from .api import audit as audit_api
 from .api import auth as auth_api
@@ -173,6 +174,7 @@ def create_app(settings: Settings | None = None, checks: dict[str, Check] | None
     app.include_router(backups_api.router)
     app.include_router(account_list_api.router)  # before /api/accounts/{id}
     app.include_router(accounts_api.router)
+    app.include_router(analytics_api.router)
     app.include_router(restores_api.router)
     app.include_router(policies_api.router)
     app.include_router(settings_api.router)

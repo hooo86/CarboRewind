@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "carborewind-agent"
-version = "1.4.0"
+version = "1.5.0"
 description = "CarboRewind agent running on the Carbonio host"
 readme = "README.md"
 license = "AGPL-3.0-only"

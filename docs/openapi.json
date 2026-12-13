@@ -1535,6 +1535,98 @@
         "title": "AllBackupRequest",
         "type": "object"
       },
+      "Analytics": {
+        "properties": {
+          "avg_duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Duration S"
+          },
+          "current": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "directions": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRow"
+            },
+            "title": "Directions",
+            "type": "array"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/EntityRow"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "growth_bytes": {
+            "title": "Growth Bytes",
+            "type": "integer"
+          },
+          "org_unit_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Unit Id"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "stored_bytes": {
+            "title": "Stored Bytes",
+            "type": "integer"
+          },
+          "throughput_bps": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Throughput Bps"
+          },
+          "volume": {
+            "items": {
+              "$ref": "#/components/schemas/VolumePoint"
+            },
+            "title": "Volume",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "org_unit_id",
+          "current",
+          "previous",
+          "avg_duration_s",
+          "throughput_bps",
+          "growth_bytes",
+          "stored_bytes",
+          "volume",
+          "entities",
+          "directions"
+        ],
+        "title": "Analytics",
+        "type": "object"
+      },
       "ApplyOut": {
         "properties": {
           "batch": {
@@ -4008,6 +4100,79 @@
         "title": "EnrollResponse",
         "type": "object"
       },
+      "EntityRow": {
+        "properties": {
+          "accounts": {
+            "title": "Accounts",
+            "type": "integer"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "last_backup_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Backup At"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "stored_bytes": {
+            "title": "Stored Bytes",
+            "type": "integer"
+          },
+          "success_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Rate"
+          },
+          "used_bytes": {
+            "title": "Used Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "accounts",
+          "used_bytes",
+          "stored_bytes",
+          "success_rate",
+          "last_backup_at"
+        ],
+        "title": "EntityRow",
+        "type": "object"
+      },
       "ExportColumn": {
         "properties": {
           "key": {
@@ -4196,6 +4361,89 @@
           "error"
         ],
         "title": "FailureIn",
+        "type": "object"
+      },
+      "Feed": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Feed",
+        "type": "object"
+      },
+      "FeedItem": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "alert",
+              "job",
+              "system"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "boolean"
+          },
+          "event": {
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "warning",
+              "ok"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "category",
+          "severity",
+          "subject",
+          "body",
+          "channels",
+          "delivered",
+          "created_at"
+        ],
+        "title": "FeedItem",
         "type": "object"
       },
       "FeedSettingsIn": {
@@ -7863,6 +8111,41 @@
           "created_at"
         ],
         "title": "PendingOut",
+        "type": "object"
+      },
+      "Period": {
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "integer"
+          },
+          "succeeded": {
+            "title": "Succeeded",
+            "type": "integer"
+          },
+          "success_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Success Rate"
+          }
+        },
+        "required": [
+          "succeeded",
+          "failed",
+          "partial",
+          "success_rate"
+        ],
+        "title": "Period",
         "type": "object"
       },
       "PlaceIn": {
@@ -11972,6 +12255,25 @@
         "title": "ViewOut",
         "type": "object"
       },
+      "VolumePoint": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "stored_bytes": {
+            "title": "Stored Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "stored_bytes"
+        ],
+        "title": "VolumePoint",
+        "type": "object"
+      },
       "WidgetIn": {
         "additionalProperties": false,
         "properties": {
@@ -14467,7 +14769,7 @@
   "info": {
     "description": "Hot, point-in-time backup and restore for Carbonio mail servers.",
     "title": "CarboRewind API",
-    "version": "1.3.0"
+    "version": "1.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -18480,6 +18782,69 @@
         ]
       }
     },
+    "/api/dashboard/analytics": {
+      "get": {
+        "description": "Backup trends of the last ``days`` days, and the breakdown by direction.",
+        "operationId": "analytics_api_dashboard_analytics_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "org_unit_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Org Unit Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analytics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analytics",
+        "tags": [
+          "dashboard"
+        ]
+      }
+    },
     "/api/domains": {
       "get": {
         "description": "Domains visible to the caller (all for global roles).",
@@ -22126,6 +22491,52 @@
         "summary": "Verify Now",
         "tags": [
           "monitoring"
+        ]
+      }
+    },
+    "/api/notifications/feed": {
+      "get": {
+        "description": "The latest notifications, one entry per message whatever the channels.",
+        "operationId": "feed_api_notifications_feed_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 40,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Feed",
+        "tags": [
+          "dashboard"
         ]
       }
     },

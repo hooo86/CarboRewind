@@ -70,6 +70,7 @@ describe("authentication", () => {
     ).toBeInTheDocument();
     expect(await screen.findByText("42")).toBeInTheDocument();
     expect(screen.getByText("5 GB")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: /^Backups & Jobs/ }));
     expect(await screen.findByText("bob@example.org")).toBeInTheDocument();
     const login = calls.filter((c) => c.url === "/api/auth/login").at(-1);
     expect(login?.body).toEqual({ username: "alice", password: "good" });

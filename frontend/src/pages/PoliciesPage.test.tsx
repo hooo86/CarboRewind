@@ -528,6 +528,7 @@ describe("dashboard storage", () => {
     });
     window.history.pushState({}, "", "/");
     render(<App />);
+    fireEvent.click(await screen.findByRole("tab", { name: /^Storage/ }));
     const nas = await screen.findByRole("meter", {
       name: "Backup NAS — //nas/backups",
     });

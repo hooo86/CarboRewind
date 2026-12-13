@@ -1,5 +1,8 @@
 import { downloadFile, request } from "./client";
 import type {
+  Analytics,
+  AnalyticsDays,
+  FeedItem,
   ServerCertificate,
   Mailbox,
   MailboxInput,
@@ -195,6 +198,13 @@ export const api = {
   logout: () => request<undefined>("POST", "/api/auth/logout"),
   me: () => request<User>("GET", "/api/auth/me"),
   dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
+  analytics: (days: AnalyticsDays, orgUnitId?: string | null) =>
+    request<Analytics>("GET", "/api/dashboard/analytics", undefined, {
+      days,
+      ...(orgUnitId ? { org_unit_id: orgUnitId } : {}),
+    }),
+  notificationFeed: () =>
+    request<{ items: FeedItem[] }>("GET", "/api/notifications/feed"),
   domains: () =>
     request<Page<Domain>>("GET", "/api/domains", undefined, { limit: 200 }),
   accounts: (domainId: string, q?: string, offset = 0) =>

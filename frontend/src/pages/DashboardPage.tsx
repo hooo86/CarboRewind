@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
@@ -20,6 +20,7 @@ import type {
   WidgetType,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { AnalyticsPanel } from "../components/Analytics";
 import { Icon, type IconName } from "../components/Icon";
 import { JobTable } from "../components/JobTable";
 import { ServerCertificateCard } from "../components/ServerCertificateCard";
@@ -41,6 +42,8 @@ function Tile({
   tone,
   to,
   icon,
+  sub,
+  hero,
 }: {
   label: string;
   value: string | number;
@@ -48,24 +51,30 @@ function Tile({
   /** Page showing exactly what the figure counts (filtered list). */
   to?: string;
   icon?: IconName;
+  /** Caption under the figure (large tiles). */
+  sub?: string;
+  /** One of the four large tiles of the first row. */
+  hero?: boolean;
 }) {
   const body = (
     <>
       {icon && (
         <span className="tile-icon">
-          <Icon name={icon} size={16} />
+          <Icon name={icon} size={hero ? 20 : 16} />
         </span>
       )}
-      <span className="tile-value">{value}</span>
       <span className="tile-label">{label}</span>
+      <span className="tile-value">{value}</span>
+      {sub && <span className="tile-sub">{sub}</span>}
     </>
   );
+  const cls = `tile${hero ? " hero" : ""} ${tone ?? ""}`;
   return to ? (
-    <Link to={to} className={`tile tile-link ${tone ?? ""}`}>
+    <Link to={to} className={`${cls} tile-link`}>
       {body}
     </Link>
   ) : (
-    <div className={`tile ${tone ?? ""}`}>{body}</div>
+    <div className={cls}>{body}</div>
   );
 }
 
@@ -366,6 +375,7 @@ export const KPIS = [
   "archived",
 ] as const;
 type Kpi = (typeof KPIS)[number];
+const HERO_KPIS = new Set<Kpi>(["accounts", "protected", "failed", "stored"]);
 
 const ADMIN_WIDGETS = new Set<WidgetType>([
   "mail_top",
@@ -435,9 +445,148 @@ export function defaultLayout(admin: boolean): Widget[] {
     ...(admin
       ? [w("blocked", "blocked_ips", "half"), w("spam", "spam_sources", "half")]
       : []),
-    w("manual", "manual_backup"),
+    w("manual", "manual_backup", "half"),
     w("jobs", "jobs"),
   ];
+}
+
+/** Tabs of the dashboard; every widget lives in one (its type's, or the one chosen). */
+export type DashTab =
+  | "overview"
+  | "jobs"
+  | "storage"
+  | "security"
+  | "analytics";
+export const WIDGET_TABS: DashTab[] = [
+  "overview",
+  "jobs",
+  "storage",
+  "security",
+  "analytics",
+];
+const TYPE_TAB: Record<WidgetType, DashTab> = {
+  kpis: "overview",
+  manual_backup: "overview",
+  jobs: "jobs",
+  policies: "jobs",
+  storage: "storage",
+  mail_top: "security",
+  spam_sources: "security",
+  blocked_ips: "security",
+};
+
+export function widgetTab(w: Widget): DashTab {
+  const chosen = w.options.tab as DashTab | undefined;
+  return chosen && WIDGET_TABS.includes(chosen) ? chosen : TYPE_TAB[w.type];
+}
+
+/** Options with the tab set (dropped when it is the type's own). */
+function withTab(w: Widget, tab: DashTab): Record<string, unknown> {
+  const { tab: _old, ...rest } = w.options;
+  void _old;
+  return tab === TYPE_TAB[w.type] ? rest : { ...rest, tab };
+}
+
+/** Vue d'ensemble: the disks at a glance, the Stockage tab has the details. */
+function DiskCapacity({
+  d,
+  onDetails,
+}: {
+  d: Dashboard;
+  onDetails: () => void;
+}) {
+  const { t } = useTranslation();
+  const rows: { key: string; label: string; used: number; total: number }[] =
+    [];
+  const seen = new Set<string>();
+  for (const st of d.storage ?? []) {
+    const server = st.mail_store;
+    if (server?.total_bytes)
+      rows.push({
+        key: `s-${st.agent}`,
+        label: t(
+          st.role === "standby"
+            ? "dashboard.capacity.standby"
+            : "dashboard.capacity.server",
+          {
+            agent: st.agent,
+          },
+        ),
+        used: server.total_bytes - (server.free_bytes ?? 0),
+        total: server.total_bytes,
+      });
+    const where = st.source ?? st.path;
+    if (st.total_bytes && !seen.has(where)) {
+      seen.add(where);
+      rows.push({
+        key: `n-${where}`,
+        label:
+          st.kind === "network"
+            ? t("dashboard.capacity.nas")
+            : t("dashboard.backupLocal"),
+        used: st.total_bytes - (st.free_bytes ?? 0),
+        total: st.total_bytes,
+      });
+    }
+    const rep = st.replica;
+    if (rep?.total_bytes && !seen.has(`r-${rep.source ?? rep.path}`)) {
+      seen.add(`r-${rep.source ?? rep.path}`);
+      rows.push({
+        key: `r-${rep.source ?? rep.path}`,
+        label: t("dashboard.capacity.copy2"),
+        used: rep.total_bytes - (rep.free_bytes ?? 0),
+        total: rep.total_bytes,
+      });
+    }
+  }
+  if (rows.length === 0) return null;
+  return (
+    <section className="widget half" aria-label={t("dashboard.capacity.title")}>
+      <div className="widget-head">
+        <h2>
+          <span className="widget-icon">
+            <Icon name="hard_drive" size={18} />
+          </span>
+          {t("dashboard.capacity.title")}
+        </h2>
+        <button type="button" className="link with-icon" onClick={onDetails}>
+          {t("dashboard.capacity.details")}
+          <Icon name="arrow_forward" size={16} />
+        </button>
+      </div>
+      <div className="capacity">
+        {rows.map((r) => {
+          const pct = r.total
+            ? Math.min(100, Math.round((100 * r.used) / r.total))
+            : 0;
+          const tone = pct >= 90 ? "bad" : pct >= 75 ? "warn" : "ok";
+          return (
+            <div key={r.key} className="capacity-row">
+              <div className="capacity-head">
+                <span>{r.label}</span>
+                <span className="mono muted">
+                  {formatBytes(r.used)} / {formatBytes(r.total)} ({pct} %)
+                </span>
+              </div>
+              <div
+                className="gauge-bar"
+                role="meter"
+                aria-label={r.label}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={pct}
+              >
+                <span
+                  className={`gauge-fill ${tone}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 const opt = <T,>(w: Widget, key: string, fallback: T): T =>
@@ -476,6 +625,8 @@ function KpiTiles({ d, items }: { d: Dashboard; items: Kpi[] }) {
         to={LINKS.accounts}
         icon="users"
         value={d.accounts}
+        hero
+        sub={t("dashboard.sub.accounts")}
       />
     ),
     protected: (
@@ -485,6 +636,12 @@ function KpiTiles({ d, items }: { d: Dashboard; items: Kpi[] }) {
         icon="check"
         value={d.protected_24h}
         tone="ok"
+        hero
+        sub={t("dashboard.sub.protected", {
+          pct: d.accounts
+            ? Math.round((100 * d.protected_24h) / d.accounts)
+            : 0,
+        })}
       />
     ),
     never: (
@@ -528,6 +685,12 @@ function KpiTiles({ d, items }: { d: Dashboard; items: Kpi[] }) {
         icon="failed"
         value={d.jobs_failed_24h}
         tone={d.jobs_failed_24h ? "bad" : undefined}
+        hero
+        sub={
+          d.jobs_failed_24h
+            ? t("dashboard.sub.failed")
+            : t("dashboard.sub.noFailure")
+        }
       />
     ),
     stored: (
@@ -536,6 +699,15 @@ function KpiTiles({ d, items }: { d: Dashboard; items: Kpi[] }) {
         to={LINKS.stored}
         icon="database"
         value={formatBytes(d.stored_bytes)}
+        tone="accent"
+        hero
+        sub={
+          d.mail_used_bytes
+            ? t("dashboard.sub.stored", {
+                mail: formatBytes(d.mail_used_bytes),
+              })
+            : undefined
+        }
       />
     ),
     agents:
@@ -565,19 +737,35 @@ function KpiTiles({ d, items }: { d: Dashboard; items: Kpi[] }) {
       />
     ),
   };
+  const heroes = items.filter((k) => HERO_KPIS.has(k));
+  const others = items.filter((k) => !HERO_KPIS.has(k));
   return (
     <>
-      <section className="tiles" aria-label={t("dashboard.title")}>
-        {items.map((k) => (
-          <Fragment key={k}>{tiles[k]}</Fragment>
-        ))}
-      </section>
       {d.last_agent_heartbeat && (
-        <p className="muted">
+        <p className="muted small kpi-heartbeat">
           {t("dashboard.heartbeat", {
             when: formatRelative(d.last_agent_heartbeat),
           })}
         </p>
+      )}
+      {heroes.length > 0 && (
+        <section className="tiles hero" aria-label={t("dashboard.title")}>
+          {heroes.map((k) => (
+            <Fragment key={k}>{tiles[k]}</Fragment>
+          ))}
+        </section>
+      )}
+      {others.length > 0 && (
+        <section
+          className="tiles small"
+          aria-label={
+            heroes.length ? t("dashboard.moreFigures") : t("dashboard.title")
+          }
+        >
+          {others.map((k) => (
+            <Fragment key={k}>{tiles[k]}</Fragment>
+          ))}
+        </section>
       )}
     </>
   );
@@ -1075,6 +1263,12 @@ export function DashboardPage() {
   const [adding, setAdding] = useState<WidgetType>("jobs");
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const asked = params.get("tab") as DashTab | null;
+  const tab: DashTab =
+    asked && WIDGET_TABS.includes(asked) ? asked : "overview";
+  const setTab = (next: DashTab) =>
+    setParams(next === "overview" ? {} : { tab: next }, { replace: true });
 
   useEffect(() => {
     api
@@ -1113,17 +1307,59 @@ export function DashboardPage() {
     }
   }
 
+  const d = stats.state === "ready" ? stats.data : null;
+  const failed = d?.jobs_failed_24h ?? 0;
+  const securityIssues =
+    (d?.services_down?.length ?? 0) +
+    (d?.blacklisted?.length ?? 0) +
+    blockedNow.length;
+  const storageIssues = d?.server_disk_alerts?.length ?? 0;
+  const shown = editing ? layout : layout.filter((w) => widgetTab(w) === tab);
+  const tabs: {
+    id: DashTab;
+    icon: IconName;
+    badge?: { text: string; tone: string };
+  }[] = [
+    { id: "overview", icon: "dashboard" },
+    {
+      id: "jobs",
+      icon: "swap_horiz",
+      badge: failed ? { text: String(failed), tone: "bad" } : undefined,
+    },
+    {
+      id: "storage",
+      icon: "hard_drive",
+      badge: storageIssues
+        ? { text: String(storageIssues), tone: "warn" }
+        : undefined,
+    },
+    {
+      id: "security",
+      icon: "shield",
+      badge: securityIssues
+        ? { text: String(securityIssues), tone: "bad" }
+        : d
+          ? { text: t("dashboard.tabs.securityOk"), tone: "ok" }
+          : undefined,
+    },
+    { id: "analytics", icon: "chart" },
+  ];
+
   return (
     <>
       <div className="page-head">
-        <h1>{t("dashboard.title")}</h1>
+        <div>
+          <h1>{t("dashboard.title")}</h1>
+          <p className="muted page-sub">{t("dashboard.subtitle")}</p>
+        </div>
         {!editing ? (
           <button
             type="button"
-            className="secondary"
+            className="secondary with-icon"
             disabled={saved === undefined}
             onClick={() => setDraft(layout)}
           >
+            <Icon name="tune" size={18} />
             {t("widgets.customize")}
           </button>
         ) : (
@@ -1254,149 +1490,221 @@ export function DashboardPage() {
           {error}
         </p>
       )}
-      {editing && (
-        <div className="card row widget-add">
-          <label>
-            {t("widgets.add")}
-            <select
-              value={adding}
-              onChange={(e) => setAdding(e.target.value as WidgetType)}
+      {!editing && (
+        <div
+          className="dash-tabs"
+          role="tablist"
+          aria-label={t("dashboard.tabs.label")}
+        >
+          {tabs.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              id={`dash-tab-${x.id}`}
+              aria-selected={tab === x.id}
+              aria-controls="dash-panel"
+              onClick={() => setTab(x.id)}
             >
-              {WIDGET_TYPES.filter(allowed).map((type) => (
-                <option key={type} value={type}>
-                  {t(`widgets.types.${type}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            className="align-end"
-            onClick={() =>
-              setDraft((d) => {
-                const list = d ?? layout;
-                return [
-                  ...list,
-                  {
-                    id: newId(adding, list),
-                    type: adding,
-                    size: "full",
-                    options: defaultOptions(adding),
-                  },
-                ];
-              })
-            }
-          >
-            {t("widgets.addButton")}
-          </button>
-          <p className="muted small grow">{t("widgets.help")}</p>
+              <Icon name={x.icon} size={18} />
+              {t(`dashboard.tabs.${x.id}`)}
+              {x.badge && (
+                <span className={`tab-badge ${x.badge.tone}`}>
+                  {x.badge.text}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       )}
-      {layout.length === 0 && <p className="muted">{t("widgets.empty")}</p>}
-      <div className="dash-grid">
-        {layout.map((w, index) => {
-          const title = w.title || t(`widgets.types.${w.type}`);
-          return (
-            <section
-              key={w.id}
-              className={`widget ${w.size === "half" ? "half" : "full"}${editing ? " editing" : ""}`}
-              aria-label={title}
+      <div
+        id="dash-panel"
+        role={editing ? undefined : "tabpanel"}
+        aria-labelledby={editing ? undefined : `dash-tab-${tab}`}
+      >
+        {editing && (
+          <div className="card row widget-add">
+            <label>
+              {t("widgets.add")}
+              <select
+                value={adding}
+                onChange={(e) => setAdding(e.target.value as WidgetType)}
+              >
+                {WIDGET_TYPES.filter(allowed).map((type) => (
+                  <option key={type} value={type}>
+                    {t(`widgets.types.${type}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="align-end"
+              onClick={() =>
+                setDraft((d) => {
+                  const list = d ?? layout;
+                  return [
+                    ...list,
+                    {
+                      id: newId(adding, list),
+                      type: adding,
+                      size: "full",
+                      options: defaultOptions(adding),
+                    },
+                  ];
+                })
+              }
             >
-              <div className="widget-head">
-                <h2>
-                  <span className="widget-icon">
-                    <Icon
-                      name={WIDGET_ICONS[w.type] ?? "dashboard"}
-                      size={18}
+              {t("widgets.addButton")}
+            </button>
+            <p className="muted small grow">{t("widgets.help")}</p>
+          </div>
+        )}
+        {!editing && tab === "analytics" ? (
+          <AnalyticsPanel />
+        ) : (
+          <>
+            {shown.length === 0 && tab !== "overview" && !editing && (
+              <p className="muted">{t("widgets.emptyTab")}</p>
+            )}
+            {layout.length === 0 && editing && (
+              <p className="muted">{t("widgets.empty")}</p>
+            )}
+            <div className="dash-grid">
+              {shown.map((w) => {
+                const index = layout.indexOf(w);
+                const title = w.title || t(`widgets.types.${w.type}`);
+                return (
+                  <section
+                    key={w.id}
+                    className={`widget widget-${w.type} ${w.size === "half" ? "half" : "full"}${editing ? " editing" : ""}`}
+                    aria-label={title}
+                  >
+                    <div className="widget-head">
+                      <h2>
+                        <span className="widget-icon">
+                          <Icon
+                            name={WIDGET_ICONS[w.type] ?? "dashboard"}
+                            size={18}
+                          />
+                        </span>
+                        {title}
+                      </h2>
+                      {!editing && widgetLink(w) && (
+                        <Link to={widgetLink(w) ?? "/"} className="small">
+                          {t("widgets.seeAll")}
+                        </Link>
+                      )}
+                      {editing && (
+                        <span className="actions">
+                          <button
+                            type="button"
+                            className="small secondary"
+                            disabled={index === 0}
+                            aria-label={t("widgets.up", { title })}
+                            onClick={() => move(index, -1)}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className="small secondary"
+                            disabled={index === layout.length - 1}
+                            aria-label={t("widgets.down", { title })}
+                            onClick={() => move(index, 1)}
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            className="small secondary"
+                            onClick={() =>
+                              change(w.id, {
+                                size: w.size === "half" ? "full" : "half",
+                              })
+                            }
+                          >
+                            {w.size === "half"
+                              ? t("widgets.fullWidth")
+                              : t("widgets.halfWidth")}
+                          </button>
+                          <button
+                            type="button"
+                            className="small secondary"
+                            aria-label={t("widgets.remove", { title })}
+                            onClick={() =>
+                              setDraft((d) =>
+                                (d ?? layout).filter((x) => x.id !== w.id),
+                              )
+                            }
+                          >
+                            {t("widgets.removeShort")}
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                    {editing && (
+                      <div className="widget-options">
+                        <label>
+                          {t("widgets.tab")}
+                          <select
+                            value={widgetTab(w)}
+                            onChange={(e) =>
+                              change(w.id, {
+                                options: withTab(w, e.target.value as DashTab),
+                              })
+                            }
+                          >
+                            {WIDGET_TABS.map((x) => (
+                              <option key={x} value={x}>
+                                {t(`dashboard.tabs.${x}`)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          {t("widgets.title")}
+                          <input
+                            value={w.title ?? ""}
+                            maxLength={80}
+                            placeholder={t(`widgets.types.${w.type}`)}
+                            onChange={(e) =>
+                              change(w.id, { title: e.target.value || null })
+                            }
+                          />
+                        </label>
+                        <WidgetOptions
+                          w={w}
+                          onChange={(options) => change(w.id, { options })}
+                        />
+                      </div>
+                    )}
+                    <WidgetBody
+                      w={w}
+                      refresh={tick}
+                      stats={stats}
+                      reloadStats={reloadStats}
+                      onQueued={() => setTick((n) => n + 1)}
                     />
-                  </span>
-                  {title}
-                </h2>
-                {!editing && widgetLink(w) && (
-                  <Link to={widgetLink(w) ?? "/"} className="small">
-                    {t("widgets.seeAll")}
-                  </Link>
+                  </section>
+                );
+              })}
+              {!editing &&
+                tab === "overview" &&
+                d &&
+                (d.storage?.length ?? 0) > 0 && (
+                  <DiskCapacity d={d} onDetails={() => setTab("storage")} />
                 )}
-                {editing && (
-                  <span className="actions">
-                    <button
-                      type="button"
-                      className="small secondary"
-                      disabled={index === 0}
-                      aria-label={t("widgets.up", { title })}
-                      onClick={() => move(index, -1)}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      className="small secondary"
-                      disabled={index === layout.length - 1}
-                      aria-label={t("widgets.down", { title })}
-                      onClick={() => move(index, 1)}
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
-                      className="small secondary"
-                      onClick={() =>
-                        change(w.id, {
-                          size: w.size === "half" ? "full" : "half",
-                        })
-                      }
-                    >
-                      {w.size === "half"
-                        ? t("widgets.fullWidth")
-                        : t("widgets.halfWidth")}
-                    </button>
-                    <button
-                      type="button"
-                      className="small secondary"
-                      aria-label={t("widgets.remove", { title })}
-                      onClick={() =>
-                        setDraft((d) =>
-                          (d ?? layout).filter((x) => x.id !== w.id),
-                        )
-                      }
-                    >
-                      {t("widgets.removeShort")}
-                    </button>
-                  </span>
-                )}
-              </div>
-              {editing && (
-                <div className="widget-options">
-                  <label>
-                    {t("widgets.title")}
-                    <input
-                      value={w.title ?? ""}
-                      maxLength={80}
-                      placeholder={t(`widgets.types.${w.type}`)}
-                      onChange={(e) =>
-                        change(w.id, { title: e.target.value || null })
-                      }
-                    />
-                  </label>
-                  <WidgetOptions
-                    w={w}
-                    onChange={(options) => change(w.id, { options })}
-                  />
-                </div>
-              )}
-              <WidgetBody
-                w={w}
-                refresh={tick}
-                stats={stats}
-                reloadStats={reloadStats}
-                onQueued={() => setTick((n) => n + 1)}
-              />
-            </section>
-          );
-        })}
+            </div>
+            {!editing && tab === "security" && (
+              <>
+                <ServerCertificateCard />
+                {d && <Versions d={d} />}
+              </>
+            )}
+          </>
+        )}
       </div>
-      <ServerCertificateCard />
-      {stats.state === "ready" && <Versions d={stats.data} />}
     </>
   );
 }

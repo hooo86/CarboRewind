@@ -70,6 +70,13 @@ function open(role = user("super_admin"), extra = {}) {
   return calls;
 }
 
+/** Open one tab of the dashboard (its name may end with a badge). */
+async function goTab(name: string) {
+  fireEvent.click(
+    await screen.findByRole("tab", { name: new RegExp(`^${name}`) }),
+  );
+}
+
 beforeEach(async () => {
   await i18n.changeLanguage("en");
 });
@@ -98,9 +105,11 @@ describe("dashboard", () => {
   it("shows copy 2 and starts a manual backup of a domain", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const calls = open();
+    await goTab("Storage");
     expect(
       await screen.findByText("Copy 2 — //nas2/copie02"),
     ).toBeInTheDocument();
+    await goTab("Overview");
     fireEvent.change(await screen.findByLabelText("Accounts"), {
       target: { value: DOMAIN_ID },
     });
@@ -156,8 +165,9 @@ describe("dashboard", () => {
     expect(
       screen.getByRole("link", { name: "Open monitoring" }),
     ).toHaveAttribute("href", "/monitoring");
+    await goTab("Storage");
     expect(
-      screen.getByText("archived (3 messages, 2 MB freed)"),
+      await screen.findByText("archived (3 messages, 2 MB freed)"),
     ).toBeInTheDocument();
   });
 
@@ -198,6 +208,7 @@ describe("dashboard", () => {
         ],
       },
     });
+    await goTab("Security");
     const box = await screen.findByRole("region", { name: "Versions" });
     expect(box).toHaveTextContent("CarboRewind 1.0.0");
     expect(box).toHaveTextContent("build abc1234");
@@ -277,6 +288,7 @@ describe("dashboard", () => {
         body: { at: "2026-12-13T10:01:00Z" },
       },
     });
+    await goTab("Security");
     const box = await screen.findByRole("region", {
       name: "CarboRewind HTTPS certificate",
     });
@@ -344,6 +356,7 @@ describe("dashboard", () => {
         body: { at: "2026-12-13T10:01:00Z" },
       },
     });
+    await goTab("Security");
     const box = await screen.findByRole("region", {
       name: "CarboRewind HTTPS certificate",
     });
@@ -586,6 +599,7 @@ describe("customizable dashboard", () => {
         log_status: "ok",
       },
     });
+    await goTab("Security");
     expect(
       await screen.findByText(
         /2 addresses failed to log in without being blocked/,
@@ -604,6 +618,7 @@ describe("customizable dashboard", () => {
       },
       "GET /api/policies": { status: 500, body: {} },
     });
+    await goTab("Backups");
     expect(await screen.findByText(/HTTP 500|status 500/)).toBeInTheDocument();
   });
 
@@ -613,6 +628,10 @@ describe("customizable dashboard", () => {
       "GET /api/mail/security": security,
       "GET /api/mail/spam-sources": spam,
     });
+    expect(
+      await screen.findByRole("region", { name: "Key figures" }),
+    ).toBeInTheDocument();
+    await goTab("Security");
     const blocked = await screen.findByRole("region", {
       name: "Blocked IPs and failed logins",
     });
@@ -624,9 +643,6 @@ describe("customizable dashboard", () => {
     const origin = screen.getByRole("region", { name: "Spam origin" });
     expect(
       await within(origin).findByText("spammer.co.uk"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("region", { name: "Key figures" }),
     ).toBeInTheDocument();
   });
 
@@ -729,5 +745,173 @@ describe("customizable dashboard", () => {
     expect(
       await screen.findByRole("region", { name: "Key figures" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("dashboard tabs, analytics and notification centre", () => {
+  const analytics = (days: number) => ({
+    days,
+    org_unit_id: null,
+    current: { succeeded: 99, failed: 1, partial: 2, success_rate: 99 },
+    previous: { succeeded: 90, failed: 10, partial: 0, success_rate: 90 },
+    avg_duration_s: 14.2,
+    throughput_bps: 148 * 1024 ** 2,
+    growth_bytes: 5 * 1024 ** 3,
+    stored_bytes: 122 * 1024 ** 3,
+    volume: [
+      { day: "2026-12-11", stored_bytes: 117 * 1024 ** 3 },
+      { day: "2026-12-12", stored_bytes: 120 * 1024 ** 3 },
+      { day: "2026-12-13", stored_bytes: 122 * 1024 ** 3 },
+    ],
+    entities: [
+      {
+        id: "dg",
+        name: "Direction Générale",
+        accounts: 184,
+        used_bytes: 54 * 1024 ** 3,
+        stored_bytes: 31 * 1024 ** 3,
+        success_rate: 100,
+        last_backup_at: "2026-12-13T21:38:00Z",
+      },
+    ],
+    directions: [
+      {
+        id: "dg",
+        name: "Direction Générale",
+        accounts: 184,
+        used_bytes: 0,
+        stored_bytes: 0,
+        success_rate: 100,
+        last_backup_at: null,
+      },
+    ],
+  });
+
+  it("shows the trends and filters them by period and direction", async () => {
+    const calls = open(user("super_admin"), {
+      "GET /api/dashboard/analytics": (c: { url: string }) => ({
+        body: analytics(
+          Number(new URL(c.url, "http://x").searchParams.get("days") ?? 30),
+        ),
+      }),
+    });
+    await goTab("Analytics");
+    expect(await screen.findByText("99 %")).toBeInTheDocument();
+    expect(screen.getByText("+9 % vs previous period")).toBeInTheDocument();
+    expect(screen.getByText("148 MB/s")).toBeInTheDocument();
+    expect(screen.getByText("14.2 s")).toBeInTheDocument();
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Direction Générale")).toBeInTheDocument();
+    expect(within(table).getByText("184")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "7 days" }));
+    await waitFor(() =>
+      expect(calls.some((c) => c.url.includes("days=7"))).toBe(true),
+    );
+    fireEvent.change(screen.getByLabelText("Direction"), {
+      target: { value: "dg" },
+    });
+    await waitFor(() =>
+      expect(calls.some((c) => c.url.includes("org_unit_id=dg"))).toBe(true),
+    );
+    expect(window.location.search).toBe("?tab=analytics");
+  });
+
+  it("badges the failures and moves a widget to another tab", async () => {
+    let saved: unknown;
+    open(user("super_admin"), {
+      "GET /api/dashboard": { ...dashboard, jobs_failed_24h: 6 },
+      "GET /api/me/dashboard": {
+        widgets: [{ id: "jobs", type: "jobs", size: "full", options: {} }],
+      },
+      "PUT /api/me/dashboard": (c: { body: unknown }) => {
+        saved = c.body;
+        return { body: c.body };
+      },
+    });
+    expect(
+      await screen.findByRole("tab", { name: "Backups & Jobs 6" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Latest jobs" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Customize" }));
+    const jobs = screen.getByRole("region", { name: "Latest jobs" });
+    fireEvent.change(within(jobs).getByLabelText("Tab"), {
+      target: { value: "overview" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(saved).toBeDefined());
+    expect(saved).toEqual({
+      widgets: [
+        {
+          id: "jobs",
+          type: "jobs",
+          size: "full",
+          options: { tab: "overview" },
+        },
+      ],
+    });
+    expect(
+      await screen.findByRole("region", { name: "Latest jobs" }),
+    ).toBeInTheDocument();
+  });
+
+  it("lists the notifications, filters them and marks them read", async () => {
+    localStorage.removeItem("carborewind.notifications.seen");
+    open(user("super_admin"), {
+      "GET /api/notifications/feed": {
+        items: [
+          {
+            id: 12,
+            event: "job_failed",
+            category: "job",
+            severity: "critical",
+            subject: "6 backups failed",
+            body: "Direction Régionale Ouest",
+            channels: ["email", "telegram"],
+            delivered: true,
+            created_at: "2026-12-13T21:26:00Z",
+          },
+          {
+            id: 11,
+            event: "certificate_renewed",
+            category: "system",
+            severity: "ok",
+            subject: "HTTPS certificate renewed",
+            body: "valid 89 more days",
+            channels: ["email"],
+            delivered: true,
+            created_at: "2026-12-13T19:54:00Z",
+          },
+        ],
+      },
+    });
+    const bell = await screen.findByRole("button", {
+      name: "Notifications — 2 unread",
+    });
+    fireEvent.click(bell);
+    const drawer = screen.getByRole("dialog", { name: "Notification centre" });
+    expect(within(drawer).getByText("6 backups failed")).toBeInTheDocument();
+    expect(within(drawer).getByText("Critical")).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("button", { name: "System (1)" }));
+    expect(within(drawer).queryByText("6 backups failed")).toBeNull();
+    expect(
+      within(drawer).getByText("HTTPS certificate renewed"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(drawer).getByRole("button", { name: "Mark all read" }),
+    );
+    expect(localStorage.getItem("carborewind.notifications.seen")).toBe("12");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Close" }));
+    expect(
+      screen.getByRole("button", { name: "Notifications" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not show the notification centre to viewers", async () => {
+    open(user("viewer"));
+    expect(
+      await screen.findByRole("region", { name: "Key figures" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Notifications/ })).toBeNull();
   });
 });

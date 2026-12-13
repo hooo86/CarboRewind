@@ -5,6 +5,34 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-13
+
+### Added
+
+- Tableau de bord au design Stitch « Modern Tab Dashboard ». Il est organisé en onglets : Vue d'ensemble, Sauvegardes & Jobs, Stockage, Sécurité & Système et Analytique. Les onglets portent des pastilles d'état. La Vue d'ensemble affiche de grandes tuiles de chiffres clés et une carte « Capacité des disques ». Chaque widget peut être rangé dans un onglet depuis « Personnaliser ».
+- Onglet Analytique (sur 7, 30 ou 90 jours, filtrable par direction) :
+  - taux de réussite des sauvegardes comparé à la période précédente ;
+  - débit et durée moyens ;
+  - croissance du dépôt et courbe du volume sauvegardé ;
+  - répartition réussies / partielles / échecs ;
+  - tableau par direction (DG / DR).
+
+  Nouvelle API `GET /api/dashboard/analytics`.
+- Centre de notifications (cloche en haut à droite, super-administrateurs) :
+  - les derniers messages e-mail et Telegram, avec filtres Alertes / Jobs / Système ;
+  - un compteur de non lus et « Tout lire » ;
+  - nouvelle API `GET /api/notifications/feed`.
+
+  Pastille « Signal agent » dans la barre du haut.
+
+### Changed
+
+- Nouvelle palette sur toutes les pages, en thème sombre comme en clair :
+  - fonds marine #11131B, cartes #191B23 et contours #434655 ;
+  - bleu primaire #2563EB ;
+  - bannières et pastilles en conteneurs tonaux ;
+  - polices Red Hat Text (titres), Instrument Sans (texte) et Source Code Pro (chiffres et codes).
+
 ## [1.4.0] - 2026-12-13
 
 ### Added

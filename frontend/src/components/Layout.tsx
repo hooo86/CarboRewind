@@ -11,6 +11,7 @@ import { setLanguage, type Language } from "../i18n";
 import { savedTheme, setTheme, type Theme } from "../theme";
 import { Icon, type IconName } from "./Icon";
 import { Logo } from "./Logo";
+import { AgentSignal, NotificationCenter } from "./NotificationCenter";
 
 export function LanguageSelect() {
   const { t, i18n } = useTranslation();
@@ -431,7 +432,11 @@ export function Layout() {
             </button>
             <Breadcrumb tree={tree} />
           </div>
-          <UserMenu />
+          <div className="appbar-right">
+            {canManageSettings && <AgentSignal />}
+            {canManageSettings && <NotificationCenter />}
+            <UserMenu />
+          </div>
         </header>
         <main className="content">
           <Outlet />

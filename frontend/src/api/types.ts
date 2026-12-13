@@ -268,6 +268,53 @@ export interface Dashboard {
   mail_queue_total?: number | null;
 }
 
+export type AnalyticsDays = 7 | 30 | 90;
+
+export interface AnalyticsPeriod {
+  succeeded: number;
+  failed: number;
+  partial: number;
+  success_rate: number | null;
+}
+
+export interface AnalyticsEntity {
+  id: string | null;
+  name: string | null;
+  accounts: number;
+  used_bytes: number;
+  stored_bytes: number;
+  success_rate: number | null;
+  last_backup_at: string | null;
+}
+
+/** Dashboard → Analytique: backup trends and the breakdown by direction. */
+export interface Analytics {
+  days: AnalyticsDays;
+  org_unit_id: string | null;
+  current: AnalyticsPeriod;
+  previous: AnalyticsPeriod;
+  avg_duration_s: number | null;
+  throughput_bps: number | null;
+  growth_bytes: number;
+  stored_bytes: number;
+  volume: { day: string; stored_bytes: number }[];
+  entities: AnalyticsEntity[];
+  directions: AnalyticsEntity[];
+}
+
+/** One message of the notification centre (e-mail and Telegram merged). */
+export interface FeedItem {
+  id: number;
+  event: string;
+  category: "alert" | "job" | "system";
+  severity: "critical" | "warning" | "ok";
+  subject: string;
+  body: string;
+  channels: string[];
+  delivered: boolean;
+  created_at: string;
+}
+
 /** Messages blocked in the mail queue for more than 24 hours. */
 export interface StuckMail {
   count: number;
