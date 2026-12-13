@@ -707,7 +707,7 @@ async def services(body: ServicesIn, agent: CurrentAgent, db: DbSession) -> dict
     answer: dict[str, Any] = {"queue_actions": mail_queue.deliver(agent, now)}
     renew = (agent.storage or {}).get("cert_renew_request")
     if renew and not renew.get("sent_at"):
-        answer["cert_renew"] = {"id": renew["id"]}
+        answer["cert_renew"] = {"id": renew["id"], "dry_run": bool(renew.get("dry_run"))}
         agent.storage = {
             **(agent.storage or {}),
             "cert_renew_request": {**renew, "sent_at": now.isoformat()},

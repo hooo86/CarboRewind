@@ -32,13 +32,18 @@ export function CertificatePanel({
   const result = cert.last_result;
   const asked = view.cert_renew_request;
 
-  async function renew() {
+  async function renew(dryRun = false) {
     if (!agentId) return;
     setBusy(true);
     setNotice(null);
     try {
-      await api.certRenew(agentId);
-      setNotice({ kind: "ok", text: t("monitoring.cert.renewAsked") });
+      await api.certRenew(agentId, dryRun);
+      setNotice({
+        kind: "ok",
+        text: t(
+          dryRun ? "monitoring.cert.testAsked" : "monitoring.cert.renewAsked",
+        ),
+      });
       onChange();
     } catch (err) {
       setNotice({
@@ -57,14 +62,25 @@ export function CertificatePanel({
           {t("monitoring.cert.title")} — {cert.name || "?"}
         </h3>
         {agentId && cert.name && (
-          <button
-            type="button"
-            className="small secondary"
-            disabled={busy}
-            onClick={() => void renew()}
-          >
-            {t("monitoring.cert.renew")}
-          </button>
+          <>
+            <button
+              type="button"
+              className="small secondary"
+              disabled={busy}
+              title={t("monitoring.cert.testHint")}
+              onClick={() => void renew(true)}
+            >
+              {t("monitoring.cert.test")}
+            </button>
+            <button
+              type="button"
+              className="small secondary"
+              disabled={busy}
+              onClick={() => void renew()}
+            >
+              {t("monitoring.cert.renew")}
+            </button>
+          </>
         )}
       </div>
       <p className={tone(cert.days_left ?? undefined, cert.alert_days)}>
@@ -133,13 +149,28 @@ export function CertificatePanel({
       </p>
       {asked && !result && (
         <p className="muted small">
-          {t("monitoring.cert.pending", {
-            by: asked.by,
-            when: formatDate(asked.at),
-          })}
+          {t(
+            asked.dry_run
+              ? "monitoring.cert.testPending"
+              : "monitoring.cert.pending",
+            {
+              by: asked.by,
+              when: formatDate(asked.at),
+            },
+          )}
         </p>
       )}
-      {result && (
+      {result?.dry_run && (
+        <p className={result.ok ? "ok-text" : "bad-text"}>
+          {result.ok
+            ? t("monitoring.cert.testOk", { when: formatDate(result.at) })
+            : t("monitoring.cert.testFailed", {
+                when: formatDate(result.at),
+                error: result.error ?? "",
+              })}
+        </p>
+      )}
+      {result && !result.dry_run && (
         <p
           className={
             result.renewed ? "ok-text" : result.ok ? "muted" : "bad-text"
@@ -157,6 +188,12 @@ export function CertificatePanel({
                   error: result.error ?? "?",
                 })}
         </p>
+      )}
+      {result?.output && (result.dry_run || !result.ok) && (
+        <details>
+          <summary className="small">{t("monitoring.cert.output")}</summary>
+          <pre className="small">{result.output}</pre>
+        </details>
       )}
       {cert.note && <p className="muted small">{cert.note}</p>}
       <NoticeBar notice={notice} />

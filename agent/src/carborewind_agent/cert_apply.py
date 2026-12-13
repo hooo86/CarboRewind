@@ -13,6 +13,10 @@ The agent writes ``/var/lib/carborewind/cert/request.json`` (see :mod:`.certchec
    and restarts the proxy and the MTA, so that HTTPS, IMAP and SMTP present it;
 4. writes ``status.json`` (root:carborewind 0640): outcome, new end of validity, the end
    of the output.
+
+With ``"dry_run": true`` (« Tester le renouvellement » in the interface), only step 2 runs,
+as ``certbot renew --dry-run``: the domain is validated against the Let's Encrypt staging
+server, nothing is saved, deployed nor restarted.
 """
 
 from __future__ import annotations
@@ -78,10 +82,12 @@ def not_after(path: Path) -> datetime | None:
         return None
 
 
-def _certbot(name: str) -> list[str]:
+def _certbot(name: str, dry_run: bool = False) -> list[str]:
     for path, as_zextras in CERTBOTS:
         if path.is_file():
             cmd = [str(path), "renew", "--cert-name", name, "--non-interactive"]
+            if dry_run:
+                cmd.append("--dry-run")
             if as_zextras:
                 return ["/usr/sbin/runuser", "-u", ZEXTRAS, "--", *cmd]
             return cmd
@@ -126,6 +132,8 @@ def apply(cert_dir: Path = CERT_DIR, run: Any = subprocess.run) -> dict[str, Any
         request_id if isinstance(request_id, str) and REQUEST_ID.fullmatch(request_id) else None
     )
     name = str(request.get("name") or "").strip().lower()
+    dry_run = request.get("dry_run") is True
+    status["dry_run"] = dry_run
     output: list[str] = []
 
     def step(cmd: list[str]) -> int:
@@ -138,25 +146,30 @@ def apply(cert_dir: Path = CERT_DIR, run: Any = subprocess.run) -> dict[str, Any
             raise ValueError("unknown action")
         if not valid_name(name):
             raise ValueError("invalid server name")
-        current = not_after(COMMERCIAL / "commercial.crt")
-        if step(_certbot(name)) != 0:
-            raise RuntimeError("certbot renew failed")
-        live = _live(name)
-        if live is None:
-            raise RuntimeError(f"no certbot certificate named {name}")
-        fresh = not_after(live / "cert.pem")
-        status["not_after"] = fresh.isoformat() if fresh else None
-        if fresh is None or (current is not None and fresh <= current):
-            # Not due yet (certbot renews in the last 30 days), or already deployed.
-            status["ok"] = True
-            status["error"] = "certbot did not produce a newer certificate (not due yet?)"
+        if dry_run:
+            if step(_certbot(name, dry_run=True)) != 0:
+                raise RuntimeError("certbot renew --dry-run failed: the renewal would fail")
+            status["ok"] = True  # validated by Let's Encrypt (staging); nothing changed
         else:
-            _stage(live)
-            if step(DEPLOY) != 0:
-                raise RuntimeError("zmcertmgr deploycrt failed")
-            for cmd in RESTART:
-                step(cmd)
-            status["ok"] = status["renewed"] = True
+            current = not_after(COMMERCIAL / "commercial.crt")
+            if step(_certbot(name)) != 0:
+                raise RuntimeError("certbot renew failed")
+            live = _live(name)
+            if live is None:
+                raise RuntimeError(f"no certbot certificate named {name}")
+            fresh = not_after(live / "cert.pem")
+            status["not_after"] = fresh.isoformat() if fresh else None
+            if fresh is None or (current is not None and fresh <= current):
+                # Not due yet (certbot renews in the last 30 days), or already deployed.
+                status["ok"] = True
+                status["error"] = "certbot did not produce a newer certificate (not due yet?)"
+            else:
+                _stage(live)
+                if step(DEPLOY) != 0:
+                    raise RuntimeError("zmcertmgr deploycrt failed")
+                for cmd in RESTART:
+                    step(cmd)
+                status["ok"] = status["renewed"] = True
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired, KeyError) as exc:
         status["error"] = str(exc)[:500]
     status["output"] = "\n".join(output)[-OUTPUT_TAIL:]

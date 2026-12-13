@@ -534,8 +534,11 @@ export const api = {
         force,
       },
     ),
-  certRenew: (agent_id: string) =>
-    request<{ id: string }>("POST", "/api/monitoring/cert-renew", { agent_id }),
+  certRenew: (agent_id: string, dry_run = false) =>
+    request<{ id: string }>("POST", "/api/monitoring/cert-renew", {
+      agent_id,
+      dry_run,
+    }),
   pauseAutostart: (minutes: number) =>
     request<{ paused_until: string | null }>(
       "POST",

@@ -942,7 +942,12 @@ export interface ServicesView {
     sent_at: string | null;
   } | null;
   certificate?: CertificateReport | null;
-  cert_renew_request?: { id: string; by: string; at: string } | null;
+  cert_renew_request?: {
+    id: string;
+    by: string;
+    at: string;
+    dry_run?: boolean;
+  } | null;
 }
 
 export interface CertificateInfo {
@@ -975,6 +980,8 @@ export interface CertificateReport {
     renewed: boolean;
     not_after: string | null;
     error: string | null;
+    output?: string | null;
+    dry_run?: boolean | null;
   } | null;
   note: string | null;
 }

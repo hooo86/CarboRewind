@@ -489,11 +489,21 @@ async def mail_test(
     return {"id": test["id"]}
 
 
+class CertRenewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: uuid.UUID
+    # Test only: certbot renew --dry-run against the Let's Encrypt staging server; nothing
+    # is saved, deployed nor restarted in Carbonio.
+    dry_run: bool = False
+
+
 @router.post("/cert-renew", status_code=status.HTTP_202_ACCEPTED)
 async def cert_renew(
-    body: MailTestIn, principal: Admin, db: DbSession, request: Request
+    body: CertRenewIn, principal: Admin, db: DbSession, request: Request
 ) -> dict[str, Any]:
-    """Ask the agent to renew the TLS certificate now (certbot, then deployment)."""
+    """Ask the agent to renew the TLS certificate now (certbot, then deployment), or only to
+    test the renewal (``dry_run``)."""
     agent = await db.get(Agent, body.agent_id, with_for_update=True)
     if agent is None or agent.status != AgentStatus.ACTIVE:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "agent not found")
@@ -502,12 +512,13 @@ async def cert_renew(
         "by": principal.user.username,
         "at": datetime.now(UTC).isoformat(),
         "sent_at": None,
+        "dry_run": body.dry_run,
     }
     agent.storage = {**(agent.storage or {}), "cert_renew_request": ask}
     cfg = await agent_tuning.load(db)
     await audit.record(
         db,
-        action="certificate.renew_request",
+        action="certificate.renew_test" if body.dry_run else "certificate.renew_request",
         outcome=Outcome.SUCCESS,
         actor_id=str(principal.user.id),
         actor_name=principal.user.username,

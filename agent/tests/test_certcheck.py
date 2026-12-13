@@ -184,6 +184,10 @@ def test_manual_renewal_keeps_the_request_id(tmp_path: Path) -> None:
     assert watch.renew(5.0, "manual", "c" * 32)
     request = json.loads((tmp_path / "cert" / "request.json").read_text())
     assert request["id"] == "c" * 32 and request["reason"] == "manual"
+    assert request["dry_run"] is False
+    assert watch.renew(6.0, "manual", "d" * 32, dry_run=True)
+    request = json.loads((tmp_path / "cert" / "request.json").read_text())
+    assert request["dry_run"] is True and watch.note == "renewal test asked"
 
 
 # ------------------------------------------------------------------ root helper
@@ -259,6 +263,49 @@ def test_cert_apply_renews_and_deploys(root: dict[str, Path]) -> None:
     assert (root["commercial"] / "commercial.key").read_bytes().startswith(b"-----BEGIN")
     saved = json.loads((root["cert"] / "status.json").read_text())
     assert saved["id"] == "a" * 32 and saved["not_after"].startswith("2027-02")
+
+
+def test_cert_apply_dry_run_only_tests(root: dict[str, Path]) -> None:
+    """« Tester le renouvellement » : certbot --dry-run, nothing deployed nor restarted."""
+    old, _ = make_cert("mail.lnhc.dz", 5)
+    (root["commercial"] / "commercial.crt").write_bytes(old)
+    calls: list[list[str]] = []
+
+    def run(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, "The dry run was successful.\n", "")
+
+    _ask(
+        root["cert"],
+        {"id": "e" * 32, "action": "renew", "name": "mail.lnhc.dz", "dry_run": True},
+    )
+    status = cert_apply.apply(root["cert"], run=run)
+    assert status["ok"] is True and status["renewed"] is False and status["dry_run"] is True
+    assert status.get("error") is None
+    [cmd] = calls  # no zmcertmgr, no restart
+    assert cmd[-3:] == ["mail.lnhc.dz", "--non-interactive", "--dry-run"]
+    assert "dry run was successful" in status["output"]
+    assert not (root["commercial"] / "carborewind").exists()
+    assert (root["commercial"] / "commercial.crt").read_bytes() == old
+
+    def failing(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 1, "", "Timeout during connect (firewall?)")
+
+    _ask(
+        root["cert"],
+        {"id": "f" * 32, "action": "renew", "name": "mail.lnhc.dz", "dry_run": True},
+    )
+    failed = cert_apply.apply(root["cert"], run=failing)
+    assert failed["ok"] is False and "would fail" in failed["error"]
+    assert "firewall" in failed["output"]
+    # Only a real boolean asks for a dry run.
+    _ask(
+        root["cert"],
+        {"id": "0" * 32, "action": "renew", "name": "mail.lnhc.dz", "dry_run": "yes"},
+    )
+    calls.clear()
+    cert_apply.apply(root["cert"], run=run)
+    assert "--dry-run" not in calls[0]
 
 
 def test_cert_apply_not_due_and_refusals(root: dict[str, Path]) -> None:

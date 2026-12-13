@@ -621,6 +621,13 @@ describe("monitoring page", () => {
     await screen.findByText(/Renewal asked/);
     expect(
       calls.find((c) => c.url === "/api/monitoring/cert-renew")?.body,
-    ).toEqual({ agent_id: "ag-1" });
+    ).toEqual({ agent_id: "ag-1", dry_run: false });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Test the renewal (dry run)" }),
+    );
+    await screen.findByText(/Dry run asked/);
+    expect(
+      calls.filter((c) => c.url === "/api/monitoring/cert-renew").at(-1)?.body,
+    ).toEqual({ agent_id: "ag-1", dry_run: true });
   });
 });

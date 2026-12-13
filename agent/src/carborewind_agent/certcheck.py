@@ -156,13 +156,16 @@ class CertWatch:
         ]
         return min(values) if values else None
 
-    def _write_request(self, now: float, reason: str, request_id: str | None) -> None:
+    def _write_request(
+        self, now: float, reason: str, request_id: str | None, dry_run: bool = False
+    ) -> None:
         request = {
             "id": request_id or uuid.uuid4().hex,
             "action": "renew",
             "name": self.name,
             "reason": reason,
             "at": datetime.fromtimestamp(now, tz=UTC).isoformat(),
+            "dry_run": dry_run,
         }
         self.cert_dir.mkdir(parents=True, exist_ok=True)
         tmp = self.cert_dir / ".request.json.tmp"
@@ -183,20 +186,28 @@ class CertWatch:
         ):
             self.last_result = {
                 k: data.get(k)
-                for k in ("id", "at", "ok", "renewed", "not_after", "output", "error")
+                for k in ("id", "at", "ok", "renewed", "not_after", "output", "error", "dry_run")
             }
             self.checked_at = None  # look at the new certificate at once
 
-    def renew(self, now: float, reason: str = "manual", request_id: str | None = None) -> bool:
+    def renew(
+        self,
+        now: float,
+        reason: str = "manual",
+        request_id: str | None = None,
+        dry_run: bool = False,
+    ) -> bool:
+        """Ask the root helper for a renewal; ``dry_run``: only test it (certbot --dry-run,
+        nothing deployed)."""
         if not self.name:
             self.note = "no valid server name (Settings → Agent)"
             return False
         try:
-            self._write_request(now, reason, request_id)
+            self._write_request(now, reason, request_id, dry_run)
         except OSError as exc:
             self.note = f"cannot ask for the renewal: {exc}"
             return False
-        self.note = "renewal asked"
+        self.note = "renewal test asked" if dry_run else "renewal asked"
         return True
 
     def evaluate(self, now: float) -> None:

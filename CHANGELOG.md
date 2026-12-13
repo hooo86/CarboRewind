@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
+### Added
+
+- Supervision → Certificat TLS de Carbonio : bouton « Tester le renouvellement (à blanc) ». L'agent lance `certbot renew --dry-run` : rien n'est déployé ni redémarré et aucune notification ne part ; le résultat et la sortie de certbot s'affichent dans la Supervision (agent 1.4.0 requis).
+
 ## [1.3.0] - 2026-12-13
 
 ### Added

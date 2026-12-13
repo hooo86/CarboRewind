@@ -313,6 +313,8 @@ async def _certificate_events(
     before = (previous.get("certificate") or {}).get("last_result") or {}
     if not result.get("id") or result.get("id") == before.get("id"):
         return
+    if result.get("dry_run"):  # a test from the interface: its outcome is shown there
+        return
     reason = (cert.get("last_request") or {}).get("reason")
     if result.get("renewed"):
         await notify(

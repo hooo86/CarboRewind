@@ -849,7 +849,7 @@ def test_certificate_expiry_alerts_and_renewal(api: TestClient, engine: Engine) 
     r = api.post("/api/monitoring/cert-renew", json={"agent_id": agent.id}, headers=h)
     assert r.status_code == 202
     ask = r.json()["id"]
-    assert report(cert(4.4))["cert_renew"] == {"id": ask}
+    assert report(cert(4.4))["cert_renew"] == {"id": ask, "dry_run": False}
     assert "cert_renew" not in report(cert(4.4))
     done = {"id": ask, "ok": True, "renewed": True, "not_after": "2027-02-21T10:00:00+00:00"}
     report(cert(89, last_request={"id": ask, "reason": "manual"}, last_result=done))
@@ -862,6 +862,20 @@ def test_certificate_expiry_alerts_and_renewal(api: TestClient, engine: Engine) 
     view = api.get("/api/monitoring/overview", headers=h).json()
     mine = [v for v in view["services"] if v.get("agent_id") == agent.id]
     assert mine and mine[0]["certificate"]["days_left"] == 3
+    # Test only (« Tester le renouvellement ») : handed with dry_run, no notification.
+    r = api.post(
+        "/api/monitoring/cert-renew", json={"agent_id": agent.id, "dry_run": True}, headers=h
+    )
+    assert r.status_code == 202
+    test_id = r.json()["id"]
+    assert report(cert(3))["cert_renew"] == {"id": test_id, "dry_run": True}
+    tested = {"id": test_id, "ok": False, "renewed": False, "dry_run": True, "error": "x"}
+    before = len(events("certificate_renew_failed"))
+    report(cert(3, last_request={"id": test_id, "reason": "manual"}, last_result=tested))
+    assert len(events("certificate_renew_failed")) == before
+    view = api.get("/api/monitoring/overview", headers=h).json()
+    mine = [v for v in view["services"] if v.get("agent_id") == agent.id]
+    assert mine[0]["cert_renew_request"]["dry_run"] is True
 
 
 def test_carbonio_update_on_the_dashboard(api: TestClient, engine: Engine) -> None:

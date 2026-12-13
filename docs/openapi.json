@@ -3100,6 +3100,26 @@
         "title": "CancelResult",
         "type": "object"
       },
+      "CertRenewIn": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": false,
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "agent_id"
+        ],
+        "title": "CertRenewIn",
+        "type": "object"
+      },
       "ClaimedJob": {
         "properties": {
           "account_email": {
@@ -21700,13 +21720,13 @@
     },
     "/api/monitoring/cert-renew": {
       "post": {
-        "description": "Ask the agent to renew the TLS certificate now (certbot, then deployment).",
+        "description": "Ask the agent to renew the TLS certificate now (certbot, then deployment), or only to\ntest the renewal (``dry_run``).",
         "operationId": "cert_renew_api_monitoring_cert_renew_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MailTestIn"
+                "$ref": "#/components/schemas/CertRenewIn"
               }
             }
           },

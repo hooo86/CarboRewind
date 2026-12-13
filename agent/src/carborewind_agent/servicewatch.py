@@ -270,7 +270,9 @@ class ServiceMonitor:
             self.start_test("manual", str(request["id"]))
         renew = answer.get("cert_renew")
         if isinstance(renew, dict) and renew.get("id"):
-            self.cert.renew(time.time(), "manual", str(renew["id"]))
+            self.cert.renew(
+                time.time(), "manual", str(renew["id"]), dry_run=renew.get("dry_run") is True
+            )
         actions = answer.get("queue_actions") or []
         for action in actions:
             error = apply_queue_action(self._carbonio, action, self.ops)

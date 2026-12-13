@@ -211,6 +211,13 @@ Supervision. L'agent n'a pas les droits root : il écrit
 4. écrit le résultat dans `status.json`. Il part en alerte `certificate_renewed` ou
    `certificate_renew_failed`.
 
+**Test à blanc** : le bouton « Tester le renouvellement (à blanc) » lance seulement
+`certbot renew --cert-name <nom> --dry-run --non-interactive` (serveur de test de Let's
+Encrypt) : rien n'est copié ni déployé, aucun service n'est redémarré et aucune
+notification ne part. La Supervision affiche « le renouvellement fonctionnerait » ou
+l'échec avec la sortie de certbot. Utile pour vérifier la validation (port 80, DNS)
+avant l'échéance.
+
 Une tentative automatique au plus toutes les 6 heures. Certbot ne renouvelle qu'à moins
 de 30 jours de l'expiration et utilise la méthode de validation choisie à la création
 du certificat. Le port 80 du serveur doit donc être joignable depuis Internet pour la

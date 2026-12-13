@@ -1976,6 +1976,17 @@ export const resources = {
           notDue:
             "Dernier essai le {{when}} : certbot n'a pas produit de nouveau certificat (pas encore dû ?).",
           failed: "Échec du renouvellement le {{when}} : {{error}}",
+          test: "Tester le renouvellement (à blanc)",
+          testHint:
+            "certbot renew --dry-run : le domaine est validé auprès de Let's Encrypt (serveur de test), sans rien enregistrer, déployer ni redémarrer dans Carbonio.",
+          testAsked:
+            "Test à blanc demandé : l'agent le lance dans la minute (moins d'une minute de validation).",
+          testPending: "Test à blanc demandé par {{by}} le {{when}}, en cours…",
+          testOk:
+            "Test à blanc réussi le {{when}} : le renouvellement fonctionnera (rien n'a été modifié).",
+          testFailed:
+            "Test à blanc en échec le {{when}} : le renouvellement échouerait. {{error}}",
+          output: "Sortie de certbot",
         },
         autostart: {
           title: "Redémarrage automatique et test d'envoi",
@@ -4949,6 +4960,17 @@ export const resources = {
           notDue:
             "Last attempt on {{when}}: certbot produced no new certificate (not due yet?).",
           failed: "Renewal failed on {{when}}: {{error}}",
+          test: "Test the renewal (dry run)",
+          testHint:
+            "certbot renew --dry-run: the domain is validated with Let's Encrypt (staging server), nothing is saved, deployed nor restarted in Carbonio.",
+          testAsked:
+            "Dry run asked: the agent starts it within a minute (validation takes less than a minute).",
+          testPending: "Dry run asked by {{by}} on {{when}}, in progress…",
+          testOk:
+            "Dry run succeeded on {{when}}: the renewal will work (nothing was changed).",
+          testFailed:
+            "Dry run failed on {{when}}: the renewal would fail. {{error}}",
+          output: "certbot output",
         },
         autostart: {
           title: "Automatic start and sending test",

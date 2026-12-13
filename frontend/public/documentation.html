@@ -2762,6 +2762,12 @@ et le MTA ;</li>
 <li>écrit le résultat dans <code>status.json</code>. Il part en alerte <code>certificate_renewed</code> ou
 <code>certificate_renew_failed</code>.</li>
 </ol>
+<p><strong>Test à blanc</strong> : le bouton « Tester le renouvellement (à blanc) » lance seulement
+<code>certbot renew --cert-name &lt;nom&gt; --dry-run --non-interactive</code> (serveur de test de Let&#39;s
+Encrypt) : rien n&#39;est copié ni déployé, aucun service n&#39;est redémarré et aucune
+notification ne part. La Supervision affiche « le renouvellement fonctionnerait » ou
+l&#39;échec avec la sortie de certbot. Utile pour vérifier la validation (port 80, DNS)
+avant l&#39;échéance.</p>
 <p>Une tentative automatique au plus toutes les 6 heures. Certbot ne renouvelle qu&#39;à moins
 de 30 jours de l&#39;expiration et utilise la méthode de validation choisie à la création
 du certificat. Le port 80 du serveur doit donc être joignable depuis Internet pour la
