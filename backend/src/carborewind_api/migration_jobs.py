@@ -116,6 +116,8 @@ def record_result(mailbox: MigrationMailbox, result: dict[str, Any], now: dateti
         "cancelled": bool(result.get("cancelled")),
         "total_copied": int(previous.get("total_copied", 0)) + int(result.get("copied", 0)),
         "total_bytes": int(previous.get("total_bytes", 0)) + int(result.get("bytes", 0)),
+        "purged": int(result.get("purged", 0)),
+        "total_purged": int(previous.get("total_purged", 0)) + int(result.get("purged", 0)),
         "finished_at": now.isoformat(),
     }
     mailbox.last_run_at = now

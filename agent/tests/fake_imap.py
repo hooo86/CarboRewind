@@ -2,7 +2,9 @@
 
 It runs on a real socket (optionally with TLS) so that the agent's ``imaplib`` code path is
 exercised end to end: CAPABILITY, LOGIN, AUTHENTICATE PLAIN (with an authorization
-identity for a master user), NAMESPACE, LIST, EXAMINE/SELECT, UID SEARCH, UID FETCH, LOGOUT.
+identity for a master user), NAMESPACE, LIST, EXAMINE/SELECT, UID SEARCH, UID FETCH, LOGOUT,
+and for the « empty the source » option UID STORE +FLAGS (\\Deleted), UID EXPUNGE (with
+``uidplus``) and EXPUNGE.
 """
 
 from __future__ import annotations
@@ -100,6 +102,7 @@ class FakeImapServer:
         tls: ssl.SSLContext | None = None,
         flags_after_body: bool = False,
         literal_names: bool = False,
+        uidplus: bool = True,
     ) -> None:
         self.accounts: dict[str, Account] = {}
         self.delimiter = delimiter
@@ -107,6 +110,7 @@ class FakeImapServer:
         self.master = master
         self.flags_after_body = flags_after_body
         self.literal_names = literal_names
+        self.uidplus = uidplus
         self.commands: list[str] = []
         self.logins: list[tuple[str, str]] = []  # (authenticated as, acting for)
         outer = self
@@ -151,6 +155,7 @@ class FakeImapServer:
         send("* OK fake IMAP ready\r\n")
         user: Account | None = None
         selected: Box | None = None
+        writable = False
         while True:
             raw = h.rfile.readline()
             if not raw:
@@ -161,7 +166,8 @@ class FakeImapServer:
             cmd = cmd.upper()
             self.commands.append(f"{cmd} {args}".strip() if cmd != "LOGIN" else "LOGIN")
             if cmd == "CAPABILITY":
-                send("* CAPABILITY IMAP4rev1 NAMESPACE AUTH=PLAIN SPECIAL-USE\r\n")
+                extra = " UIDPLUS" if self.uidplus else ""
+                send(f"* CAPABILITY IMAP4rev1 NAMESPACE AUTH=PLAIN SPECIAL-USE{extra}\r\n")
                 send(f"{tag} OK done\r\n")
             elif cmd == "LOGIN":
                 login, password = _tokens(args)[:2]
@@ -202,20 +208,43 @@ class FakeImapServer:
                     continue
                 send(f"* {len(selected.messages)} EXISTS\r\n")
                 send(f"* OK [UIDVALIDITY {selected.uidvalidity}] ok\r\n")
-                send(f"{tag} OK [READ-ONLY] done\r\n")
+                writable = cmd == "SELECT"
+                send(f"{tag} OK [{'READ-WRITE' if writable else 'READ-ONLY'}] done\r\n")
             elif cmd == "UID" and selected is not None:
                 sub, _, uargs = args.partition(" ")
                 if sub.upper() == "SEARCH":
                     send(f"* SEARCH {' '.join(str(u) for u in self._search(selected, uargs))}\r\n")
                     send(f"{tag} OK done\r\n")
                 elif sub.upper() == "FETCH":
-                    uid = int(uargs.split(" ", 1)[0])
+                    uidset, _, what = uargs.partition(" ")
+                    wanted = {int(u) for u in uidset.split(",")}
                     for seq, msg in enumerate(selected.messages, 1):
-                        if msg.uid == uid:
+                        if msg.uid not in wanted:
+                            continue
+                        if "HEADER.FIELDS" in what:
+                            send(self._header_line(seq, msg))
+                        else:
                             send(self._fetch_line(seq, msg))
+                    send(f"{tag} OK done\r\n")
+                elif sub.upper() == "STORE" and writable:
+                    uidset = {int(u) for u in uargs.split(" ", 1)[0].split(",")}
+                    for msg in selected.messages:
+                        if msg.uid in uidset and "\\Deleted" not in msg.flags:
+                            msg.flags.append("\\Deleted")
+                    send(f"{tag} OK done\r\n")
+                elif sub.upper() == "EXPUNGE" and writable and self.uidplus:
+                    uidset = {int(u) for u in uargs.split(",")}
+                    selected.messages = [
+                        m
+                        for m in selected.messages
+                        if not (m.uid in uidset and "\\Deleted" in m.flags)
+                    ]
                     send(f"{tag} OK done\r\n")
                 else:
                     send(f"{tag} BAD unsupported\r\n")
+            elif cmd == "EXPUNGE" and selected is not None and writable:
+                selected.messages = [m for m in selected.messages if "\\Deleted" not in m.flags]
+                send(f"{tag} OK done\r\n")
             elif cmd == "NOOP":
                 send(f"{tag} OK done\r\n")
             else:
@@ -253,6 +282,14 @@ class FakeImapServer:
         if before:
             uids = [u for u in uids if by_uid[u].date < day(before.group(1))]
         return uids
+
+    @staticmethod
+    def _header_line(seq: int, msg: Message) -> bytes:
+        head = msg.raw.split(b"\r\n\r\n", 1)[0].split(b"\n\n", 1)[0]
+        lines = [ln for ln in head.splitlines() if ln.lower().startswith(b"message-id:")]
+        body = b"".join(ln + b"\r\n" for ln in lines) + b"\r\n"
+        start = f"* {seq} FETCH (UID {msg.uid} BODY[HEADER.FIELDS (MESSAGE-ID)] {{{len(body)}}}\r\n"
+        return start.encode() + body + b")\r\n"
 
     def _fetch_line(self, seq: int, msg: Message) -> bytes:
         flags = f"FLAGS ({' '.join(msg.flags)})"

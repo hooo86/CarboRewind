@@ -90,10 +90,37 @@ l'ancien serveur reçoit encore du courrier.
   automatique que si une boîte est en échec.
 - API : `PUT /api/migrations/batches/{id}/auto-sync` avec `{"minutes": 60}` (`null` : arrêt).
 
+## Vider la boîte source après migration
+
+Option d'un lot, désactivée par défaut : **Vider la boîte source après migration**
+(`options.purge_source`). Quand elle est cochée, chaque copie, manuelle ou automatique, supprime
+ensuite du serveur source les messages qui sont dans Carbonio, dossier par dossier :
+
+- les messages copiés par cette copie, et ceux trouvés en double ;
+- ceux des copies précédentes, mais seulement s'ils sont retrouvés par leur `Message-ID` dans le
+  dossier Carbonio. L'option peut donc être cochée après une migration déjà faite : la copie
+  suivante vide les boîtes.
+
+Restent sur la source : les messages en erreur, ceux hors de la période choisie, ceux des
+dossiers exclus ou virtuels (Gmail « Tous les messages »), ceux sans `Message-ID` copiés par une
+copie précédente, et ceux introuvables dans Carbonio. Rien n'est supprimé par un **test**, une
+copie **annulée** ou un dossier arrêté sur une erreur.
+
+La suppression se fait en IMAP : indicateur `\Deleted` puis `UID EXPUNGE` (ou `EXPUNGE` si le
+serveur n'a pas l'extension UIDPLUS, ce qui efface aussi les messages que l'utilisateur avait déjà
+marqués supprimés). Le compte IMAP utilisé (la boîte ou le compte maître) doit avoir le droit
+d'écriture. Sur Gmail, un message supprimé en IMAP est seulement archivé, selon les réglages du
+compte.
+
+La suppression est **définitive** : n'activez l'option qu'une fois les utilisateurs passés sur
+Carbonio (MX basculé). Le nombre de messages supprimés s'affiche pour chaque boîte (« Source
+vidée ») et pour le lot.
+
 ## Sécurité
 
-- Le serveur source n'est **jamais modifié** : dossiers ouverts en lecture seule (`EXAMINE`),
-  messages lus avec `BODY.PEEK[]` (l'indicateur « lu » ne change pas).
+- Le serveur source n'est **pas modifié**, sauf avec l'option « Vider la boîte source » : dossiers
+  ouverts en lecture seule (`EXAMINE`), messages lus avec `BODY.PEEK[]` (l'indicateur « lu » ne
+  change pas).
 - Mots de passe (boîtes et compte maître) chiffrés en base avec `CARBOREWIND_SECRET_KEY`
   (Fernet), jamais renvoyés par l'API, absents des paramètres de job et du journal d'audit ; ils
   ne quittent le serveur qu'à destination de l'agent, dans la réponse mTLS à sa demande de job.

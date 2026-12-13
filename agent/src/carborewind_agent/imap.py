@@ -1,9 +1,10 @@
-"""Read-only IMAP client for mailbox migrations (standard library ``imaplib`` only).
+"""IMAP client for mailbox migrations (standard library ``imaplib`` only).
 
 The remote server is reached with TLS (implicit or STARTTLS) and certificate verification
-unless the administrator explicitly disabled it for that source. Folders are only ever
-``EXAMINE``-d (read-only) and messages fetched with ``BODY.PEEK[]``: a migration never
-changes anything on the source server, not even the \\Seen flag.
+unless the administrator explicitly disabled it for that source. Folders are ``EXAMINE``-d
+(read-only) and messages fetched with ``BODY.PEEK[]``: a migration changes nothing on the
+source server, not even the \\Seen flag. The one exception is the batch option « vider la
+boîte source » (``purge``): the messages copied are then deleted from the source.
 
 Authentication:
 
@@ -24,6 +25,8 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date
+from email.parser import BytesHeaderParser
+from email.policy import compat32
 from typing import Any, Literal
 
 Security = Literal["ssl", "starttls", "none"]
@@ -31,6 +34,8 @@ AuthMode = Literal["login", "plain"]
 
 _LIST_RE = re.compile(rb'^\((?P<flags>[^)]*)\) (?P<delim>"(?:\\.|[^"\\])*"|NIL) ?(?P<name>.*)$')
 _UID_RE = re.compile(rb"\bUID (\d+)")
+UID_RE = _UID_RE
+PURGE_CHUNK = 500  # UIDs per FETCH / STORE / EXPUNGE command
 _FLAGS_RE = re.compile(rb"\bFLAGS \(([^)]*)\)")
 _DATE_RE = re.compile(rb'\bINTERNALDATE "[^"]+"')
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -337,6 +342,54 @@ class ImapSource:
         )
         messages = [m for m in parse_fetch(data) if m.uid == uid]
         return messages[0] if messages else None
+
+    def message_ids(self, uids: list[int]) -> dict[int, str]:
+        """Message-ID header of these UIDs of the selected folder (headers only, by chunks);
+        a message without one is left out."""
+        out: dict[int, str] = {}
+        for i in range(0, len(uids), PURGE_CHUNK):
+            chunk = ",".join(str(u) for u in uids[i : i + PURGE_CHUNK])
+            data = self._call(
+                "UID FETCH Message-ID",
+                self.imap.uid,
+                "FETCH",
+                chunk,
+                "(UID BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])",
+            )
+            for part in data:
+                if not isinstance(part, tuple) or len(part) < 2:
+                    continue
+                m = UID_RE.search(part[0] or b"")
+                if not m:
+                    continue
+                value = BytesHeaderParser(policy=compat32).parsebytes(part[1] or b"")
+                mid = " ".join(str(value.get("Message-ID") or "").split())
+                if mid:
+                    out[int(m.group(1))] = mid
+        return out
+
+    def purge(self, folder: RemoteFolder, uids: list[int]) -> int:
+        """Delete these UIDs from the source folder (``\\Deleted`` then ``UID EXPUNGE``, or
+        ``EXPUNGE`` without UIDPLUS). The folder is selected read-write for this only; it is
+        left selected read-only again. Returns the number of messages asked for."""
+        if not uids:
+            return 0
+        self._call(f"SELECT {folder.name}", self.imap.select, quote(folder.raw), False)
+        uidplus = "UIDPLUS" in self.imap.capabilities
+        try:
+            for i in range(0, len(uids), PURGE_CHUNK):
+                chunk = ",".join(str(u) for u in uids[i : i + PURGE_CHUNK])
+                self._call(
+                    "UID STORE", self.imap.uid, "STORE", chunk, "+FLAGS.SILENT", r"(\Deleted)"
+                )
+                if uidplus:
+                    self._call("UID EXPUNGE", self.imap.uid, "EXPUNGE", chunk)
+            if not uidplus:
+                self._call("EXPUNGE", self.imap.expunge)
+        finally:
+            with contextlib.suppress(ImapError):
+                self._call(f"EXAMINE {folder.name}", self.imap.select, quote(folder.raw), True)
+        return len(uids)
 
     def iter_fetch(self, uids: list[int]) -> Iterator[FetchedMessage | int]:
         """Fetched messages; a UID that vanished meanwhile is yielded as an int."""

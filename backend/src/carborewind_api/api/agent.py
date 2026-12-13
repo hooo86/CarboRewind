@@ -1447,6 +1447,7 @@ class MigrationFolderIn(BaseModel):
     copied: int = Field(default=0, ge=0)
     duplicates: int = Field(default=0, ge=0)
     failed: int = Field(default=0, ge=0)
+    purged: int = Field(default=0, ge=0)
     error: str | None = Field(default=None, max_length=300)
 
 
@@ -1463,6 +1464,7 @@ class MigrationResultIn(BaseModel):
     folders: list[MigrationFolderIn] = Field(default_factory=list, max_length=20_000)
     folders_created: list[str] = Field(default_factory=list, max_length=500)
     state: dict[str, Any] = Field(default_factory=dict)
+    purged: int = Field(default=0, ge=0)  # deleted from the source (option purge_source)
 
 
 @router.post("/jobs/{job_id}/migrate-complete", status_code=status.HTTP_204_NO_CONTENT)

@@ -2437,10 +2437,33 @@ lancée à la main.</li>
 automatique que si une boîte est en échec.</li>
 <li>API : <code>PUT /api/migrations/batches/{id}/auto-sync</code> avec <code>{&quot;minutes&quot;: 60}</code> (<code>null</code> : arrêt).</li>
 </ul>
+<h3 id="migrations--vider-la-boite-source-apres-migration">Vider la boîte source après migration</h3>
+<p>Option d&#39;un lot, désactivée par défaut : <strong>Vider la boîte source après migration</strong>
+(<code>options.purge_source</code>). Quand elle est cochée, chaque copie, manuelle ou automatique, supprime
+ensuite du serveur source les messages qui sont dans Carbonio, dossier par dossier :</p>
+<ul>
+<li>les messages copiés par cette copie, et ceux trouvés en double ;</li>
+<li>ceux des copies précédentes, mais seulement s&#39;ils sont retrouvés par leur <code>Message-ID</code> dans le
+dossier Carbonio. L&#39;option peut donc être cochée après une migration déjà faite : la copie
+suivante vide les boîtes.</li>
+</ul>
+<p>Restent sur la source : les messages en erreur, ceux hors de la période choisie, ceux des
+dossiers exclus ou virtuels (Gmail « Tous les messages »), ceux sans <code>Message-ID</code> copiés par une
+copie précédente, et ceux introuvables dans Carbonio. Rien n&#39;est supprimé par un <strong>test</strong>, une
+copie <strong>annulée</strong> ou un dossier arrêté sur une erreur.</p>
+<p>La suppression se fait en IMAP : indicateur <code>\Deleted</code> puis <code>UID EXPUNGE</code> (ou <code>EXPUNGE</code> si le
+serveur n&#39;a pas l&#39;extension UIDPLUS, ce qui efface aussi les messages que l&#39;utilisateur avait déjà
+marqués supprimés). Le compte IMAP utilisé (la boîte ou le compte maître) doit avoir le droit
+d&#39;écriture. Sur Gmail, un message supprimé en IMAP est seulement archivé, selon les réglages du
+compte.</p>
+<p>La suppression est <strong>définitive</strong> : n&#39;activez l&#39;option qu&#39;une fois les utilisateurs passés sur
+Carbonio (MX basculé). Le nombre de messages supprimés s&#39;affiche pour chaque boîte (« Source
+vidée ») et pour le lot.</p>
 <h3 id="migrations--securite">Sécurité</h3>
 <ul>
-<li>Le serveur source n&#39;est <strong>jamais modifié</strong> : dossiers ouverts en lecture seule (<code>EXAMINE</code>),
-messages lus avec <code>BODY.PEEK[]</code> (l&#39;indicateur « lu » ne change pas).</li>
+<li>Le serveur source n&#39;est <strong>pas modifié</strong>, sauf avec l&#39;option « Vider la boîte source » : dossiers
+ouverts en lecture seule (<code>EXAMINE</code>), messages lus avec <code>BODY.PEEK[]</code> (l&#39;indicateur « lu » ne
+change pas).</li>
 <li>Mots de passe (boîtes et compte maître) chiffrés en base avec <code>CARBOREWIND_SECRET_KEY</code>
 (Fernet), jamais renvoyés par l&#39;API, absents des paramètres de job et du journal d&#39;audit ; ils
 ne quittent le serveur qu&#39;à destination de l&#39;agent, dans la réponse mTLS à sa demande de job.

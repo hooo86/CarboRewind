@@ -2238,6 +2238,14 @@ export const resources = {
         exclude: "Dossiers exclus (séparés par des virgules)",
         since: "Messages depuis le",
         before: "Messages avant le",
+        purge: "Vider la boîte source après migration",
+        purgeWarning:
+          "Après chaque copie, les messages présents dans Carbonio sont supprimés du serveur source (ceux copiés, et ceux des copies précédentes retrouvés par leur Message-ID). Ceux en erreur, hors de la période choisie ou introuvables dans Carbonio restent sur la source. À n'activer qu'une fois les utilisateurs passés sur Carbonio : la suppression est définitive.",
+        purgeOn_one:
+          "Boîte source vidée après chaque copie : {{count}} message supprimé du serveur source.",
+        purgeOn_other:
+          "Boîte source vidée après chaque copie : {{count}} messages supprimés du serveur source.",
+        purged: "Source vidée : {{count}} supprimé(s) — {{total}} au total",
         progress: "Avancement",
         created: "Créé le",
         counts:
@@ -5123,6 +5131,14 @@ export const resources = {
         exclude: "Excluded folders (comma separated)",
         since: "Messages since",
         before: "Messages before",
+        purge: "Empty the source mailbox after the migration",
+        purgeWarning:
+          "After each copy, the messages that are in Carbonio are deleted from the source server (those copied, and those of earlier copies found by their Message-ID). Failed ones, those outside the chosen period or not found in Carbonio stay on the source. Turn it on only once the users have moved to Carbonio: the deletion is final.",
+        purgeOn_one:
+          "Source mailbox emptied after each copy: {{count}} message deleted from the source server.",
+        purgeOn_other:
+          "Source mailbox emptied after each copy: {{count}} messages deleted from the source server.",
+        purged: "Source emptied: {{count}} deleted — {{total}} in all",
         progress: "Progress",
         created: "Created",
         counts:

@@ -18,6 +18,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
+- Migrations IMAP : option de lot **Vider la boîte source après migration**. Après chaque copie, les messages présents dans Carbonio (copiés, doublons, ou copies précédentes retrouvées par leur Message-ID) sont supprimés du serveur source (`\Deleted` + `UID EXPUNGE`). Les messages en erreur, hors période ou introuvables restent sur la source, et rien n'est supprimé par un test ou une copie annulée. Le nombre de messages supprimés s'affiche par boîte et par lot. L'agent doit être à jour.
 - Comptes, design « formulaire multi-onglets » : la création et la modification d'une boîte se font en onglets (Identité, Adresse e-mail, Rattachement, Coordonnées, Accès et quota, Options) avec Précédent / Suivant, l'adresse créée en en-tête et le bouton de copie ; « Créer la boîte » ouvre l'onglet incomplet et dit ce qui manque. Bouton « Nouvelle boîte » avec icône.
 - Comptes : actions par icône sur chaque ligne et sur la sélection : **Désactiver** (statut `closed`), **Verrouiller**, **Réactiver**, en plus de Modifier et Supprimer. Action `close` (migration 0039) ; l'agent doit être à jour.
 - Comptes : modification d'une boîte (icône crayon dans la liste, et sur la carte d'une boîte pour un gestionnaire d'entité) : identité, fonction, service, coordonnées, structure, classe de service, langue, carnet d'adresses. Action `modify` appliquée par l'agent (migration 0038) ; l'agent doit être à jour.

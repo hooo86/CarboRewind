@@ -84,6 +84,13 @@ function Progress({ mailbox }: { mailbox: MigrationMailbox }) {
         size: formatBytes(s.total_bytes ?? s.bytes ?? 0),
       }),
     );
+    if (s.purged || s.total_purged)
+      lines.push(
+        t("migrations.purged", {
+          count: s.purged ?? 0,
+          total: s.total_purged ?? 0,
+        }),
+      );
     if (s.cancelled) lines.push(t("migrations.wasCancelled"));
   }
   if (s?.plan) {
@@ -587,6 +594,11 @@ export function MigrationBatchPage() {
                   </>
                 )}
               </p>
+              {b.options.purge_source && (
+                <p className="alert warn small">
+                  {t("migrations.purgeOn", { count: b.counts.purged ?? 0 })}
+                </p>
+              )}
               {editBatch && sources.state === "ready" && (
                 <BatchForm
                   sources={sources.data}

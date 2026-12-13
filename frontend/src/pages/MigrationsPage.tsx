@@ -216,6 +216,7 @@ export function optionsFromForm(form: {
   exclude: string;
   since: string;
   before: string;
+  purge: boolean;
 }): MigrationOptions {
   return {
     root: form.root.trim() || null,
@@ -225,6 +226,7 @@ export function optionsFromForm(form: {
       .filter(Boolean),
     since: form.since || null,
     before: form.before || null,
+    purge_source: form.purge,
   };
 }
 
@@ -249,6 +251,7 @@ export function BatchForm({
     exclude: (initial?.options.exclude_folders ?? []).join(", "),
     since: initial?.options.since ?? "",
     before: initial?.options.before ?? "",
+    purge: initial?.options.purge_source ?? false,
   });
   const [error, setError] = useState<string | null>(null);
 
@@ -331,6 +334,17 @@ export function BatchForm({
           />
         </label>
       </div>
+      <label className="inline">
+        <input
+          type="checkbox"
+          checked={form.purge}
+          onChange={(e) => setForm({ ...form, purge: e.target.checked })}
+        />
+        {t("migrations.purge")}
+      </label>
+      {form.purge && (
+        <p className="alert warn small">{t("migrations.purgeWarning")}</p>
+      )}
       {error && (
         <p role="alert" className="alert error">
           {error}

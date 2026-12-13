@@ -256,6 +256,8 @@ class Options(BaseModel):
     exclude_folders: list[str] = Field(default_factory=list, max_length=MAX_EXCLUDES)
     since: date | None = None
     before: date | None = None
+    # Delete from the source what each copy put in Carbonio (agent: migrate.py).
+    purge_source: bool = False
 
     @field_validator("root")
     @classmethod
@@ -360,6 +362,7 @@ def _counts(rows: list[tuple[MigrationMailbox, Account | None, Job | None]]) -> 
             status_ = "new" if status_ in ("succeeded", "cancelled") else status_
         counts[status_] = counts.get(status_, 0) + 1
         counts["copied"] = counts.get("copied", 0) + int((m.stats or {}).get("total_copied", 0))
+        counts["purged"] = counts.get("purged", 0) + int((m.stats or {}).get("total_purged", 0))
     return counts
 
 

@@ -6426,6 +6426,12 @@
             "title": "New",
             "type": "integer"
           },
+          "purged": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Purged",
+            "type": "integer"
+          },
           "source": {
             "maxLength": 1024,
             "title": "Source",
@@ -6508,6 +6514,12 @@
             "maxItems": 500,
             "title": "Folders Created",
             "type": "array"
+          },
+          "purged": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Purged",
+            "type": "integer"
           },
           "state": {
             "additionalProperties": true,
@@ -6949,6 +6961,11 @@
             "maxItems": 100,
             "title": "Exclude Folders",
             "type": "array"
+          },
+          "purge_source": {
+            "default": false,
+            "title": "Purge Source",
+            "type": "boolean"
           },
           "root": {
             "anyOf": [

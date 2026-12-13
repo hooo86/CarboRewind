@@ -245,6 +245,30 @@ describe("migrations pages", () => {
     });
   });
 
+  it("creates a batch that empties the source mailboxes", async () => {
+    const calls = open("/migrations");
+    await screen.findByText("imap.old.test:993");
+    fireEvent.click(screen.getByRole("button", { name: "New batch" }));
+    fireEvent.change(screen.getByLabelText("Batch name"), {
+      target: { value: "Lot 2" },
+    });
+    expect(screen.queryByText(/the deletion is final/)).toBeNull();
+    fireEvent.click(
+      screen.getByLabelText("Empty the source mailbox after the migration"),
+    );
+    expect(screen.getByText(/the deletion is final/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(
+        calls.find((c) => c.method === "POST" && c.url.endsWith("/batches")),
+      ).toBeTruthy(),
+    );
+    const sent = calls.find(
+      (c) => c.method === "POST" && c.url.endsWith("/batches"),
+    )?.body as { options: Record<string, unknown> };
+    expect(sent.options.purge_source).toBe(true);
+  });
+
   it("is reserved to super administrators", async () => {
     open("/migrations", user("domain_admin", "d1"));
     expect(

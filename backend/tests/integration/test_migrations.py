@@ -290,6 +290,7 @@ def test_import_matching_and_edits(api: TestClient, engine: Engine, world: dict[
     detail = api.get(f"/api/migrations/batches/{batch}").json()
     assert detail["options"]["root"] == "Ancien serveur"
     assert detail["options"]["exclude_folders"] == ["Spam"]
+    assert detail["options"]["purge_source"] is False
     boxes = {(m["source_email"], m["target_email"]): m for m in detail["mailboxes"]}
     assert boxes[(f"ana{tag}@{old}", f"ana{tag}@{new}")]["match"] == "local_part"
     assert boxes[(f"benoit@{old}", f"ben{tag}@{new}")]["match"] == "alias"
@@ -515,7 +516,15 @@ def test_runs_and_agent_protocol(api: TestClient, engine: Engine, world: dict[st
     api.post(f"/api/migrations/batches/{batch}/start", json={"mailbox_ids": [box["id"]]}, headers=h)
     claimed = agent.post("/jobs/claim").json()
     assert claimed["migration"]["state"] == state
-    done = {**result, "cancelled": False, "copied": 2, "failed": {}, "failed_count": 0}
+    done = {
+        **result,
+        "cancelled": False,
+        "copied": 2,
+        "failed": {},
+        "failed_count": 0,
+        "purged": 5,
+        "folders": [{"source": "INBOX", "target": "/Import/Inbox", "copied": 2, "purged": 5}],
+    }
     path = f"/jobs/{claimed['job_id']}/migrate-complete"
     assert agent.post(path, done).status_code == 204
     assert agent.post(path, done).status_code == 204  # idempotent
@@ -526,6 +535,10 @@ def test_runs_and_agent_protocol(api: TestClient, engine: Engine, world: dict[st
             .order_by(Notification.id.desc())
         )
         assert note is not None and "Messages copiés : 5" in note.body
+        emptied = s.get(MigrationMailbox, uuid.UUID(box["id"]))
+        assert emptied is not None and emptied.stats
+        assert emptied.stats["purged"] == 5 and emptied.stats["total_purged"] == 5
+    assert api.get(f"/api/migrations/batches/{batch}").json()["counts"]["purged"] == 5
     jobs = api.get("/api/jobs").json()["items"]
     mine = next(j for j in jobs if j["id"] == claimed["job_id"])
     assert (mine["kind"], mine["source_email"], mine["dry_run"]) == (

@@ -218,6 +218,66 @@ def test_full_copy_then_delta(
     assert (b"Nouveau", "u") in messages(fake, ana, "/Inbox")
 
 
+def test_purge_source_deletes_only_what_is_in_carbonio(
+    server: FakeImapServer, client: CarbonioClient, fake: FakeCarbonio, ana: Mailbox
+) -> None:
+    engine = MailboxMigration(client)
+    imap = settings_for(server)
+    acc = server.accounts["ana@old.test"]
+    inbox = acc.boxes["INBOX"]
+    inbox.add(eml("Sans identifiant"))
+    # First copy without the option: the source is left as it is.
+    first = engine.run(lambda: ImapSource(imap), ana.id)
+    assert first.copied == 7 and first.purged == 0 and len(inbox.messages) == 3
+    # A dry run with the option deletes nothing.
+    engine.run(
+        lambda: ImapSource(imap),
+        ana.id,
+        state=first.state,
+        options={"purge_source": True},
+        dry_run=True,
+    )
+    assert len(inbox.messages) == 3
+    # Option on: the new message is copied, then each folder is emptied of what Carbonio
+    # holds; earlier copies are recognised by Message-ID, so the one without stays.
+    inbox.add(eml("Nouveau", "m7"))
+    second = engine.run(
+        lambda: ImapSource(imap), ana.id, state=first.state, options={"purge_source": True}
+    )
+    assert second.copied == 1 and second.purged == 7  # m1 m2 m7, m3, m4, m5, m6
+    assert [m.raw for m in inbox.messages] == [eml("Sans identifiant")]
+    for name in ("Sent Items", "Projets", "Projets/2026", "&AMk-l&AOk-ments supprim&AOk-s"):
+        assert acc.boxes[name].messages == []
+    assert len(acc.boxes["[Gmail]/All Mail"].messages) == 1  # virtual: never touched
+    assert len(messages(fake, ana, "/Inbox")) == 4  # all still in Carbonio
+    assert any(c.startswith("UID EXPUNGE") for c in server.commands)
+
+
+def test_purge_source_without_uidplus_keeps_the_failed_messages(
+    client: CarbonioClient, fake: FakeCarbonio, ana: Mailbox, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = client.add_message
+
+    def flaky(account_id: str, folder_id: int, raw: bytes, **kw: Any) -> int:
+        if b"Rejet" in raw:
+            raise SoapFaultError("mail.MESSAGE_TOO_BIG", "nope")
+        return real(account_id, folder_id, raw, **kw)
+
+    monkeypatch.setattr(client, "add_message", flaky)
+    with FakeImapServer(uidplus=False) as srv:
+        box = srv.account("ana@old.test", PASSWORD).box("INBOX")
+        box.add(eml("Un", "u1"))
+        box.add(eml("Rejet", "u2"))
+        box.add(eml("Trois", "u3"))
+        result = MailboxMigration(client).run(
+            lambda: ImapSource(settings_for(srv)), ana.id, options={"purge_source": True}
+        )
+        assert result.copied == 2 and result.purged == 2
+        assert [m.raw for m in box.messages] == [eml("Rejet", "u2")]
+        assert "EXPUNGE" in srv.commands
+        assert not any(c.startswith("UID EXPUNGE") for c in srv.commands)
+
+
 def test_uidvalidity_change_deduplicates_by_message_id(
     server: FakeImapServer, client: CarbonioClient, fake: FakeCarbonio, ana: Mailbox
 ) -> None:

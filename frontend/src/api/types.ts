@@ -632,6 +632,7 @@ export interface MigrationOptions {
   exclude_folders?: string[];
   since?: string | null;
   before?: string | null;
+  purge_source?: boolean;
 }
 
 export interface MigrationBatch {
@@ -663,6 +664,8 @@ export interface MigrationStats {
   bytes?: number;
   total_copied?: number;
   total_bytes?: number;
+  purged?: number;
+  total_purged?: number;
   cancelled?: boolean;
   finished_at?: string;
   plan?: { messages: number; total: number; folders: number; at: string };

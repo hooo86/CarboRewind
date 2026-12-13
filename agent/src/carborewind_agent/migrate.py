@@ -1,6 +1,7 @@
 """Copy a mailbox from a remote IMAP server into a Carbonio account.
 
-The source is only read (``EXAMINE`` + ``BODY.PEEK[]``); messages are written with
+The source is only read (``EXAMINE`` + ``BODY.PEEK[]``) unless the batch asks to empty it
+(option ``purge_source``, see below); messages are written with
 ``AddMsgRequest`` like a restore, keeping the received date and the flags a user sees
 (unread, flagged, answered, forwarded, draft; "sent" for the Sent folder).
 
@@ -21,6 +22,15 @@ the failed ones), so the copy can be repeated until the MX switch for a short fi
 When a folder has no usable state (first run into a mailbox that already has mail, or the
 server reset its UIDs) every message is checked by Message-ID against the target folder
 first, so nothing is duplicated.
+
+Emptying the source (``purge_source``)
+--------------------------------------
+Once a folder has been copied without being interrupted, the messages known to be in
+Carbonio are deleted from the source (``\\Deleted`` + ``UID EXPUNGE``): those copied or found
+as duplicates by this run, and those of earlier runs (UIDs at or below the previous mark)
+whose Message-ID is found in the target folder. A message that failed, one outside the date
+range, one without Message-ID or not found in Carbonio stays on the source. Nothing is
+deleted by a dry run, a cancelled run or a folder that stopped on an error.
 """
 
 from __future__ import annotations
@@ -175,6 +185,7 @@ class FolderReport:
     copied: int = 0
     duplicates: int = 0
     failed: int = 0
+    purged: int = 0
     error: str | None = None
 
 
@@ -189,6 +200,7 @@ class MigrationResult:
     folders_created: list[str] = field(default_factory=list)
     state: dict[str, Any] = field(default_factory=dict)
     cancelled: bool = False
+    purged: int = 0
 
     def to_payload(self) -> dict[str, Any]:
         """Body of ``POST /api/agent/jobs/{id}/migrate-complete``."""
@@ -203,6 +215,7 @@ class MigrationResult:
             "folders": [f.__dict__ for f in self.folders],
             "folders_created": self.folders_created[:500],
             "state": self.state,
+            "purged": self.purged,
         }
 
     def progress(self, folder: str, index: int, total: int) -> dict[str, Any]:
@@ -250,6 +263,7 @@ class MailboxMigration:
             raise MigrationError("invalid root folder")
         patterns = [str(p) for p in opts.get("exclude_folders") or []]
         since, before = _date(opts.get("since")), _date(opts.get("before"))
+        purge = bool(opts.get("purge_source")) and not dry_run
         stop = should_stop or (lambda: False)
 
         result = MigrationResult(dry_run=dry_run)
@@ -311,6 +325,7 @@ class MailboxMigration:
                         dry_run,
                         stop,
                         partial(save, folder.name, index, len(plan)),
+                        purge,
                     )
                 except ImapError as exc:
                     if exc.retryable:
@@ -338,6 +353,7 @@ class MailboxMigration:
         dry_run: bool,
         stop: Callable[[], bool],
         save: Callable[[], None],
+        purge: bool = False,
     ) -> None:
         validity, report.total = src.examine(folder)
         previous = states.get(folder.raw) or {}
@@ -346,9 +362,26 @@ class MailboxMigration:
         retry = [int(u) for u in previous.get("failed", [])] if known else []
         candidates = sorted(set(retry) | set(src.uids(last_uid + 1, since, before)))
         report.new = len(candidates)
+        # In Carbonio for sure: what this run copies or finds there (emptied at the end).
+        confirmed: list[int] = []
         if dry_run or not candidates:
             if not dry_run and not known:
                 states[folder.raw] = {"uidvalidity": validity, "last_uid": 0, "failed": []}
+            if purge and known:
+                self._purge(
+                    src,
+                    folder,
+                    path,
+                    target,
+                    account_id,
+                    report,
+                    result,
+                    confirmed,
+                    last_uid,
+                    retry,
+                    since,
+                    before,
+                )
             return
         dedupe = not known and path.lower() in existing
         folder_id = target.ensure(path, "message", {})
@@ -372,6 +405,7 @@ class MailboxMigration:
                 if mid and self._client.has_message_id(account_id, folder_id, mid):
                     report.duplicates += 1
                     result.duplicates += 1
+                    confirmed.append(uid)
                     continue
             self._throttle.consume(len(item.raw))
             try:
@@ -394,6 +428,64 @@ class MailboxMigration:
             report.copied += 1
             result.copied += 1
             result.bytes += len(item.raw)
+            confirmed.append(uid)
             processed += 1
             if processed % self._every == 0:
                 save()
+        if purge:
+            save()  # the copy is recorded before anything is deleted
+            self._purge(
+                src,
+                folder,
+                path,
+                target,
+                account_id,
+                report,
+                result,
+                confirmed,
+                last_uid if known else 0,
+                retry,
+                since,
+                before,
+            )
+
+    def _purge(
+        self,
+        src: ImapSource,
+        folder: RemoteFolder,
+        path: str,
+        target: _Folders,
+        account_id: str,
+        report: FolderReport,
+        result: MigrationResult,
+        confirmed: list[int],
+        mark: int,
+        retry: list[int],
+        since: date | None,
+        before: date | None,
+    ) -> None:
+        """Delete from the source what is known to be in Carbonio (see the module doc)."""
+        uids = set(confirmed)
+        folder_id = target._ids.get(path.lower())
+        if mark and folder_id is not None:
+            # Copied by earlier runs: deleted only once found in Carbonio by Message-ID.
+            failed = set(retry)
+            earlier = [u for u in src.uids(1, since, before) if u <= mark and u not in failed]
+            earlier = [u for u in earlier if u not in uids]
+            for uid, mid in src.message_ids(earlier).items():
+                if self._client.has_message_id(account_id, folder_id, mid):
+                    uids.add(uid)
+        if not uids:
+            return
+        try:
+            report.purged = src.purge(folder, sorted(uids))
+        except ImapError as exc:
+            report.error = f"source not emptied: {exc}"[:300]
+            log.warning(
+                "source folder not emptied", extra={"folder": folder.name, "error": str(exc)}
+            )
+            return
+        result.purged += report.purged
+        log.warning(
+            "source folder %s: %s message(s) deleted after copy", folder.name, report.purged
+        )
