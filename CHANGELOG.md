@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-13
+
+Première version numérotée. Elle regroupe tout ce qui a été livré jusqu'ici ; à partir de
+maintenant chaque livraison a son numéro (voir `docs/versions.md`).
+
 ### Fixed
 
 - Fil d'Ariane cliquable (Administration › Comptes › …). Un clic sur « Comptes », dans le menu ou le fil d'Ariane, ferme le formulaire ouvert (nouvelle boîte, modification, suppression) et revient à la liste.
@@ -18,6 +23,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Added
 
+- Versions : un numéro unique (fichier `VERSION`, SemVer) pour le serveur, l'agent et
+  l'interface. Le tableau de bord affiche la version de CarboRewind (avec le commit et la date
+  d'installation) et celle de chaque agent, avec « à jour » ou « mise à jour en attente » par
+  rapport au paquet proposé par le serveur. Le paquet de l'agent est numéroté
+  `<version>+<date du commit>.<commit>` (par exemple `1.0.0+202612131030.abc1234`), toujours
+  supérieur aux anciens `0.1.0~dev…` : les agents se mettent à jour vers la 1.0.0.
 - Migrations IMAP : option de lot **Vider la boîte source après migration**. Après chaque copie, les messages présents dans Carbonio (copiés, doublons, ou copies précédentes retrouvées par leur Message-ID) sont supprimés du serveur source (`\Deleted` + `UID EXPUNGE`). Les messages en erreur, hors période ou introuvables restent sur la source, et rien n'est supprimé par un test ou une copie annulée. Le nombre de messages supprimés s'affiche par boîte et par lot. L'agent doit être à jour.
 - Comptes, design « formulaire multi-onglets » : la création et la modification d'une boîte se font en onglets (Identité, Adresse e-mail, Rattachement, Coordonnées, Accès et quota, Options) avec Précédent / Suivant, l'adresse créée en en-tête et le bouton de copie ; « Créer la boîte » ouvre l'onglet incomplet et dit ce qui manque. Bouton « Nouvelle boîte » avec icône.
 - Comptes : actions par icône sur chaque ligne et sur la sélection : **Désactiver** (statut `closed`), **Verrouiller**, **Réactiver**, en plus de Modifier et Supprimer. Action `close` (migration 0039) ; l'agent doit être à jour.

@@ -62,7 +62,7 @@ umask 077
 say "installing files into $INSTALL_DIR"
 mkdir -p "$INSTALL_DIR"
 if [ "$SRC" != "$(cd "$INSTALL_DIR" && pwd)" ]; then
-    for part in backend frontend deploy docs LICENSE README.md CHANGELOG.md; do
+    for part in backend frontend deploy docs LICENSE README.md CHANGELOG.md VERSION; do
         [ -e "$SRC/$part" ] || continue
         rm -rf "${INSTALL_DIR:?}/$part.new"
         cp -a "$SRC/$part" "$INSTALL_DIR/$part.new"
@@ -208,6 +208,19 @@ chmod -R u=rwX,go= server-state/tls
 install -o 10001 -g 10001 -m 600 agent-signing.key server-state/agent-signing.key
 install -o 10001 -g 10001 -m 600 carbonio-ssh.key server-state/carbonio-ssh.key
 install -o 10001 -g 10001 -m 644 carbonio-ssh.key.pub server-state/carbonio-ssh.key.pub
+# Version shown in the interface (tableau de bord): the release of the VERSION file and the
+# build (commit and its date) when installed from a git clone.
+RELEASE="$(tr -d '[:space:]' < "$SRC/VERSION" 2>/dev/null || echo unknown)"
+COMMIT="" COMMIT_DATE=""
+if [ -d "$SRC/.git" ]; then
+    COMMIT="$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || true)"
+    COMMIT_DATE="$(git -C "$SRC" log -1 --format=%cI 2>/dev/null || true)"
+fi
+printf '{"version": "%s", "commit": "%s", "commit_date": "%s", "installed_at": "%s"}\n' \
+    "$RELEASE" "$COMMIT" "$COMMIT_DATE" "$(date -Iseconds)" > server-state/version.json
+chown 10001:10001 server-state/version.json
+chmod 644 server-state/version.json
+say "CarboRewind $RELEASE${COMMIT:+ (build $COMMIT)}"
 
 # Reconstruction (menu of the interface) installs this package on the new Carbonio VM.
 mkdir -p agent-dist

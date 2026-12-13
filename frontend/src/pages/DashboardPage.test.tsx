@@ -161,6 +161,55 @@ describe("dashboard", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the versions of CarboRewind and of the agents", async () => {
+    open(user("super_admin"), {
+      "GET /api/dashboard": {
+        ...dashboard,
+        server_version: {
+          version: "1.0.0",
+          commit: "abc1234",
+          commit_date: "2026-12-13T10:30:00Z",
+          installed_at: "2026-12-13T11:00:00Z",
+        },
+        agent_package: "1.0.0+202612131030.abc1234",
+        agent_versions: [
+          {
+            agent: "mx1-mail",
+            role: "primary",
+            version: "1.0.0+202612131030.abc1234",
+            release: "1.0.0",
+            built: "2026-12-13 10:30",
+            commit: "abc1234",
+            up_to_date: true,
+            last_seen: null,
+            update_error: null,
+          },
+          {
+            agent: "secours-vm",
+            role: "standby",
+            version: "0.1.0~dev202612101200+ff00aa1",
+            release: "0.1.0~dev202612101200+ff00aa1",
+            built: null,
+            commit: null,
+            up_to_date: false,
+            last_seen: null,
+            update_error: "signature does not verify",
+          },
+        ],
+      },
+    });
+    const box = await screen.findByRole("region", { name: "Versions" });
+    expect(box).toHaveTextContent("CarboRewind 1.0.0");
+    expect(box).toHaveTextContent("build abc1234");
+    expect(box).toHaveTextContent(/mx1-mail\s*main/);
+    expect(box).toHaveTextContent("up to date");
+    expect(box).toHaveTextContent("update failed");
+    expect(box).toHaveTextContent("signature does not verify");
+    expect(box).toHaveTextContent(
+      "Package offered to the agents: 1.0.0+202612131030.abc1234",
+    );
+  });
+
   it("warns when a server address is blacklisted", async () => {
     open(user("super_admin"), {
       "GET /api/dashboard": {

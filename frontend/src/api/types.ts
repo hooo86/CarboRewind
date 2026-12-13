@@ -171,6 +171,25 @@ export interface CarbonioServer {
   error: string | null;
 }
 
+export interface ServerVersion {
+  version: string;
+  commit: string | null;
+  commit_date: string | null;
+  installed_at: string | null;
+}
+
+export interface AgentVersion {
+  agent: string;
+  role: string;
+  version: string | null;
+  release: string | null;
+  built: string | null;
+  commit: string | null;
+  up_to_date: boolean | null;
+  last_seen: string | null;
+  update_error: string | null;
+}
+
 export interface Dashboard {
   passwords_expiring?: number;
   password_alert_days?: number;
@@ -200,6 +219,9 @@ export interface Dashboard {
   carbonio_servers?: CarbonioServer[];
   carbonio_versions_differ?: boolean;
   stuck_mail?: StuckMail | null;
+  server_version?: ServerVersion;
+  agent_package?: string | null;
+  agent_versions?: AgentVersion[];
   mail_queue_total?: number | null;
 }
 

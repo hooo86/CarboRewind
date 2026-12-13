@@ -1394,6 +1394,101 @@ export function DashboardPage() {
           );
         })}
       </div>
+      {stats.state === "ready" && <Versions d={stats.data} />}
     </>
+  );
+}
+
+/** CarboRewind's own version and each agent's, against the package the server offers. */
+function Versions({ d }: { d: Dashboard }) {
+  const { t } = useTranslation();
+  const v = d.server_version;
+  if (!v) return null;
+  const agents = d.agent_versions ?? [];
+  return (
+    <section className="card versions" aria-label={t("versions.title")}>
+      <h2>{t("versions.title")}</h2>
+      <p className="versions-server">
+        <strong>CarboRewind {v.version}</strong>
+        {v.commit && (
+          <span className="muted">
+            {" "}
+            · {t("versions.build", { commit: v.commit })}
+            {v.commit_date && (
+              <> {t("versions.of", { date: formatDate(v.commit_date) })}</>
+            )}
+          </span>
+        )}
+        {v.installed_at && (
+          <span className="muted">
+            {" "}
+            · {t("versions.installed", { date: formatDate(v.installed_at) })}
+          </span>
+        )}
+      </p>
+      {agents.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>{t("versions.agent")}</th>
+                <th>{t("versions.version")}</th>
+                <th>{t("versions.state")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {agents.map((a) => (
+                <tr key={a.agent}>
+                  <td>
+                    {a.agent}{" "}
+                    <span className="muted small">
+                      {t(`versions.role.${a.role}`, { defaultValue: a.role })}
+                    </span>
+                  </td>
+                  <td>
+                    <span className="mono">{a.release ?? "—"}</span>
+                    {a.commit && (
+                      <span className="muted small">
+                        {" "}
+                        {t("versions.build", { commit: a.commit })}
+                        {a.built && <> · {a.built}</>}
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    {a.up_to_date === true && (
+                      <span className="badge ok">{t("versions.upToDate")}</span>
+                    )}
+                    {a.up_to_date === false && (
+                      <span
+                        className="badge warn"
+                        title={a.update_error ?? undefined}
+                      >
+                        {a.update_error
+                          ? t("versions.updateFailed")
+                          : t("versions.updatePending")}
+                      </span>
+                    )}
+                    {a.up_to_date === null && (
+                      <span className="muted small">
+                        {t("versions.noPackage")}
+                      </span>
+                    )}
+                    {a.update_error && (
+                      <span className="muted small"> {a.update_error}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {d.agent_package && (
+        <p className="muted small">
+          {t("versions.package", { version: d.agent_package })}
+        </p>
+      )}
+    </section>
   );
 }

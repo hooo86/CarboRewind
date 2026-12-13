@@ -50,7 +50,7 @@ export const CHAPTERS = [
       "audit",
     ],
   ],
-  ["Exploitation de Carbonio", ["carbonio-update"]],
+  ["Exploitation de Carbonio", ["carbonio-update", "versions"]],
   ["Utilisateurs et droits", ["rbac", "authentication"]],
   [
     "Référence technique",

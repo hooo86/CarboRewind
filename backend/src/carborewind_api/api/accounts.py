@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import Select, and_, func, select
 
-from .. import blacklist, monitoring
+from .. import agent_update, blacklist, monitoring, version_info
 from ..authz import Permission
 from ..db.models import (
     Account,
@@ -105,6 +105,11 @@ class Dashboard(BaseModel):
     carbonio_versions_differ: bool = False
     # Messages blocked in the mail queue for more than 24 hours (global readers only).
     stuck_mail: dict[str, Any] | None = None
+    # Version of this CarboRewind server (release, commit, dates).
+    server_version: dict[str, Any] = Field(default_factory=dict)
+    # Each agent's version, against the package the server offers (global readers only).
+    agent_package: str | None = None
+    agent_versions: list[dict[str, Any]] = Field(default_factory=list)
 
 
 def snapshot_out(s: Snapshot) -> SnapshotOut:
@@ -260,6 +265,8 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
         )
     )
     agents_active = last_heartbeat = None
+    agent_package: str | None = None
+    agent_versions: list[dict[str, Any]] = []
     storage: list[dict[str, Any]] = []
     services_down: list[str] = []
     queue_total: int | None = None
@@ -312,6 +319,27 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
             select(func.count()).select_from(Agent).where(Agent.status == AgentStatus.ACTIVE)
         )
         last_heartbeat = await db.scalar(select(func.max(Agent.last_heartbeat_at)))
+        package = agent_update.published()
+        agent_package = package["version"] if package else None
+        for a in await db.scalars(
+            select(Agent)
+            .where(Agent.status == AgentStatus.ACTIVE)
+            .order_by(Agent.role != "primary", Agent.name)
+        ):
+            upgrade = (a.storage or {}).get("upgrade") or {}
+            agent_versions.append(
+                {
+                    "agent": a.name,
+                    "role": a.role,
+                    "version": a.version,
+                    **version_info.split_package_version(a.version),
+                    "up_to_date": None if agent_package is None else a.version == agent_package,
+                    "last_seen": a.last_heartbeat_at.isoformat() if a.last_heartbeat_at else None,
+                    "update_error": None
+                    if upgrade.get("ok") or upgrade.get("version") != agent_package
+                    else upgrade.get("error"),
+                }
+            )
         # Agents silent for an hour (abandoned enrolments, a stopped clone) would show
         # stale disks; the primary first, then the standby servers.
         stale = datetime.now(UTC) - timedelta(hours=1)
@@ -360,6 +388,9 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
     )
     archive = await summary_for(db, scope)
     return Dashboard(
+        server_version=version_info.server_version(),
+        agent_package=agent_package,
+        agent_versions=agent_versions,
         passwords_expiring=int(expiring or 0),
         password_alert_days=cfg.password_alert_days,
         password_filter=monitoring.password_filter(cfg.password_alert_days, now),

@@ -5,6 +5,21 @@ export const resources = {
   fr: {
     translation: {
       tagline: "Sauvegarde et restauration point-in-time pour Carbonio",
+      versions: {
+        title: "Versions",
+        build: "build {{commit}}",
+        of: "du {{date}}",
+        installed: "installée le {{date}}",
+        agent: "Agent",
+        version: "Version",
+        state: "État",
+        role: { primary: "principal", standby: "secours" },
+        upToDate: "à jour",
+        updatePending: "mise à jour en attente",
+        updateFailed: "mise à jour en échec",
+        noPackage: "aucun paquet proposé par le serveur",
+        package: "Paquet proposé aux agents : {{version}}",
+      },
       formTabs: {
         previous: "Précédent",
         next: "Suivant",
@@ -2946,6 +2961,21 @@ export const resources = {
   en: {
     translation: {
       tagline: "Point-in-time backup and restore for Carbonio",
+      versions: {
+        title: "Versions",
+        build: "build {{commit}}",
+        of: "of {{date}}",
+        installed: "installed on {{date}}",
+        agent: "Agent",
+        version: "Version",
+        state: "State",
+        role: { primary: "main", standby: "standby" },
+        upToDate: "up to date",
+        updatePending: "update pending",
+        updateFailed: "update failed",
+        noPackage: "no package offered by the server",
+        package: "Package offered to the agents: {{version}}",
+      },
       formTabs: {
         previous: "Previous",
         next: "Next",

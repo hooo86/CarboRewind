@@ -1129,6 +1129,12 @@ def test_agent_package_update_offered_when_asked(
     view = api.get("/api/agents/update", headers=admin).json()
     mine = next(a for a in view["agents"] if a["id"] == agent.id)
     assert mine["version"] == "0.1~old" and mine["requested"] is False
+    # The dashboard shows each agent's version against the package offered.
+    board = api.get("/api/dashboard", headers=admin).json()
+    assert board["agent_package"] == "0.2~dev1+abc"
+    row = next(v for v in board["agent_versions"] if v["version"] == "0.1~old")
+    assert row["up_to_date"] is False and row["release"] == "0.1~old"
+    assert board["server_version"]["version"]
 
     r = api.post(f"/api/agents/{agent.id}/upgrade", headers=admin)
     assert r.status_code == 200

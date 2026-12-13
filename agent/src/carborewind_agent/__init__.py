@@ -2,10 +2,11 @@
 
 from pathlib import Path
 
-__version__ = "0.1.0.dev0"
+__version__ = "1.0.0"
 
 # Written by build-deb.sh: the Debian version of the installed package
-# (0.1.0~dev<commit date>+<sha>), which is what an update compares.
+# (<release>+<commit date>.<sha>, e.g. 1.0.0+202612131030.abc1234), which is what an
+# update compares.
 PACKAGE_VERSION_FILE = Path("/opt/carborewind-agent/VERSION")
 
 

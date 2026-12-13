@@ -3611,6 +3611,25 @@
             "title": "Accounts",
             "type": "integer"
           },
+          "agent_package": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Package"
+          },
+          "agent_versions": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Agent Versions",
+            "type": "array"
+          },
           "agents_active": {
             "anyOf": [
               {
@@ -3760,6 +3779,11 @@
             },
             "title": "Server Disk Alerts",
             "type": "array"
+          },
+          "server_version": {
+            "additionalProperties": true,
+            "title": "Server Version",
+            "type": "object"
           },
           "services_down": {
             "items": {
@@ -14411,7 +14435,7 @@
   "info": {
     "description": "Hot, point-in-time backup and restore for Carbonio mail servers.",
     "title": "CarboRewind API",
-    "version": "0.1.0.dev0"
+    "version": "1.0.0"
   },
   "openapi": "3.1.0",
   "paths": {

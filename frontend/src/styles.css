@@ -3951,3 +3951,15 @@ button.with-icon {
   font-size: 0.78rem;
   color: var(--faint);
 }
+
+/* ---- dashboard: versions of CarboRewind and of the agents */
+.versions {
+  margin-top: 1.5rem;
+}
+.versions h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+.versions-server {
+  margin: 0 0 0.75rem;
+}
