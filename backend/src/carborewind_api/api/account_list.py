@@ -84,14 +84,15 @@ class Field:
     expr: Callable[[Any], Any]  # column expression; receives the snapshot entity
 
 
-def _covering_policies() -> Any:
-    """Enabled policies whose scope includes ``Account`` (correlated)."""
+def _covering_policies(policy_ids: list[uuid.UUID] | None = None) -> Any:
+    """Enabled policies whose scope includes ``Account`` (correlated); with ``policy_ids``,
+    these policies, enabled or not."""
     return (
         select(Policy.name)
         .select_from(Policy)
         .correlate(Account)
         .where(
-            Policy.enabled.is_(True),
+            Policy.enabled.is_(True) if policy_ids is None else Policy.id.in_(policy_ids),
             or_(
                 Policy.target_type == TargetType.GLOBAL,
                 and_(
@@ -220,6 +221,20 @@ def _bad(message: str) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, message)
 
 
+def _policy_filter(op: str, value: str) -> ColumnElement[bool]:
+    """``pol:in:<id>`` / ``pol:not_in:…``: accounts covered by these backup policies."""
+    if op not in ("in", "not_in"):
+        raise _bad(f"operator {op!r} not allowed on pol")
+    try:
+        ids = [uuid.UUID(v) for v in value.split(",") if v]
+    except ValueError as exc:
+        raise _bad(f"invalid policy id: {value!r}") from exc
+    if not ids:
+        raise _bad("no value for pol")
+    covered = exists(_covering_policies(ids))
+    return covered if op == "in" else ~covered
+
+
 def _list_filter(op: str, value: str) -> ColumnElement[bool]:
     """``list:in:<id>,<id>`` / ``list:not_in:…``: members of the account lists."""
     if op not in ("in", "not_in"):
@@ -282,6 +297,8 @@ def parse_filter(raw: str, snap: Any, now: datetime) -> ColumnElement[bool]:
     op, _, value = rest.partition(":")
     if name == "list":
         return _list_filter(op, value)
+    if name == "pol":
+        return _policy_filter(op, value)
     if name == "org":
         return _org_filter(op, value)
     field = FIELDS.get(name)

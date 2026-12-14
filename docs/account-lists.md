@@ -21,6 +21,20 @@ fréquence (jours, heures, complète ou incrémentale) et sa propre rétention.
   disponible en exclusion). La colonne **Listes** (menu Colonnes) indique les listes de chaque
   compte.
 
+## Modifier une liste
+
+**Listes → Modifier** ouvre la liste sur place :
+
+- le **nom** et la **description**, avec le bouton **Enregistrer** ;
+- les **comptes de la liste** :
+  - une recherche parmi eux ;
+  - **Retirer** sur une ligne, ou **Retirer la sélection** après avoir coché plusieurs comptes ;
+  - **Ajouter un compte** : tapez au moins deux lettres (adresse, nom ou alias). Seuls les
+    comptes absents de la liste sont proposés.
+
+Les comptes retirés ne sont plus sauvegardés par les politiques de la liste. Leurs sauvegardes
+existantes sont conservées.
+
 ## Programmer la sauvegarde d'une liste
 
 **Listes → Programmer la sauvegarde** ouvre une nouvelle politique dont la portée est « Une liste
@@ -37,7 +51,7 @@ la politique. **Vider** retire tous les comptes sans toucher aux comptes eux-mê
 |---|---|---|
 | GET | `/api/lists` | Listes, nombre de comptes, politiques qui les visent |
 | POST | `/api/lists` | Créer (`name`, `description`) |
-| PATCH / DELETE | `/api/lists/{id}` | Renommer / supprimer |
+| PATCH / DELETE | `/api/lists/{id}` | Renommer, changer la description / supprimer |
 | POST | `/api/lists/{id}/members` | Ajouter : `account_ids`, `emails`, ou `q` + `filters` (syntaxe de `/api/accounts`) |
 | POST | `/api/lists/{id}/members/remove` | Retirer : `account_ids` ou `all` |
 

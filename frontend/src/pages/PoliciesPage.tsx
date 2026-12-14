@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,6 +25,8 @@ import {
 } from "../components/common";
 import { BulkRestore } from "../components/BulkRestore";
 import { IconButton } from "../components/IconButton";
+import { MembersEditor } from "../components/MembersEditor";
+import { membersNotice } from "./ListsPage";
 import type { Notice } from "../components/notices";
 import { formatBytes, formatDate, formatRelative } from "../utils/format";
 import { TimezoneSelect } from "../components/TimezoneSelect";
@@ -387,15 +389,26 @@ function PolicyForm({
     try {
       if (initial) {
         const {
-          target_type: _tt,
-          target_id: _ti,
-          account_ids: _ai,
+          target_type: tt,
+          target_id: ti,
+          account_ids: ai,
           ...patch
         } = body;
-        void _tt;
-        void _ti;
-        void _ai;
-        await api.updatePolicy(initial.id, patch);
+        // Another target: sent only when it changed (checked again by the server).
+        const retarget =
+          tt !== initial.target_type ||
+          (ti ?? null) !== (initial.target_id ?? null);
+        await api.updatePolicy(
+          initial.id,
+          retarget
+            ? {
+                ...patch,
+                target_type: tt,
+                target_id: ti ?? null,
+                ...(tt === "accounts" ? { account_ids: ai ?? [] } : {}),
+              }
+            : patch,
+        );
       } else {
         await api.createPolicy(body);
       }
@@ -420,8 +433,9 @@ function PolicyForm({
         />
       </label>
 
-      <fieldset disabled={initial !== null}>
+      <fieldset>
         <legend>{t("policies.target")}</legend>
+        {initial && <p className="muted small">{t("policies.retargetHint")}</p>}
         <div className="row">
           <label>
             {t("policies.targetType")}
@@ -825,6 +839,104 @@ function runDuration(run: PolicyRun): string {
 }
 
 /** Execution history of one policy, newest first. */
+/** The accounts a policy covers: edited in place for a selection or a list, shown for a
+ * domain, an account or every account (whose target is changed with « Modifier »). */
+function PolicyMembers({
+  policy,
+  editable,
+  onChanged,
+  onEditTarget,
+  onClose,
+}: {
+  policy: Policy;
+  editable: boolean;
+  onChanged: () => void;
+  onEditTarget: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  // The selection as last saved (the policy row is reloaded after each change).
+  const current = useRef<string[]>(policy.account_ids);
+  const selection = policy.target_type === "accounts";
+  const list = policy.target_type === "list" && policy.target_id;
+  const save = async (ids: string[]) => {
+    const saved = await api.updatePolicy(policy.id, { account_ids: ids });
+    current.current = saved.account_ids;
+  };
+  const changes =
+    editable && selection
+      ? {
+          onAdd: async (ids: string[]): Promise<Notice> => {
+            await save([...new Set([...current.current, ...ids])]);
+            return {
+              kind: "ok",
+              text: t("members.added", { count: ids.length }),
+            };
+          },
+          onRemove: async (ids: string[]): Promise<Notice> => {
+            const left = current.current.filter((a) => !ids.includes(a));
+            if (left.length === 0) throw new Error(t("members.lastOne"));
+            await save(left);
+            return {
+              kind: "ok",
+              text: t("members.removed", { count: ids.length }),
+            };
+          },
+        }
+      : editable && list
+        ? {
+            onAdd: async (ids: string[]): Promise<Notice> =>
+              membersNotice(
+                await api.addListMembers(list, { account_ids: ids }),
+                t,
+              ),
+            onRemove: async (ids: string[]): Promise<Notice> => {
+              await api.removeListMembers(list, { account_ids: ids });
+              return {
+                kind: "ok",
+                text: t("members.removed", { count: ids.length }),
+              };
+            },
+          }
+        : {};
+  return (
+    <section
+      className="card stack"
+      aria-label={t("policies.accountsOf", { name: policy.name })}
+    >
+      <div className="page-head">
+        <h2>{t("policies.accountsOf", { name: policy.name })}</h2>
+        <span className="actions">
+          {editable && (
+            <button
+              type="button"
+              className="secondary small"
+              onClick={onEditTarget}
+            >
+              {t("policies.changeTarget")}
+            </button>
+          )}
+          <button type="button" className="secondary small" onClick={onClose}>
+            {t("policies.close")}
+          </button>
+        </span>
+      </div>
+      {list && (
+        <p className="muted small">
+          {t("policies.listMembersHint", { name: policy.target_name ?? "—" })}
+        </p>
+      )}
+      <MembersEditor
+        label={t("members.list")}
+        filter={`pol:in:${policy.id}`}
+        {...changes}
+        onChanged={onChanged}
+        readOnlyHint={editable ? t("policies.membersReadOnly") : undefined}
+      />
+    </section>
+  );
+}
+
 function PolicyHistory({
   policy,
   onClose,
@@ -1006,6 +1118,7 @@ export function PoliciesPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [history, setHistory] = useState<Policy | null>(null);
+  const [members, setMembers] = useState<Policy | null>(null);
   const domainList = domains.state === "ready" ? domains.data.items : [];
   const canCreate =
     domains.state === "ready" &&
@@ -1228,6 +1341,15 @@ export function PoliciesPage() {
                               setHistory(history?.id === p.id ? null : p)
                             }
                           />
+                          <IconButton
+                            icon="users"
+                            label={t("policies.accounts")}
+                            title={t("policies.accountsOf", { name: p.name })}
+                            pressed={members?.id === p.id}
+                            onClick={() =>
+                              setMembers(members?.id === p.id ? null : p)
+                            }
+                          />
                           {owns(p, domainList) && (
                             <>
                               <IconButton
@@ -1281,6 +1403,23 @@ export function PoliciesPage() {
           )
         }
       </LoadView>
+      {members && (
+        <PolicyMembers
+          key={members.id}
+          policy={
+            (policies.state === "ready" &&
+              policies.data.find((p) => p.id === members.id)) ||
+            members
+          }
+          editable={owns(members, domainList)}
+          onChanged={reload}
+          onEditTarget={() => {
+            setEditing(members);
+            setMembers(null);
+          }}
+          onClose={() => setMembers(null)}
+        />
+      )}
       {history && (
         <PolicyHistory
           key={history.id}

@@ -1281,6 +1281,20 @@ retire que les comptes de ses domaines (les autres sont comptés comme « refus�
 disponible en exclusion). La colonne <strong>Listes</strong> (menu Colonnes) indique les listes de chaque
 compte.</li>
 </ul>
+<h3 id="account-lists--modifier-une-liste">Modifier une liste</h3>
+<p><strong>Listes → Modifier</strong> ouvre la liste sur place :</p>
+<ul>
+<li>le <strong>nom</strong> et la <strong>description</strong>, avec le bouton <strong>Enregistrer</strong> ;</li>
+<li>les <strong>comptes de la liste</strong> :<ul>
+<li>une recherche parmi eux ;</li>
+<li><strong>Retirer</strong> sur une ligne, ou <strong>Retirer la sélection</strong> après avoir coché plusieurs comptes ;</li>
+<li><strong>Ajouter un compte</strong> : tapez au moins deux lettres (adresse, nom ou alias). Seuls les
+comptes absents de la liste sont proposés.</li>
+</ul>
+</li>
+</ul>
+<p>Les comptes retirés ne sont plus sauvegardés par les politiques de la liste. Leurs sauvegardes
+existantes sont conservées.</p>
 <h3 id="account-lists--programmer-la-sauvegarde-d-39-une-liste">Programmer la sauvegarde d&#39;une liste</h3>
 <p><strong>Listes → Programmer la sauvegarde</strong> ouvre une nouvelle politique dont la portée est « Une liste
 de comptes ». La politique suit la composition de la liste à chaque passage : un compte ajouté
@@ -1310,7 +1324,7 @@ la politique. <strong>Vider</strong> retire tous les comptes sans toucher aux co
 <tr>
 <td>PATCH / DELETE</td>
 <td><code>/api/lists/{id}</code></td>
-<td>Renommer / supprimer</td>
+<td>Renommer, changer la description / supprimer</td>
 </tr>
 <tr>
 <td>POST</td>
@@ -1518,7 +1532,7 @@ Contacts.</li>
 </thead>
 <tbody><tr>
 <td>Portée</td>
-<td>tous les comptes, un domaine ou un compte</td>
+<td>tous les comptes, un domaine, un compte, une sélection de comptes ou une liste ; modifiable après coup</td>
 </tr>
 <tr>
 <td>Planification</td>
@@ -1537,6 +1551,18 @@ Contacts.</li>
 <td>ordre des jobs ; une politique suspendue ne lance rien</td>
 </tr>
 </tbody></table>
+<h4 id="scheduling--comptes-concernes">Comptes concernés</h4>
+<p>Dans <strong>Politiques</strong>, le bouton <strong>Comptes</strong> d&#39;une politique affiche les comptes qu&#39;elle couvre, avec
+une recherche. Le filtre <code>pol:in:&lt;id&gt;</code> de la liste des comptes donne le même résultat.</p>
+<ul>
+<li><strong>Sélection de comptes</strong> et <strong>liste</strong> : les comptes s&#39;ajoutent et se retirent sur place.
+Pour une liste, la modification porte sur la liste elle-même, donc aussi sur les autres
+politiques qui l&#39;utilisent. Une sélection ne peut pas être vidée.</li>
+<li><strong>Domaine, compte ou tous les comptes</strong> : la liste est en lecture seule. <strong>Changer la cible</strong>
+ouvre la politique : la portée se modifie comme à la création (<code>PATCH /api/policies/{id}</code> avec
+<code>target_type</code>, <code>target_id</code>, <code>account_ids</code>). Les droits sont vérifiés sur la nouvelle cible.</li>
+</ul>
+<p>Le changement s&#39;applique au passage suivant. Les sauvegardes déjà faites sont conservées.</p>
 <p>Droits : <code>policies:manage</code> (super-admin pour les politiques globales, admin de domaine pour son domaine et ses comptes).
 Création, modification et suppression sont auditées.</p>
 <h3 id="scheduling--ordonnanceur">Ordonnanceur</h3>

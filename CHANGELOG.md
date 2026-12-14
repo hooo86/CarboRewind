@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-14
+
+### Added
+
+- **Listes → Modifier** : la liste s'ouvre sur place. On y modifie le nom et la description, on cherche parmi ses comptes, on en retire (un par un ou par sélection) et on en ajoute par recherche (adresse, nom, alias).
+- **Politiques → Comptes** : affiche les comptes couverts par une politique.
+  - Pour une sélection de comptes ou une liste, les comptes s'ajoutent et se retirent sur place.
+  - Pour un domaine, un compte ou tous les comptes, **Changer la cible** ouvre la politique.
+- La cible d'une politique existante peut être changée (domaine, compte, sélection, liste, tous les comptes) : `PATCH /api/policies/{id}` avec `target_type` et `target_id`. Les droits sont vérifiés sur la nouvelle cible.
+- Nouveau filtre `pol:in:<id>` de la liste des comptes : les comptes couverts par une politique, même suspendue.
+
 ## [1.8.2] - 2026-12-14
 
 ### Fixed

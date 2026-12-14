@@ -239,7 +239,7 @@ describe("policies page", () => {
       "tr",
     ) as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: /^Edit policy / }));
-    expect(screen.getByLabelText("Scope")).toBeDisabled();
+    expect(screen.getByLabelText("Scope")).toBeEnabled();
     fireEvent.change(screen.getByLabelText("Time"), {
       target: { value: "03:00" },
     });
@@ -268,6 +268,102 @@ describe("policies page", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+  });
+
+  it("changes the target of an existing policy", async () => {
+    const { patched } = open(user("super_admin"), [policy()], {
+      "GET /api/lists": [
+        {
+          id: "l1",
+          name: "Direction",
+          description: null,
+          count: 4,
+          created_by: "admin",
+          created_at: "2026-12-01T00:00:00Z",
+          policies: [],
+        },
+      ],
+    });
+    const row = (await screen.findByText("Nightly")).closest(
+      "tr",
+    ) as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: /^Edit policy / }));
+    expect(
+      screen.getByText(/A new target applies from the next run/),
+    ).toBeInTheDocument();
+    await screen.findByRole("option", { name: "A list of accounts" });
+    fireEvent.change(screen.getByLabelText("Scope"), {
+      target: { value: "list" },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("option", { name: "Direction (4)" }),
+      ).toBeInTheDocument(),
+    );
+    fireEvent.change(screen.getByLabelText("A list of accounts"), {
+      target: { value: "l1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(patched()).toMatchObject({ target_type: "list", target_id: "l1" }),
+    );
+    expect(patched()).not.toHaveProperty("account_ids");
+  });
+
+  it("adds and removes the accounts of a selection policy", async () => {
+    const ana = { ...account, id: "a1", email: "ana@example.org" };
+    const ben = { ...account, id: "a2", email: "ben@example.org" };
+    const { calls } = open(
+      user("super_admin"),
+      [
+        policy({
+          target_type: "accounts",
+          target_id: null,
+          target_name: null,
+          account_ids: ["a1"],
+        }),
+      ],
+      {
+        "GET /api/accounts": (c: { url: string }) => ({
+          body: c.url.includes("not_in") ? page([ben]) : page([ana]),
+        }),
+        "PATCH /api/policies/p1": (c: { body: unknown }) => ({
+          body: policy({
+            target_type: "accounts",
+            target_id: null,
+            account_ids: (c.body as { account_ids: string[] }).account_ids,
+          }),
+        }),
+      },
+    );
+    const row = (await screen.findByText("Nightly")).closest(
+      "tr",
+    ) as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: /^Accounts/ }));
+    const panel = await screen.findByRole("region", {
+      name: 'Accounts of "Nightly"',
+    });
+    expect(
+      await within(panel).findByText("ana@example.org"),
+    ).toBeInTheDocument();
+    fireEvent.change(within(panel).getByLabelText("Add an account"), {
+      target: { value: "ben" },
+    });
+    fireEvent.click(
+      await within(panel).findByRole("button", { name: "Add ben@example.org" }),
+    );
+    expect(
+      await within(panel).findByText("1 account added."),
+    ).toBeInTheDocument();
+    const patches = () =>
+      calls.filter((c) => c.method === "PATCH").map((c) => c.body);
+    expect(patches().at(-1)).toEqual({ account_ids: ["a1", "a2"] });
+    fireEvent.click(
+      within(panel).getByRole("button", { name: "Remove ana@example.org" }),
+    );
+    await waitFor(() =>
+      expect(patches().at(-1)).toEqual({ account_ids: ["a2"] }),
+    );
   });
 
   it("reports failures to pause or delete", async () => {
@@ -459,13 +555,13 @@ describe("policies page", () => {
       within(own).getByRole("button", { name: /^Edit policy / }),
     ).toBeInTheDocument();
     const other = screen.getByText("Other").closest("tr") as HTMLElement;
-    // Only the history: no run, edit, suspend or delete.
-    expect(within(other).getAllByRole("button")).toHaveLength(1);
+    // Only the history and the accounts: no run, edit, suspend or delete.
+    expect(within(other).getAllByRole("button")).toHaveLength(2);
     expect(
       within(other).getByRole("button", { name: /History/ }),
     ).toBeInTheDocument();
     const glob = screen.getByText("Global").closest("tr") as HTMLElement;
-    expect(within(glob).getAllByRole("button")).toHaveLength(1);
+    expect(within(glob).getAllByRole("button")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "New policy" }));
     const scope = screen.getByLabelText("Scope");
     expect(within(scope).queryByText("All accounts")).not.toBeInTheDocument();

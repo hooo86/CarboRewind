@@ -114,6 +114,9 @@ class PolicyPatch(BaseModel):
     priority: int | None = Field(default=None, ge=0, le=1000)
     enabled: bool | None = None
     account_ids: list[uuid.UUID] | None = Field(default=None, max_length=MAX_SELECTION)
+    # Another target (checked like a new policy); target_id null for global and accounts.
+    target_type: Literal["global", "domain", "account", "accounts", "list"] | None = None
+    target_id: uuid.UUID | None = None
     # "" removes the full-backup schedule.
     full_schedule: str | None = Field(default=None, max_length=128)
 
@@ -407,13 +410,17 @@ async def _audit(
     )
 
 
-@router.post("", response_model=PolicyOut, status_code=status.HTTP_201_CREATED)
-async def create_policy(
-    body: PolicyIn, principal: Manager, db: DbSession, request: Request
-) -> PolicyOut:
-    domain, name = await _target_domain(db, body.target_type, body.target_id)
-    selection = sorted(set(body.account_ids))
-    if body.target_type == "accounts":
+async def _check_target(
+    db: DbSession,
+    principal: Principal,
+    request: Request,
+    target_type: str,
+    target_id: uuid.UUID | None,
+    selection: list[uuid.UUID],
+) -> None:
+    """422 for a bad target, 403 when the principal may not manage every account it covers."""
+    domain, name = await _target_domain(db, target_type, target_id)
+    if target_type == "accounts":
         if not selection:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "select at least one account")
         allowed = _may_manage_all(
@@ -423,22 +430,28 @@ async def create_policy(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY, "account_ids only apply to target_type accounts"
         )
-    elif body.target_type == "list":
+    elif target_type == "list":
         if name is None:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "list not found")
         allowed = _may_manage_all(
             principal,
             Permission.POLICIES_MANAGE,
-            await _domains_of(db, await _list_members(db, body.target_id)),
+            await _domains_of(db, await _list_members(db, target_id)),
         )
-    elif body.target_type == "global":
+    elif target_type == "global":
         allowed = principal.access.allows(Permission.POLICIES_MANAGE)
     else:
         allowed = name is not None and principal.access.allows(Permission.POLICIES_MANAGE, domain)
     if not allowed:
-        raise await deny(
-            db, principal, request, Permission.POLICIES_MANAGE, target=str(body.target_id)
-        )
+        raise await deny(db, principal, request, Permission.POLICIES_MANAGE, target=str(target_id))
+
+
+@router.post("", response_model=PolicyOut, status_code=status.HTTP_201_CREATED)
+async def create_policy(
+    body: PolicyIn, principal: Manager, db: DbSession, request: Request
+) -> PolicyOut:
+    selection = sorted(set(body.account_ids))
+    await _check_target(db, principal, request, body.target_type, body.target_id, selection)
     policy = Policy(
         name=body.name,
         target_type=TargetType(body.target_type),
@@ -492,6 +505,21 @@ async def update_policy(
         changes["full_schedule"] = changes["full_schedule"] or None
         policy.full_last_run_at = datetime.now(UTC)  # no catch-up of earlier slots
     selection = changes.pop("account_ids", None)
+    new_type = changes.pop("target_type", None)
+    if new_type is not None or "target_id" in body.model_fields_set:
+        # Another target (domain, account, list, selection, every account).
+        target_type = new_type or policy.target_type.value
+        target_id = body.target_id
+        wanted = sorted(set(selection or [])) if target_type == "accounts" else []
+        if target_type == "accounts" and selection is None:
+            wanted = await _selection(db, policy.id)
+        await _check_target(db, principal, request, target_type, target_id, wanted)
+        changes.pop("target_id", None)
+        policy.target_type, policy.target_id = TargetType(target_type), target_id
+        await db.execute(delete(PolicyAccount).where(PolicyAccount.policy_id == policy.id))
+        db.add_all(PolicyAccount(policy_id=policy.id, account_id=a) for a in wanted)
+        changes["target"] = f"{target_type}:{target_id or len(wanted)}"
+        selection = None
     if selection is not None:
         selection = sorted(set(selection))
         if policy.target_type is not TargetType.ACCOUNTS or not selection:
@@ -509,7 +537,7 @@ async def update_policy(
         db.add_all(PolicyAccount(policy_id=policy.id, account_id=a) for a in selection)
         changes["account_ids"] = selection
     for key, value in changes.items():
-        if key != "account_ids":
+        if key not in ("account_ids", "target"):
             setattr(policy, key, value)
     if "schedule" in changes or "timezone" in changes or changes.get("enabled") is True:
         policy.last_run_at = datetime.now(UTC)  # restart counting from the change
