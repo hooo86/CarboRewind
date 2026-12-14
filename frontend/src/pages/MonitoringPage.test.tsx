@@ -555,6 +555,12 @@ describe("monitoring page", () => {
             queue: null,
             queue_total: null,
             errors: [],
+            cert_renew_request: {
+              id: "r",
+              by: "admin",
+              at: iso(now),
+              dry_run: true,
+            },
             certificate: {
               name: "mail.lnhc.dz",
               alert_days: 7,
@@ -616,6 +622,10 @@ describe("monitoring page", () => {
     expect(screen.getByText(/does not match the name/)).toBeInTheDocument();
     expect(screen.getByText("refused")).toBeInTheDocument();
     expect(screen.getByText(/certbot renew failed/)).toBeInTheDocument();
+    // Asked as a dry run, answered as a real renewal: an agent older than 1.4.0.
+    expect(
+      screen.getByText(/ran a normal renewal instead of the dry run/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Automatic renewal off/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Renew now" }));
     await screen.findByText(/Renewal asked/);

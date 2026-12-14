@@ -489,6 +489,10 @@ async def mail_test(
     return {"id": test["id"]}
 
 
+# Agents that run a renewal test (certbot --dry-run) instead of a real renewal.
+DRY_RUN_RELEASE = (1, 4, 0)
+
+
 class CertRenewIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -507,6 +511,14 @@ async def cert_renew(
     agent = await db.get(Agent, body.agent_id, with_for_update=True)
     if agent is None or agent.status != AgentStatus.ACTIVE:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "agent not found")
+    release = server_cert._release(agent.version)
+    if body.dry_run and release is not None and release < DRY_RUN_RELEASE:
+        # An older agent ignores dry_run and runs a real renewal.
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"the agent ({agent.version}) is too old for a renewal test: update it to "
+            f"{'.'.join(map(str, DRY_RUN_RELEASE))} or later (Standby server page)",
+        )
     ask = {
         "id": uuid.uuid4().hex,
         "by": principal.user.username,

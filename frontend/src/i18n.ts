@@ -1998,6 +1998,12 @@ export const resources = {
           testAsked:
             "Test à blanc demandé : l'agent le lance dans la minute (moins d'une minute de validation).",
           testPending: "Test à blanc demandé par {{by}} le {{when}}, en cours…",
+          testIgnored:
+            "L'agent a fait un renouvellement normal au lieu du test à blanc : sa version est antérieure à 1.4.0. Mettez-le à jour (page Serveur de secours → paquet de l'agent).",
+          notes: {
+            "renewal asked": "Renouvellement demandé à l'agent.",
+            "renewal test asked": "Test à blanc demandé à l'agent.",
+          },
           testOk:
             "Test à blanc réussi le {{when}} : le renouvellement fonctionnera (rien n'a été modifié).",
           testFailed:
@@ -5102,6 +5108,12 @@ export const resources = {
           testAsked:
             "Dry run asked: the agent starts it within a minute (validation takes less than a minute).",
           testPending: "Dry run asked by {{by}} on {{when}}, in progress…",
+          testIgnored:
+            "The agent ran a normal renewal instead of the dry run: it is older than 1.4.0. Update it (Standby server page → agent package).",
+          notes: {
+            "renewal asked": "Renewal asked to the agent.",
+            "renewal test asked": "Dry run asked to the agent.",
+          },
           testOk:
             "Dry run succeeded on {{when}}: the renewal will work (nothing was changed).",
           testFailed:

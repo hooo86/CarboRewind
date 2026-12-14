@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-14
+
+### Fixed
+
+- Supervision, test à blanc du certificat Carbonio : un agent antérieur à 1.4.0 ignorait l'option « à blanc » et lançait un vrai renouvellement, sans que l'interface le signale.
+  - Le test est désormais refusé pour ces agents, avec un message demandant leur mise à jour.
+  - Si un agent répond par un renouvellement normal à une demande de test, la Supervision l'indique.
+  - Une demande en attente reste affichée même quand un résultat plus ancien existe.
+  - Les messages de l'agent (« renouvellement demandé ») sont traduits.
+
 ## [1.8.0] - 2026-12-14
 
 ### Added

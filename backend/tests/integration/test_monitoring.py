@@ -876,6 +876,17 @@ def test_certificate_expiry_alerts_and_renewal(api: TestClient, engine: Engine) 
     view = api.get("/api/monitoring/overview", headers=h).json()
     mine = [v for v in view["services"] if v.get("agent_id") == agent.id]
     assert mine[0]["cert_renew_request"]["dry_run"] is True
+    # An agent older than 1.4.0 would run a real renewal: the test is refused.
+    with Session(engine) as s, s.begin():
+        row = s.get(Agent, uuid.UUID(agent.id))
+        assert row is not None
+        row.version = "1.3.2+202612101030.abc1234"
+    r = api.post(
+        "/api/monitoring/cert-renew", json={"agent_id": agent.id, "dry_run": True}, headers=h
+    )
+    assert r.status_code == 409 and "too old" in r.json()["detail"]
+    r = api.post("/api/monitoring/cert-renew", json={"agent_id": agent.id}, headers=h)
+    assert r.status_code == 202  # a real renewal is still possible
 
 
 def test_carbonio_update_on_the_dashboard(api: TestClient, engine: Engine) -> None:

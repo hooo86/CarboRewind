@@ -147,7 +147,7 @@ export function CertificatePanel({
           : t("monitoring.cert.autoOff")}{" "}
         {t("monitoring.cert.alertEvery", { days: cert.alert_days })}
       </p>
-      {asked && !result && (
+      {asked && result?.id !== asked.id && (
         <p className="muted small">
           {t(
             asked.dry_run
@@ -159,6 +159,9 @@ export function CertificatePanel({
             },
           )}
         </p>
+      )}
+      {asked?.dry_run && result?.id === asked.id && !result.dry_run && (
+        <p className="warn-text">{t("monitoring.cert.testIgnored")}</p>
       )}
       {result?.dry_run && (
         <p className={result.ok ? "ok-text" : "bad-text"}>
@@ -195,7 +198,13 @@ export function CertificatePanel({
           <pre className="small">{result.output}</pre>
         </details>
       )}
-      {cert.note && <p className="muted small">{cert.note}</p>}
+      {cert.note && (
+        <p className="muted small">
+          {t(`monitoring.cert.notes.${cert.note}`, {
+            defaultValue: cert.note,
+          })}
+        </p>
+      )}
       <NoticeBar notice={notice} />
     </div>
   );
