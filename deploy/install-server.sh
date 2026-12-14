@@ -332,6 +332,10 @@ mkdir -p agent-dist
 BUILD_USER="${SUDO_USER:-}"
 if [ -z "$BUILD_USER" ] || [ "$BUILD_USER" = root ]; then
     BUILD_USER="$(stat -c %U "$SRC")"
+elif ! sudo -u "$BUILD_USER" test -w "$SRC" -a -x "$SRC" 2>/dev/null; then
+    # « sudo -i » from a personal account, clone under /root: that account cannot enter it.
+    echo "    $BUILD_USER cannot write to $SRC: building as its owner instead"
+    BUILD_USER="$(stat -c %U "$SRC")"
 fi
 BUILD_LOG="$(mktemp)"
 if [ -d "$SRC/.git" ]; then

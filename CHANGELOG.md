@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.8.2] - 2026-12-14
+
+### Fixed
+
+- Installation : le paquet de l'agent n'était pas construit quand `install-server.sh` était lancé en root via `sudo -i` depuis un compte personnel, avec un clone dans `/root`. Le compte personnel ne pouvait pas entrer dans le clone (« Permission denied »), si bien que le serveur ne proposait aucune mise à jour et que les agents restaient sur leur version. Le paquet est maintenant construit par le propriétaire du clone.
+
 ## [1.8.1] - 2026-12-14
 
 ### Fixed
