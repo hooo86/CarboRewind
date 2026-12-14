@@ -219,6 +219,31 @@ export interface ServerCertificate {
     output: string | null;
   } | null;
   renew_pending: { at: string; by: string; force: boolean } | null;
+  /** Carbonio's certificate on each agent, as the agent reports it every hour. */
+  carbonio?: CarbonioCertificate[];
+  carbonio_severity?: "ok" | "warning" | "error";
+}
+
+export interface CarbonioCertificate {
+  agent: string;
+  agent_id: string;
+  role: string;
+  name: string;
+  alert_days: number;
+  days_left: number | null;
+  checked_at: string | null;
+  issuer: string | null;
+  self_signed: boolean;
+  not_after: string | null;
+  error: string | null;
+  renew_enabled: boolean;
+  last_result: {
+    at: string | null;
+    ok: boolean | null;
+    renewed: boolean | null;
+    dry_run: boolean | null;
+    error: string | null;
+  } | null;
 }
 
 export interface AgentVersion {

@@ -21,7 +21,14 @@ export const resources = {
         package: "Paquet proposé aux agents : {{version}}",
       },
       serverCert: {
-        title: "Certificat HTTPS de CarboRewind",
+        title: "Certificats HTTPS",
+        carbonio: "Carbonio · {{agent}}",
+        selfSigned: "auto-signé",
+        carbonioAuto: "renouvellement automatique",
+        carbonioManual: "renouvellement manuel",
+        carbonioUnknown: "pas encore vérifié par l'agent",
+        carbonioActions: "Renouveler ou tester",
+        lastRenewal: "Dernier renouvellement",
         mode: {
           cloudflare:
             "Let's Encrypt via Cloudflare (renouvellement automatique)",
@@ -2391,6 +2398,16 @@ export const resources = {
         startCopy: "Lancer la copie",
         cancel: "Arrêter",
         remove: "Retirer du lot",
+        moveTo: "Déplacer vers le lot",
+        move: "Déplacer",
+        chooseBatch: "choisir un lot…",
+        moved: "{{count}} boîte(s) déplacée(s) vers {{batch}}.",
+        moveSkipped: "{{count}} laissée(s) dans ce lot : {{list}}.",
+        moveReason: {
+          busy: "copie en cours",
+          duplicate: "déjà dans le lot",
+          same_batch: "même lot",
+        },
         forgetPasswords: "Oublier les mots de passe",
         confirmRemove: "Retirer {{count}} boîte(s) du lot ?",
         confirmForget:
@@ -3145,7 +3162,14 @@ export const resources = {
         package: "Package offered to the agents: {{version}}",
       },
       serverCert: {
-        title: "CarboRewind HTTPS certificate",
+        title: "HTTPS certificates",
+        carbonio: "Carbonio · {{agent}}",
+        selfSigned: "self-signed",
+        carbonioAuto: "automatic renewal",
+        carbonioManual: "manual renewal",
+        carbonioUnknown: "not checked by the agent yet",
+        carbonioActions: "Renew or test",
+        lastRenewal: "Last renewal",
         mode: {
           cloudflare: "Let's Encrypt through Cloudflare (automatic renewal)",
           local_ca: "Local certificate authority (automatic renewal)",
@@ -5463,6 +5487,16 @@ export const resources = {
         startCopy: "Start copy",
         cancel: "Stop",
         remove: "Remove from batch",
+        moveTo: "Move to batch",
+        move: "Move",
+        chooseBatch: "choose a batch…",
+        moved: "{{count}} mailbox(es) moved to {{batch}}.",
+        moveSkipped: "{{count}} left in this batch: {{list}}.",
+        moveReason: {
+          busy: "copy in progress",
+          duplicate: "already in that batch",
+          same_batch: "same batch",
+        },
         forgetPasswords: "Forget passwords",
         confirmRemove: "Remove {{count}} mailbox(es) from the batch?",
         confirmForget:

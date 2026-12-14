@@ -564,10 +564,15 @@ async def pause_autostart(
 
 
 @router.get("/server-certificate")
-async def server_certificate(principal: CurrentPrincipal, settings: AppSettings) -> dict[str, Any]:
-    """The certificate the proxy serves now, and the Let's Encrypt renewals (Cloudflare)."""
+async def server_certificate(
+    principal: CurrentPrincipal, db: DbSession, settings: AppSettings
+) -> dict[str, Any]:
+    """The certificate the proxy serves now, the Let's Encrypt renewals (Cloudflare), and
+    the certificate of Carbonio on each agent (``carbonio``, ``carbonio_severity``)."""
     view = await server_cert.check(settings)
     view["severity"] = server_cert.severity(view)
+    view["carbonio"] = await server_cert.carbonio_certificates(db)
+    view["carbonio_severity"] = server_cert.carbonio_severity(view["carbonio"])
     return view
 
 

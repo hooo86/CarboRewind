@@ -5,6 +5,23 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-14
+
+### Added
+
+- Migrations : les boîtes sélectionnées dans un lot peuvent être déplacées vers un autre lot (`POST /api/migrations/mailboxes/move`).
+  - Destination, mot de passe et statistiques sont conservés.
+  - Ne sont pas déplacées : une boîte en cours de copie, ou une boîte que l'autre lot copie déjà dans le même compte.
+  - Vers un lot d'un autre serveur source, la copie suivante repart de zéro, sans créer de doublons.
+
+### Changed
+
+- Le certificat du nom du serveur (autorité locale, utilisé par les agents) n'est plus surveillé ni affiché quand un nom public existe. Il reste renouvelé automatiquement.
+- La carte « Certificats HTTPS » du tableau de bord (onglet Sécurité & Système) affiche aussi le certificat de Carbonio sur chaque agent :
+  - nom, émetteur, expiration, jours restants et dernier renouvellement ;
+  - un lien vers la Supervision pour le renouveler ou le tester ;
+  - la pastille d'état de la carte prend en compte ce certificat.
+
 ## [1.7.0] - 2026-12-14
 
 ### Changed

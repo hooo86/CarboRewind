@@ -123,7 +123,11 @@ const report: ImportReport = {
   errors: [{ line: 4, message: "invalid source address: 'x'" }],
 };
 
-function open(path: string, role = user("super_admin")) {
+function open(
+  path: string,
+  role = user("super_admin"),
+  extra: Record<string, unknown> = {},
+) {
   const calls = fakeApi({
     "GET /api/auth/me": role,
     "GET /api/migrations/sources": [source],
@@ -161,6 +165,7 @@ function open(path: string, role = user("super_admin")) {
       limit: 8,
       offset: 0,
     },
+    ...extra,
   });
   window.history.pushState({}, "", path);
   render(<App />);
@@ -397,6 +402,39 @@ describe("migrations pages", () => {
         target_email: "cy@new.test",
       }),
     );
+  });
+
+  it("moves the selected mailboxes to another batch", async () => {
+    const calls = open("/migrations/b1", user("super_admin"), {
+      "GET /api/migrations/batches": [
+        batch,
+        { ...batch, id: "b2", name: "Lot 2", mailboxes: undefined },
+      ],
+      "POST /api/migrations/mailboxes/move": {
+        moved: 1,
+        skipped: [{ source: "ben@old.test", reason: "busy" }],
+      },
+    });
+    await screen.findByRole("heading", { name: "Lot 1" });
+    expect(screen.queryByLabelText("Move to batch")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Select ana@old.test"));
+    fireEvent.click(screen.getByLabelText("Select ben@old.test"));
+    const target = await screen.findByLabelText("Move to batch");
+    expect(within(target).queryByRole("option", { name: "Lot 1" })).toBeNull();
+    const button = screen.getByRole("button", { name: "Move" });
+    expect(button).toBeDisabled();
+    fireEvent.change(target, { target: { value: "b2" } });
+    fireEvent.click(button);
+    expect(
+      await screen.findByText(
+        "1 mailbox(es) moved to Lot 2. 1 left in this batch: ben@old.test (copy in progress).",
+      ),
+    ).toBeInTheDocument();
+    expect(calls.find((c) => c.url.endsWith("/mailboxes/move"))?.body).toEqual({
+      mailbox_ids: ["m1", "m2"],
+      batch_id: "b2",
+    });
+    expect(screen.getByText("Every mailbox of the batch")).toBeInTheDocument();
   });
 
   it("synchronises a batch automatically", async () => {

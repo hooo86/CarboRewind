@@ -25,7 +25,9 @@ présentent.
   `lnhc-dz.com`, en **DNS only** (nuage gris, non proxifié), ou un enregistrement équivalent sur
   le DNS interne. Les postes doivent résoudre ce nom vers le serveur.
 
-La supervision suit les deux certificats.
+La supervision ne suit que le certificat du nom public. Le certificat du nom du serveur
+(autorité locale, utilisé par les agents) est renouvelé automatiquement par le service `acme`,
+mais n'est plus affiché ni surveillé.
 
 Les trois modes possibles sont les suivants.
 
@@ -125,9 +127,12 @@ certificats identiques sont limités à 5 par semaine.
 
 ## Supervision
 
-- **Tableau de bord → Certificat HTTPS de CarboRewind** affiche :
-  - chaque certificat réellement servi par nginx (nom public et nom du serveur) : noms, émetteur,
-    date d'expiration, jours restants ;
+- **Tableau de bord → Sécurité & Système → Certificats HTTPS** affiche :
+  - le certificat servi par nginx (le nom public s'il existe, sinon le nom du serveur) : noms,
+    émetteur, date d'expiration, jours restants ;
+  - le certificat de Carbonio sur chaque agent, tel que l'agent le vérifie toutes les heures :
+    nom, émetteur, expiration, jours restants, dernier renouvellement. Le lien « Renouveler ou
+    tester » mène à la Supervision ;
   - la dernière tentative, avec la sortie de certbot en cas d'échec ;
   - la date de la prochaine vérification.
 - **Notifications** (Paramètres → Notifications, courriel et Telegram) :

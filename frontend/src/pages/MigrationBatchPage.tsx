@@ -7,6 +7,7 @@ import { api } from "../api/endpoints";
 import type {
   Domain,
   ImportReport,
+  MigrationBatch,
   MigrationBatchDetail,
   MigrationMailbox,
   MigrationRowInput,
@@ -454,6 +455,8 @@ export function MigrationBatchPage() {
     [],
   );
   const [domains] = useLoad<Page<Domain>>(() => api.domains(), []);
+  const [batches] = useLoad<MigrationBatch[]>(() => api.migrationBatches(), []);
+  const [moveTo, setMoveTo] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<Filter>("all");
   const [editing, setEditing] = useState<string | null>(null);
@@ -512,6 +515,34 @@ export function MigrationBatchPage() {
         t(dryRun ? "migrations.testsQueued" : "migrations.copiesQueued", {
           count: r.queued,
         }) + skipped
+      );
+    });
+
+  const otherBatches =
+    batches.state === "ready" ? batches.data.filter((x) => x.id !== id) : [];
+
+  const move = () =>
+    act(async () => {
+      const target = otherBatches.find((x) => x.id === moveTo);
+      if (!target) return null;
+      const r = await api.moveMigrationMailboxes([...selected], target.id);
+      setSelected(new Set());
+      setMoveTo("");
+      const left = r.skipped.length
+        ? " " +
+          t("migrations.moveSkipped", {
+            count: r.skipped.length,
+            list: r.skipped
+              .slice(0, 5)
+              .map(
+                (x) =>
+                  `${x.source} (${t(`migrations.moveReason.${x.reason}`, { defaultValue: x.reason })})`,
+              )
+              .join(", "),
+          })
+        : "";
+      return (
+        t("migrations.moved", { count: r.moved, batch: target.name }) + left
       );
     });
 
@@ -706,6 +737,30 @@ export function MigrationBatchPage() {
                   >
                     {t("migrations.remove")}
                   </button>
+                )}
+                {selected.size > 0 && otherBatches.length > 0 && (
+                  <span className="inline-move">
+                    <select
+                      aria-label={t("migrations.moveTo")}
+                      value={moveTo}
+                      onChange={(e) => setMoveTo(e.target.value)}
+                    >
+                      <option value="">{t("migrations.chooseBatch")}</option>
+                      {otherBatches.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="small secondary"
+                      disabled={busy || !moveTo}
+                      onClick={() => void move()}
+                    >
+                      {t("migrations.move")}
+                    </button>
+                  </span>
                 )}
                 <button
                   type="button"

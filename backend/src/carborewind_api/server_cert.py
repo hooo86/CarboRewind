@@ -134,15 +134,65 @@ def endpoints(settings: Settings) -> list[tuple[str, str | None, str]]:
     """``(role, name, kind)`` of each certificate nginx serves, chosen by SNI.
 
     With a public name (``--public-name``: the name in the Cloudflare zone), browsers use it
-    and get the Let's Encrypt certificate, while the server name keeps the certificate of
-    the local CA that the agents trust. Without it, the server name carries the mode's
-    certificate."""
+    and get the Let's Encrypt certificate; only that one is supervised. The server name
+    keeps the certificate of the local CA that the agents trust, renewed by the acme service
+    and left out of the supervision. Without a public name, the server name carries the
+    mode's certificate."""
     mode = tls_mode(settings)
     public = settings.public_name
     if public and public != settings.server_name:
-        server_kind = "local_ca" if mode == "cloudflare" else mode
-        return [("public", public, mode), ("server", settings.server_name, server_kind)]
+        return [("public", public, mode)]
     return [("server", settings.server_name, mode)]
+
+
+def _carbonio_entry(agent: Agent) -> dict[str, Any] | None:
+    """Certificate of Carbonio as the agent reports it every hour (agent.services)."""
+    report = (agent.services or {}).get("certificate")
+    if not isinstance(report, dict):
+        return None
+    served = [c for c in report.get("certificates") or [] if isinstance(c, dict)]
+    first = next((c for c in served if not c.get("error")), served[0] if served else {})
+    result = report.get("last_result") if isinstance(report.get("last_result"), dict) else None
+    return {
+        "agent": agent.name,
+        "agent_id": str(agent.id),
+        "role": agent.role,
+        "name": report.get("name") or agent.hostname,
+        "alert_days": int(report.get("alert_days") or 30),
+        "days_left": report.get("days_left"),
+        "checked_at": report.get("checked_at"),
+        "issuer": None if first.get("self_signed") else first.get("issuer"),
+        "self_signed": bool(first.get("self_signed")),
+        "not_after": first.get("not_after"),
+        "error": first.get("error"),
+        "renew_enabled": bool(report.get("renew_enabled")),
+        "last_result": {key: result.get(key) for key in ("at", "ok", "renewed", "dry_run", "error")}
+        if result
+        else None,
+    }
+
+
+async def carbonio_certificates(db: AsyncSession) -> list[dict[str, Any]]:
+    """Carbonio's certificate on each active agent (primary first)."""
+    agents = await db.scalars(
+        select(Agent).where(Agent.status == AgentStatus.ACTIVE).order_by(Agent.name)
+    )
+    entries = [e for e in (_carbonio_entry(a) for a in agents) if e is not None]
+    return sorted(entries, key=lambda e: (e["role"] != "primary", e["agent"]))
+
+
+def carbonio_severity(entries: list[dict[str, Any]]) -> str:
+    levels = []
+    for e in entries:
+        days = e.get("days_left")
+        if days is None or float(days) <= 0:
+            levels.append("error")
+        elif float(days) <= e["alert_days"]:
+            levels.append("warning")
+    for level in ("error", "warning"):
+        if level in levels:
+            return level
+    return "ok"
 
 
 async def _probe_one(

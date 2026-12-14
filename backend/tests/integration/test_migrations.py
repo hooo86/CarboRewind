@@ -758,3 +758,68 @@ def test_one_alert_per_batch(
     with Session(engine) as s:
         again = [n for n in s.scalars(select(Notification)) if batch in (n.dedup_key or "")]
         assert len(again) == 1
+
+
+def test_move_mailboxes_between_batches(
+    api: TestClient, engine: Engine, world: dict[str, Any]
+) -> None:
+    h, tag, old = world["admin"], world["tag"], world["old"]
+    src, other_src = make_source(api, h), make_source(api, h)
+    first, second = make_batch(api, h, src), make_batch(api, h, src)
+    elsewhere = make_batch(api, h, other_src)
+    rows = [
+        {"source_email": f"ana{tag}@{old}", "password": "pw-ana"},
+        {"source_email": f"benoit@{old}", "password": "pw-ben"},
+    ]
+    api.post(f"/api/migrations/batches/{first}/mailboxes", json={"rows": rows}, headers=h)
+    api.post(f"/api/migrations/batches/{second}/mailboxes", json={"rows": rows[1:]}, headers=h)
+    boxes = {
+        m["source_email"]: m["id"]
+        for m in api.get(f"/api/migrations/batches/{first}").json()["mailboxes"]
+    }
+    ana, ben = boxes[f"ana{tag}@{old}"], boxes[f"benoit@{old}"]
+    with Session(engine) as s:
+        row = s.get(MigrationMailbox, uuid.UUID(ana))
+        assert row is not None
+        row.state = {"INBOX": {"uidvalidity": 1, "last_uid": 10}}
+        s.commit()
+
+    r = api.post(
+        "/api/migrations/mailboxes/move",
+        json={"mailbox_ids": [ana, ben], "batch_id": second},
+        headers=h,
+    )
+    assert r.status_code == 200, r.text
+    # benoit is already copied into the same account by the second batch: left in place.
+    assert r.json() == {
+        "moved": 1,
+        "skipped": [{"source": f"benoit@{old}", "reason": "duplicate"}],
+    }
+    moved = api.get(f"/api/migrations/batches/{second}").json()["mailboxes"]
+    assert {m["source_email"] for m in moved} == {f"ana{tag}@{old}", f"benoit@{old}"}
+    assert next(m for m in moved if m["id"] == ana)["password_set"]
+    with Session(engine) as s:
+        row = s.get(MigrationMailbox, uuid.UUID(ana))
+        assert row is not None and row.state  # same source server: the state is kept
+    r = api.post(
+        "/api/migrations/mailboxes/move",
+        json={"mailbox_ids": [ana], "batch_id": second},
+        headers=h,
+    )
+    assert r.json()["skipped"] == [{"source": f"ana{tag}@{old}", "reason": "same_batch"}]
+    # To a batch on another source server: the incremental state starts over.
+    r = api.post(
+        "/api/migrations/mailboxes/move",
+        json={"mailbox_ids": [ana], "batch_id": elsewhere},
+        headers=h,
+    )
+    assert r.json()["moved"] == 1
+    with Session(engine) as s:
+        row = s.get(MigrationMailbox, uuid.UUID(ana))
+        assert row is not None and row.state == {} and str(row.batch_id) == elsewhere
+        actions = [a.action for a in s.scalars(select(AuditEvent))]
+        assert actions.count("migration.mailbox_move") == 3
+    missing = {"mailbox_ids": [str(uuid.uuid4())], "batch_id": second}
+    assert api.post("/api/migrations/mailboxes/move", json=missing, headers=h).status_code == 404
+    unknown = {"mailbox_ids": [ana], "batch_id": str(uuid.uuid4())}
+    assert api.post("/api/migrations/mailboxes/move", json=unknown, headers=h).status_code == 404

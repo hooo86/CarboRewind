@@ -73,6 +73,23 @@ au dernier point de contrôle. Si un dossier n'a pas d'état exploitable (premi�
 boîte qui contient déjà du courrier, ou `UIDVALIDITY` changé par le serveur source), chaque
 message est d'abord cherché par `Message-ID` dans le dossier cible : pas de doublon.
 
+## Déplacer des boîtes vers un autre lot
+
+Dans un lot, cochez les boîtes, choisissez **Déplacer vers le lot**, puis **Déplacer**.
+Chaque boîte garde sa destination, son mot de passe, son dossier racine et ses statistiques.
+
+Une boîte reste dans son lot dans trois cas :
+
+- une copie est en cours ;
+- l'autre lot copie déjà cette source dans le même compte ;
+- c'est le même lot.
+
+Le message de confirmation donne la raison pour chacune.
+
+Les deux lots peuvent pointer vers des serveurs sources différents. Dans ce cas, l'état
+incrémental est remis à zéro et la copie suivante reprend depuis le début. Elle ne crée pas de
+doublons : les messages déjà présents dans Carbonio sont reconnus par leur `Message-ID`.
+
 ## Synchronisation automatique
 
 Sur la page d'un lot, **Synchronisation automatique** relance la copie de toutes ses boîtes
@@ -126,7 +143,7 @@ vidée ») et pour le lot.
   ne quittent le serveur qu'à destination de l'agent, dans la réponse mTLS à sa demande de job.
   **Oublier les mots de passe** les efface une fois la migration terminée.
 - Aucune commande shell : l'agent utilise `imaplib` (bibliothèque standard).
-- Chaque action (import, modification, lancement, annulation) est tracée dans l'audit.
+- Chaque action (import, modification, déplacement, lancement, annulation) est tracée dans l'audit.
 
 ## Limites
 

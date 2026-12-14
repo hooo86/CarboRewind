@@ -802,6 +802,83 @@ async def delete_mailbox(
     )
 
 
+class MoveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mailbox_ids: list[uuid.UUID] = Field(min_length=1, max_length=5000)
+    batch_id: uuid.UUID  # destination batch
+
+
+class MoveResult(BaseModel):
+    moved: int
+    skipped: list[dict[str, str]]  # {source, reason}: busy, duplicate, same_batch
+
+
+@router.post("/mailboxes/move", response_model=MoveResult)
+async def move_mailboxes(
+    body: MoveRequest, principal: Admin, db: DbSession, request: Request
+) -> MoveResult:
+    """Move mailboxes to another batch. A copy in progress is skipped, so is a pair (source,
+    destination) that the batch already holds. From a batch on another source server, the
+    incremental state is reset: the next copy starts from scratch (no duplicates: the copy
+    skips the messages already in the destination by Message-ID)."""
+    target, target_source = await _batch(db, body.batch_id)
+    rows = (
+        await db.scalars(
+            select(MigrationMailbox)
+            .where(MigrationMailbox.id.in_(set(body.mailbox_ids)))
+            .with_for_update()
+        )
+    ).all()
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "no such mailbox")
+    held = {
+        (m.source_email.lower(), m.target_account_id)
+        for m in await db.scalars(
+            select(MigrationMailbox).where(MigrationMailbox.batch_id == target.id)
+        )
+    }
+    sources = {
+        b.id: b.source_id
+        for b in await db.scalars(
+            select(MigrationBatch).where(MigrationBatch.id.in_({m.batch_id for m in rows}))
+        )
+    }
+    moved = 0
+    skipped: list[dict[str, str]] = []
+    from_batches: set[str] = set()
+    for m in sorted(rows, key=lambda r: r.source_email):
+        key = (m.source_email.lower(), m.target_account_id)
+        reason = None
+        if m.batch_id == target.id:
+            reason = "same_batch"
+        elif await _busy(db, m):
+            reason = "busy"
+        elif key in held:
+            reason = "duplicate"
+        if reason:
+            skipped.append({"source": m.source_email, "reason": reason})
+            continue
+        from_batches.add(str(m.batch_id))
+        if sources.get(m.batch_id) != target_source.id:
+            m.state = {}
+        m.batch_id = target.id
+        held.add(key)
+        moved += 1
+    await _flush_unique(db, "this source is already copied into that account in this batch")
+    await _audit(
+        db,
+        principal,
+        request,
+        "migration.mailbox_move",
+        target=target.id,
+        moved=moved,
+        skipped=len(skipped),
+        from_batches=sorted(from_batches),
+    )
+    return MoveResult(moved=moved, skipped=skipped)
+
+
 class MatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

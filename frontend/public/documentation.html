@@ -2424,6 +2424,19 @@ en échec (retentés à la copie suivante). Une copie interrompue (arrêt, panne
 au dernier point de contrôle. Si un dossier n&#39;a pas d&#39;état exploitable (première copie vers une
 boîte qui contient déjà du courrier, ou <code>UIDVALIDITY</code> changé par le serveur source), chaque
 message est d&#39;abord cherché par <code>Message-ID</code> dans le dossier cible : pas de doublon.</p>
+<h3 id="migrations--deplacer-des-boites-vers-un-autre-lot">Déplacer des boîtes vers un autre lot</h3>
+<p>Dans un lot, cochez les boîtes, choisissez <strong>Déplacer vers le lot</strong>, puis <strong>Déplacer</strong>.
+Chaque boîte garde sa destination, son mot de passe, son dossier racine et ses statistiques.</p>
+<p>Une boîte reste dans son lot dans trois cas :</p>
+<ul>
+<li>une copie est en cours ;</li>
+<li>l&#39;autre lot copie déjà cette source dans le même compte ;</li>
+<li>c&#39;est le même lot.</li>
+</ul>
+<p>Le message de confirmation donne la raison pour chacune.</p>
+<p>Les deux lots peuvent pointer vers des serveurs sources différents. Dans ce cas, l&#39;état
+incrémental est remis à zéro et la copie suivante reprend depuis le début. Elle ne crée pas de
+doublons : les messages déjà présents dans Carbonio sont reconnus par leur <code>Message-ID</code>.</p>
 <h3 id="migrations--synchronisation-automatique">Synchronisation automatique</h3>
 <p>Sur la page d&#39;un lot, <strong>Synchronisation automatique</strong> relance la copie de toutes ses boîtes
 toutes les N minutes, heures ou jours (de 15 minutes à 7 jours, migration 0026). Grâce à
@@ -2472,7 +2485,7 @@ change pas).</li>
 ne quittent le serveur qu&#39;à destination de l&#39;agent, dans la réponse mTLS à sa demande de job.
 <strong>Oublier les mots de passe</strong> les efface une fois la migration terminée.</li>
 <li>Aucune commande shell : l&#39;agent utilise <code>imaplib</code> (bibliothèque standard).</li>
-<li>Chaque action (import, modification, lancement, annulation) est tracée dans l&#39;audit.</li>
+<li>Chaque action (import, modification, déplacement, lancement, annulation) est tracée dans l&#39;audit.</li>
 </ul>
 <h3 id="migrations--limites">Limites</h3>
 <ul>
@@ -2515,7 +2528,7 @@ exemple <code>/?tab=analytics</code>) :</p>
 </tr>
 <tr>
 <td><strong>Sécurité &amp; Système</strong></td>
-<td>IP bloquées (cases Adresses / Échecs / Bloquées), origine du spam, certificat HTTPS de CarboRewind (une carte par certificat, bouton « Renouveler maintenant »), versions ; pastille « OK » ou nombre d&#39;alertes (services arrêtés, IP en liste noire, IP bloquées)</td>
+<td>IP bloquées (cases Adresses / Échecs / Bloquées), origine du spam, certificats HTTPS (CarboRewind sous son nom public et Carbonio sur chaque agent ; bouton « Renouveler maintenant »), versions ; pastille « OK » ou nombre d&#39;alertes (services arrêtés, IP en liste noire, IP bloquées)</td>
 </tr>
 <tr>
 <td><strong>Mise à jour Carbonio</strong></td>
@@ -4157,7 +4170,9 @@ continuent d&#39;utiliser sans aucun changement.</li>
 le DNS interne. Les postes doivent résoudre ce nom vers le serveur.</p>
 </li>
 </ul>
-<p>La supervision suit les deux certificats.</p>
+<p>La supervision ne suit que le certificat du nom public. Le certificat du nom du serveur
+(autorité locale, utilisé par les agents) est renouvelé automatiquement par le service <code>acme</code>,
+mais n&#39;est plus affiché ni surveillé.</p>
 <p>Les trois modes possibles sont les suivants.</p>
 <table>
 <thead>
@@ -4257,9 +4272,12 @@ certificat est émis même si l&#39;actuel est encore loin de son expiration ; a
 certificats identiques sont limités à 5 par semaine.</p>
 <h3 id="https--supervision">Supervision</h3>
 <ul>
-<li><strong>Tableau de bord → Certificat HTTPS de CarboRewind</strong> affiche :<ul>
-<li>chaque certificat réellement servi par nginx (nom public et nom du serveur) : noms, émetteur,
-date d&#39;expiration, jours restants ;</li>
+<li><strong>Tableau de bord → Sécurité &amp; Système → Certificats HTTPS</strong> affiche :<ul>
+<li>le certificat servi par nginx (le nom public s&#39;il existe, sinon le nom du serveur) : noms,
+émetteur, date d&#39;expiration, jours restants ;</li>
+<li>le certificat de Carbonio sur chaque agent, tel que l&#39;agent le vérifie toutes les heures :
+nom, émetteur, expiration, jours restants, dernier renouvellement. Le lien « Renouveler ou
+tester » mène à la Supervision ;</li>
 <li>la dernière tentative, avec la sortie de certbot en cas d&#39;échec ;</li>
 <li>la date de la prochaine vérification.</li>
 </ul>

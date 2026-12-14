@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 
 import { ApiError } from "../api/client";
 import { api } from "../api/endpoints";
-import type { ServerCertificate } from "../api/types";
+import type { CarbonioCertificate, ServerCertificate } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { formatDate } from "../utils/format";
 import { errorMessage } from "./common";
 import { Icon } from "./Icon";
 
 const BADGE = { ok: "ok", warning: "warn", error: "bad" } as const;
+const RANK = { ok: 0, warning: 1, error: 2 } as const;
 
 /** HTTPS certificate of the CarboRewind server: what the proxy serves, its expiry and, with
  * Let's Encrypt through Cloudflare, the automatic renewals (dashboard). */
@@ -57,6 +59,11 @@ export function ServerCertificateCard() {
   const attempt = view.acme?.last_attempt ?? null;
   // Renewed by the acme service: Let's Encrypt, or the local CA again.
   const renewable = view.mode === "cloudflare" || view.mode === "local_ca";
+  const carbonio = view.carbonio ?? [];
+  const severity =
+    RANK[view.carbonio_severity ?? "ok"] > RANK[view.severity]
+      ? (view.carbonio_severity ?? "ok")
+      : view.severity;
 
   const renew = () => {
     setBusy(true);
@@ -80,8 +87,8 @@ export function ServerCertificateCard() {
             <Icon name="lock" size={20} />
           </span>
           {t("serverCert.title")}{" "}
-          <span className={`pill dot ${BADGE[view.severity]}`}>
-            {t(`serverCert.severity.${view.severity}`)}
+          <span className={`pill dot ${BADGE[severity]}`}>
+            {t(`serverCert.severity.${severity}`)}
           </span>
         </h2>
         <p className="muted small">
@@ -92,6 +99,13 @@ export function ServerCertificateCard() {
       <div className="cert-grid">
         {view.certificates.map((entry) => (
           <ServedCertificate key={entry.role} entry={entry} />
+        ))}
+        {carbonio.map((entry) => (
+          <CarbonioCert
+            key={entry.agent_id}
+            entry={entry}
+            admin={canManageSettings}
+          />
         ))}
       </div>
       {attempt && !attempt.ok && view.acme?.output && (
@@ -262,6 +276,95 @@ function ServedCertificate({ entry }: { entry: Served }) {
       ) : (
         <p className="error">
           {t("serverCert.unreachable", { error: entry.error ?? "?" })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Carbonio's certificate on one agent (reported every hour, renewed by the agent). */
+function CarbonioCert({
+  entry,
+  admin,
+}: {
+  entry: CarbonioCertificate;
+  admin: boolean;
+}) {
+  const { t } = useTranslation();
+  const days = entry.days_left;
+  const level =
+    days === null || days <= 0
+      ? "bad"
+      : days <= entry.alert_days
+        ? "warn"
+        : "ok";
+  const result = entry.last_result;
+  return (
+    <div className="server-cert-entry">
+      <div className="cert-top">
+        <div>
+          <div className="mono cert-name">{entry.name}</div>
+          <div className="muted small">
+            {t("serverCert.carbonio", { agent: entry.agent })} ·{" "}
+            {entry.renew_enabled
+              ? t("serverCert.carbonioAuto")
+              : t("serverCert.carbonioManual")}
+          </div>
+        </div>
+        <span className={`pill ${level}`}>
+          {days === null
+            ? t("serverCert.carbonioUnknown")
+            : days <= 0
+              ? t("serverCert.expired")
+              : t("serverCert.daysLeft", { days: Math.floor(days) })}
+        </span>
+      </div>
+      <dl className="cert-facts">
+        <div>
+          <dt>{t("serverCert.issuer")}</dt>
+          <dd>
+            {entry.self_signed
+              ? t("serverCert.selfSigned")
+              : (entry.issuer ?? "—")}
+          </dd>
+        </div>
+        <div>
+          <dt>{t("serverCert.expires")}</dt>
+          <dd>
+            <span className="mono">
+              {entry.not_after ? formatDate(entry.not_after) : "—"}
+            </span>
+            <br />
+            <span className="muted small">
+              {t("serverCert.alertAt", { days: entry.alert_days })}
+            </span>
+          </dd>
+        </div>
+        {result && !result.dry_run && (
+          <div className="wide">
+            <dt>{t("serverCert.lastRenewal")}</dt>
+            <dd>
+              <span className="mono">
+                {result.at ? formatDate(result.at) : "—"}
+              </span>{" "}
+              <span className={`pill ${result.ok ? "ok" : "bad"}`}>
+                {result.ok
+                  ? result.renewed
+                    ? t("serverCert.attemptRenewed")
+                    : t("serverCert.attemptOk")
+                  : t("serverCert.attemptFailed")}
+              </span>
+              {result.error && (
+                <span className="muted small"> {result.error}</span>
+              )}
+            </dd>
+          </div>
+        )}
+      </dl>
+      {entry.error && <p className="muted small">{entry.error}</p>}
+      {admin && (
+        <p className="small cert-link">
+          <Link to="/monitoring">{t("serverCert.carbonioActions")} →</Link>
         </p>
       )}
     </div>

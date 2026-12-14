@@ -5039,3 +5039,15 @@ button.bell {
     grid-template-columns: 1fr;
   }
 }
+.cert-link {
+  margin: 12px 0 0;
+}
+.inline-move {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.inline-move select {
+  width: auto;
+  max-width: 220px;
+}

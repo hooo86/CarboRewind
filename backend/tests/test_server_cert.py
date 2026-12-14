@@ -140,15 +140,13 @@ def test_check_reads_the_served_certificate_and_the_renewals(
 
 
 def test_public_name_has_its_own_certificate(tls_server: tuple[int, Path], tmp_path: Path) -> None:
-    """Let's Encrypt for the public name (Cloudflare zone), the local CA for the agents."""
+    """Let's Encrypt for the public name (Cloudflare zone): the only one supervised, the
+    server name (local CA of the agents) is left out."""
     port, _ = tls_server
     settings = settings_for(port, tmp_path, public="carborewind.example-dz.com")
     view = asyncio.run(server_cert.check(settings))
     roles = [(e["role"], e["name"], e["kind"], e["alert_days"]) for e in view["certificates"]]
-    assert roles == [
-        ("public", "carborewind.example-dz.com", "cloudflare", 21),
-        ("server", "carborewind.test", "local_ca", 21),
-    ]
+    assert roles == [("public", "carborewind.example-dz.com", "cloudflare", 21)]
     assert server_cert.soonest_expiry(view) is not None
     same = settings_for(port, tmp_path, public="carborewind.test")
     assert [e["role"] for e in asyncio.run(server_cert.check(same))["certificates"]] == ["server"]
@@ -360,3 +358,49 @@ def test_local_ca_certificate_is_renewed_near_its_expiry(
     # A given certificate: never touched.
     monkeypatch.setenv("TLS_MODE", "custom")
     assert acme.attempt(force=True, run=no_certbot) is False
+
+
+def test_carbonio_certificate_from_the_agent_report() -> None:
+    from carborewind_api.db.models import Agent
+
+    agent = Agent(name="mx1-mail", hostname="mx1.example.dz", role="primary")
+    assert server_cert._carbonio_entry(agent) is None  # nothing reported yet
+    agent.services = {
+        "certificate": {
+            "name": "mail.example-dz.com",
+            "alert_days": 30,
+            "days_left": 12.5,
+            "checked_at": "2026-12-14T06:00:00+00:00",
+            "renew_enabled": True,
+            "certificates": [
+                {"service": "smtp", "port": 25, "name": "x", "error": "timeout"},
+                {
+                    "service": "https",
+                    "port": 443,
+                    "name": "mail.example-dz.com",
+                    "issuer": "R11",
+                    "not_after": "2026-12-27T00:00:00+00:00",
+                    "self_signed": False,
+                },
+            ],
+            "last_result": {"at": "2026-12-14T05:00:00+00:00", "ok": True, "output": "long"},
+        }
+    }
+    entry = server_cert._carbonio_entry(agent)
+    assert entry is not None
+    assert (entry["name"], entry["issuer"], entry["not_after"]) == (
+        "mail.example-dz.com",
+        "R11",
+        "2026-12-27T00:00:00+00:00",
+    )
+    assert entry["last_result"] == {
+        "at": "2026-12-14T05:00:00+00:00",
+        "ok": True,
+        "renewed": None,
+        "dry_run": None,
+        "error": None,
+    }
+    assert server_cert.carbonio_severity([entry]) == "warning"  # 12 days, alert at 30
+    assert server_cert.carbonio_severity([{**entry, "days_left": 80}]) == "ok"
+    assert server_cert.carbonio_severity([{**entry, "days_left": None}]) == "error"
+    assert server_cert.carbonio_severity([]) == "ok"

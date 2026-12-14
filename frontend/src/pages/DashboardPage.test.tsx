@@ -247,24 +247,31 @@ describe("dashboard", () => {
               serial: "abc",
             },
           },
+        ],
+        carbonio: [
           {
-            role: "server",
-            name: "carborewind.lnhc.dz",
-            kind: "local_ca",
+            agent: "mx1-mail",
+            agent_id: "a1",
+            role: "primary",
+            name: "mail.lnhc-dz.com",
             alert_days: 30,
+            days_left: 62.3,
+            checked_at: "2026-12-13T09:00:00Z",
+            issuer: "R11",
+            self_signed: false,
+            not_after: "2027-02-14T00:00:00Z",
             error: null,
-            certificate: {
-              subject: "carborewind.lnhc.dz",
-              issuer: "CarboRewind local CA (carborewind.lnhc.dz)",
-              issuer_org: null,
-              names: ["carborewind.lnhc.dz"],
-              not_before: "2026-12-01T00:00:00Z",
-              not_after: "2029-02-26T10:15:00Z",
-              days_left: 805.2,
-              serial: "def",
+            renew_enabled: true,
+            last_result: {
+              at: "2026-12-01T03:00:00Z",
+              ok: true,
+              renewed: true,
+              dry_run: false,
+              error: null,
             },
           },
         ],
+        carbonio_severity: "ok",
         acme: {
           staging: false,
           last_success: "2026-10-01T00:00:00Z",
@@ -290,16 +297,22 @@ describe("dashboard", () => {
     });
     await goTab("Security");
     const box = await screen.findByRole("region", {
-      name: "CarboRewind HTTPS certificate",
+      name: "HTTPS certificates",
     });
     expect(box).toHaveTextContent("needs attention");
     expect(box).toHaveTextContent("Let's Encrypt through Cloudflare");
     expect(box).toHaveTextContent(
       /carborewind\.lnhc-dz\.com\s*public name \(browsers\) · Let's Encrypt\s*16 day\(s\)/,
     );
+    expect(box).not.toHaveTextContent("carborewind.lnhc.dz");
     expect(box).toHaveTextContent(
-      /carborewind\.lnhc\.dz\s*server name \(agents\) · local authority\s*805 day\(s\)/,
+      /mail\.lnhc-dz\.com\s*Carbonio · mx1-mail · automatic renewal\s*62 day\(s\)/,
     );
+    expect(box).toHaveTextContent("R11");
+    expect(box).toHaveTextContent(/Last renewal.*certificate renewed/);
+    expect(
+      within(box).getByRole("link", { name: "Renew or test →" }),
+    ).toHaveAttribute("href", "/monitoring");
     expect(box).toHaveTextContent("certbot exited with 1");
     expect(box).toHaveTextContent("Invalid access token");
     fireEvent.click(within(box).getByLabelText("Force a new certificate"));
@@ -358,7 +371,7 @@ describe("dashboard", () => {
     });
     await goTab("Security");
     const box = await screen.findByRole("region", {
-      name: "CarboRewind HTTPS certificate",
+      name: "HTTPS certificates",
     });
     expect(box).toHaveTextContent(
       "Local certificate authority (automatic renewal)",

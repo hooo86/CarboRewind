@@ -421,6 +421,12 @@ export const api = {
     },
   ) =>
     request<MigrationMailbox>("PATCH", `/api/migrations/mailboxes/${id}`, body),
+  moveMigrationMailboxes: (mailboxIds: string[], batchId: string) =>
+    request<{ moved: number; skipped: { source: string; reason: string }[] }>(
+      "POST",
+      "/api/migrations/mailboxes/move",
+      { mailbox_ids: mailboxIds, batch_id: batchId },
+    ),
   deleteMigrationMailbox: (id: string) =>
     request<undefined>("DELETE", `/api/migrations/mailboxes/${id}`),
   startMigration: (id: string, mailboxIds: string[] | null, dryRun: boolean) =>
