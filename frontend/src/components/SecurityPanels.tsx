@@ -12,6 +12,7 @@ import type {
 } from "../api/types";
 import { formatDate, formatRelative } from "../utils/format";
 import { SenderBlockButtons } from "./Blocklist";
+import { Icon } from "./Icon";
 import { FirewallBlockButton } from "./Firewall";
 import { LoadView, StatusBadge, errorMessage, useLoad } from "./common";
 import { NoticeBar, type Notice } from "./notices";
@@ -115,13 +116,30 @@ export function BlockedIpsPanel({
     <LoadView load={load} reload={reload}>
       {(d) => (
         <div className="stack">
-          <p className="muted small">
-            {t("loginSecurity.totals", {
-              ips: d.totals.ips,
-              failed: d.totals.failed,
-              blocked: d.totals.blocked,
-            })}
-          </p>
+          {compact ? (
+            <dl className="mini-stats">
+              <div>
+                <dt>{t("loginSecurity.statIps")}</dt>
+                <dd>{d.totals.ips.toLocaleString()}</dd>
+              </div>
+              <div>
+                <dt>{t("loginSecurity.statFailed")}</dt>
+                <dd>{d.totals.failed.toLocaleString()}</dd>
+              </div>
+              <div className={d.totals.blocked > 0 ? "bad" : undefined}>
+                <dt>{t("loginSecurity.statBlocked")}</dt>
+                <dd>{d.totals.blocked.toLocaleString()}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="muted small">
+              {t("loginSecurity.totals", {
+                ips: d.totals.ips,
+                failed: d.totals.failed,
+                blocked: d.totals.blocked,
+              })}
+            </p>
+          )}
           {d.log_status && d.log_status !== "ok" ? (
             <p role="alert" className="alert warn small">
               {t(`loginSecurity.logStatus.${d.log_status}`, {
@@ -130,8 +148,11 @@ export function BlockedIpsPanel({
             </p>
           ) : (
             d.totals.blocked === 0 && (
-              <p role="status" className="alert ok small">
-                {t("loginSecurity.noBlock")}
+              <p role="status" className="alert ok small with-icon">
+                <Icon name="shield" size={18} />
+                {compact && d.totals.ips === 0
+                  ? t("loginSecurity.noBlockNoFail")
+                  : t("loginSecurity.noBlock")}
               </p>
             )
           )}
@@ -154,7 +175,7 @@ export function BlockedIpsPanel({
                 </p>
               )
             ) : (
-              <p className="muted">{t("loginSecurity.none")}</p>
+              !compact && <p className="muted">{t("loginSecurity.none")}</p>
             )
           ) : (
             <div className="table-wrap">
@@ -512,14 +533,26 @@ export function SpamSourcesPanel({
                       <tr key={s.domain ?? "?"}>
                         <td className="wrap">
                           {s.domain ? (
-                            <strong>{s.domain}</strong>
+                            compact ? (
+                              <span className="mono">{s.domain}</span>
+                            ) : (
+                              <strong>{s.domain}</strong>
+                            )
                           ) : (
                             <span className="muted">
                               {t("spamSources.noPtr")}
                             </span>
                           )}
                         </td>
-                        <td className="num">{s.count.toLocaleString()}</td>
+                        <td className="num">
+                          {compact ? (
+                            <span className="pill bad">
+                              {s.count.toLocaleString()}
+                            </span>
+                          ) : (
+                            s.count.toLocaleString()
+                          )}
+                        </td>
                         <td className="wrap small">
                           {(s.senders ?? []).length > 0 && (
                             <ul className="plain senders">

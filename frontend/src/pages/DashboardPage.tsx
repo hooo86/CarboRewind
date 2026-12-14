@@ -1785,25 +1785,32 @@ function Versions({ d }: { d: Dashboard }) {
   const agents = d.agent_versions ?? [];
   return (
     <section className="card versions" aria-label={t("versions.title")}>
-      <h2>{t("versions.title")}</h2>
-      <p className="versions-server">
-        <strong>CarboRewind {v.version}</strong>
-        {v.commit && (
-          <span className="muted">
-            {" "}
-            · {t("versions.build", { commit: v.commit })}
-            {v.commit_date && (
-              <> {t("versions.of", { date: formatDate(v.commit_date) })}</>
-            )}
+      <div className="card-head">
+        <h2>
+          <span className="card-icon">
+            <Icon name="server" size={20} />
           </span>
-        )}
-        {v.installed_at && (
-          <span className="muted">
-            {" "}
-            · {t("versions.installed", { date: formatDate(v.installed_at) })}
-          </span>
-        )}
-      </p>
+          {t("versions.title")}
+        </h2>
+        <p className="versions-server small">
+          <strong className="mono">CarboRewind {v.version}</strong>
+          {v.commit && (
+            <span className="muted">
+              {" "}
+              · {t("versions.build", { commit: v.commit })}
+              {v.commit_date && (
+                <> {t("versions.of", { date: formatDate(v.commit_date) })}</>
+              )}
+            </span>
+          )}
+          {v.installed_at && (
+            <span className="muted">
+              {" "}
+              · {t("versions.installed", { date: formatDate(v.installed_at) })}
+            </span>
+          )}
+        </p>
+      </div>
       {agents.length > 0 && (
         <div className="table-wrap">
           <table>
@@ -1835,11 +1842,13 @@ function Versions({ d }: { d: Dashboard }) {
                   </td>
                   <td>
                     {a.up_to_date === true && (
-                      <span className="badge ok">{t("versions.upToDate")}</span>
+                      <span className="pill dot ok">
+                        {t("versions.upToDate")}
+                      </span>
                     )}
                     {a.up_to_date === false && (
                       <span
-                        className="badge warn"
+                        className="pill dot warn"
                         title={a.update_error ?? undefined}
                       >
                         {a.update_error

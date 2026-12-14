@@ -37,6 +37,7 @@ export const resources = {
         expired: "expiré",
         unreachable: "Certificat illisible : {{error}}",
         lastAttempt: "Dernière tentative",
+        labelled: "{{label}} :",
         attemptOk: "réussie",
         attemptRenewed: "certificat renouvelé",
         attemptFailed: "échec",
@@ -394,6 +395,11 @@ export const resources = {
         blocked_other: "bloquée {{count}} fois",
         notBlocked: "non bloquée",
         noBlock: "Aucune adresse IP bloquée sur la période.",
+        noBlockNoFail:
+          "Aucune adresse IP bloquée ni connexion échouée sur la période.",
+        statIps: "Adresses",
+        statFailed: "Échecs",
+        statBlocked: "Bloquées",
         inHour: "le {{day}} entre {{from}} et {{to}}",
         failedNotBlocked_one:
           "{{count}} adresse a échoué à se connecter sans être bloquée.",
@@ -3153,6 +3159,7 @@ export const resources = {
         expired: "expired",
         unreachable: "Certificate unreadable: {{error}}",
         lastAttempt: "Last attempt",
+        labelled: "{{label}}:",
         attemptOk: "succeeded",
         attemptRenewed: "certificate renewed",
         attemptFailed: "failed",
@@ -3505,6 +3512,10 @@ export const resources = {
         blocked_other: "blocked {{count}} times",
         notBlocked: "not blocked",
         noBlock: "No IP address blocked in the period.",
+        noBlockNoFail: "No IP address blocked and no failed login in the period.",
+        statIps: "Addresses",
+        statFailed: "Failures",
+        statBlocked: "Blocked",
         inHour: "on {{day}} between {{from}} and {{to}}",
         failedNotBlocked_one:
           "{{count}} address failed to log in without being blocked.",

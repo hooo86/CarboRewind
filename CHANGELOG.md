@@ -5,6 +5,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-14
+
+### Changed
+
+- Tableau de bord, onglet « Sécurité & Système » redessiné d'après la maquette :
+  - IP bloquées : trois cases Adresses / Échecs / Bloquées et un bandeau vert quand rien n'est bloqué ;
+  - origine du spam : domaine en police fixe et nombre de spams en pastille rouge ;
+  - certificat HTTPS : une carte par certificat (nom, rôle, jours restants, émetteur, expiration) et un pied avec la dernière tentative, la prochaine vérification, « Forcer un nouveau certificat » et « Renouveler maintenant » ;
+  - versions : la version de CarboRewind passe dans l'en-tête de la carte ; l'état des agents s'affiche en pastilles.
+- Pastilles plus contrastées, en thème clair comme en sombre :
+  - les onglets : « OK » vert foncé, nombres orange-brun, erreurs en rouge ;
+  - les états du tableau de bord ;
+  - le nombre de notifications non lues, en pastille bleue à côté de la cloche.
+
 ## [1.6.0] - 2026-12-13
 
 ### Changed
