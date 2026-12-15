@@ -8,7 +8,7 @@ SRC=/usr/local/share/lnhc-branding
 USER_HOME=$(getent passwd "${SUDO_USER:-root}" | cut -d: -f6)
 
 install -d -m 755 "$SRC"
-for f in wallpaper.jpg login-bg.jpg login.png inside_logo.png favicon.png favicon.ico favicon.svg; do
+for f in wallpaper.jpg login-bg.jpg login.png inside_logo.png favicon.png favicon.ico favicon.svg lnhc-webmail.js; do
   install -m 644 "$HERE/$f" "$SRC/$f"
 done
 # Script communautaire (déjà téléchargé et réglé dans ~/lnhc-login)

@@ -193,6 +193,10 @@ Une mise à jour de Carbonio remplace `/opt/zextras/web` et efface la personnali
 - la page de connexion « Messagerie Professionnelle LNHC » : thème sombre aux couleurs LNHC,
   carte de connexion à gauche (en-tête « LNHC م.و.س.ب », bouton rouge) et titre institutionnel à
   droite sur grand écran ;
+- l'habillage du webmail : panneaux en cartes arrondies, teintes LNHC en mode clair comme en
+  mode sombre (`lnhc-webmail.js`, chargé par `/opt/zextras/web/iris/carbonio-shell-ui/*/index.html`) ;
+- le rouge LNHC `#C82323` comme couleur principale du webmail (réglages Carbonio
+  `carbonioWebUiPrimaryColor` et `carbonioWebUiDarkPrimaryColor`, posés par `zmprov`) ;
 - le logo du webmail ;
 - l'icône d'onglet ;
 - le titre « Messagerie LNHC ».
@@ -216,6 +220,7 @@ Le paquet se trouve dans le dépôt CarboRewind, dans `deploy/carbonio/lnhc-bran
 |---|---|
 | `install.sh` | installe le script, les images et le déclencheur APT, puis applique la personnalisation |
 | `lnhc-branding.sh` | réapplique la personnalisation (détail plus bas) |
+| `lnhc-webmail.js` | habillage du webmail (cartes arrondies, teintes LNHC) |
 | `login-bg.jpg` | fond de la page de connexion (image sans texte, assombrie par le script) |
 | `wallpaper.jpg`, `login.png`, `inside_logo.png`, `favicon.*` | ancien fond, logos et icônes LNHC |
 

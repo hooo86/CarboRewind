@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # lnhc-branding.sh — réapplique la personnalisation LNHC de Carbonio CE :
 #   page de connexion « Messagerie Professionnelle LNHC » (thème sombre : carte de
-#   connexion à gauche, titre à droite), logo du webmail, icône d'onglet et
-#   titre « Messagerie LNHC ».
+#   connexion à gauche, titre à droite), habillage du webmail (cartes arrondies,
+#   teintes LNHC, rouge LNHC comme couleur principale), logo du webmail, icône
+#   d'onglet et titre « Messagerie LNHC ».
 #
 # Une mise à jour de Carbonio remplace /opt/zextras/web : ce script remet tout
 # en place. Il ne modifie que ce qui manque (on peut le lancer autant de fois
@@ -21,6 +22,8 @@ HOST=${LNHC_HOST:-mail.lnhc.dz}
 TITLE="Messagerie LNHC"
 LOGOS="$WEB/logos/$HOST"
 LOGIN="$WEB/login"
+IRIS="$WEB/iris"
+PRIMARY="#C82323"
 LOG=/var/log/lnhc-branding.log
 
 MODE=apply
@@ -248,6 +251,42 @@ while IFS= read -r -d '' f; do
     if [ "$MODE" = check ]; then todo "icône ${f#$WEB/}"; else [ -e "$f.orig" ] || cp "$f" "$f.orig"; install -m 644 "$s" "$f" && say "icône ${f#$WEB/} remplacée"; fi
   fi
 done < <(find "$WEB" -type f -iname 'favicon*' -not -name '*.orig' -not -path "$LOGOS/*" -not -path "$WEB/backup_orig*" -print0 2>/dev/null)
+
+# ------------------------------------------ 5. habillage du webmail (lnhc-webmail.js)
+# Cartes arrondies et teintes LNHC, chargé par la page du webmail (carbonio-shell-ui).
+if [ -f "$SRC/lnhc-webmail.js" ] && [ -d "$IRIS" ]; then
+  if ! cmp -s "$SRC/lnhc-webmail.js" "$IRIS/lnhc-webmail.js"; then
+    if [ "$MODE" = check ]; then todo "lnhc-webmail.js"; else install -m 644 "$SRC/lnhc-webmail.js" "$IRIS/lnhc-webmail.js" && say "lnhc-webmail.js installé"; fi
+  fi
+  while IFS= read -r -d '' idx; do
+    grep -q 'lnhc-webmail.js' "$idx" && continue
+    name=${idx#"$WEB"/}
+    if [ "$MODE" = check ]; then
+      todo "chargement de lnhc-webmail.js dans $name"
+    else
+      cp -f "$idx" "$idx.orig"
+      sed -i 's#</head>#<script src="/static/iris/lnhc-webmail.js"></script></head>#' "$idx"
+      if grep -q 'lnhc-webmail.js' "$idx"; then say "$name : lnhc-webmail.js ajouté"; else say "ATTENTION : $name non modifié (pas de </head> ?)"; fi
+    fi
+  done < <(find "$IRIS/carbonio-shell-ui" -name index.html -print0 2>/dev/null)
+fi
+
+# ------------------------------------- 6. couleur principale du webmail (rouge LNHC)
+# Réglage officiel de Carbonio, gardé dans LDAP (une mise à jour ne l'efface pas) :
+# boutons, sélection, liens et pastilles passent du bleu Carbonio au rouge LNHC.
+ZMPROV=/opt/zextras/bin/zmprov
+if [ -z "${LNHC_WEB:-}" ] && [ -x "$ZMPROV" ]; then
+  colors=$(su - zextras -c "$ZMPROV -l gcf carbonioWebUiPrimaryColor carbonioWebUiDarkPrimaryColor" 2>/dev/null)
+  if [ "$(printf '%s\n' "$colors" | grep -c ": $PRIMARY\$")" != 2 ]; then
+    if [ "$MODE" = check ]; then
+      todo "couleur principale du webmail"
+    elif su - zextras -c "$ZMPROV -l mcf carbonioWebUiPrimaryColor '$PRIMARY' carbonioWebUiDarkPrimaryColor '$PRIMARY'" >/dev/null 2>&1; then
+      say "couleur principale du webmail : $PRIMARY"
+    else
+      say "ATTENTION : couleur principale non réglée (zmprov indisponible ?), à refaire plus tard"
+    fi
+  fi
+fi
 
 if [ "$MODE" = check ]; then
   [ $missing = 0 ] && say "tout est en place" ; exit $missing

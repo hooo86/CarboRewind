@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-15
+
+### Added
+
+- **Habillage du webmail Carbonio**, d'après la maquette « Webmail LNHC » (`deploy/carbonio/lnhc-branding/`). Les panneaux deviennent des cartes arrondies séparées, sur un fond `#F8F4F3` en mode clair ou bordeaux en mode sombre. Le rouge LNHC `#C82323` devient la couleur principale (boutons, dossier actif, message sélectionné, pastilles) grâce au réglage officiel de Carbonio. En mode sombre, les gris et les bleus de DarkReader prennent les teintes de la maquette. La disposition, les menus et les fonctions de Carbonio ne changent pas. Nouveau fichier `lnhc-webmail.js` ; `lnhc-branding.sh` l'installe, l'ajoute à la page du webmail et règle la couleur principale. Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.1.1] - 2026-12-15
 
 ### Fixed
