@@ -190,11 +190,17 @@ Le serveur CarboRewind (vm-carborewind) se met toujours à jour **avant** les ag
 
 Une mise à jour de Carbonio remplace `/opt/zextras/web` et efface la personnalisation LNHC :
 
-- le fond et le logo de la page de connexion ;
+- la page de connexion « Messagerie Professionnelle LNHC » : thème sombre aux couleurs LNHC,
+  carte de connexion à gauche (en-tête « LNHC م.و.س.ب », bouton rouge) et titre institutionnel à
+  droite sur grand écran ;
 - le logo du webmail ;
 - l'icône d'onglet ;
-- le titre « Messagerie LNHC » ;
-- la taille du logo et la couleur du bouton.
+- le titre « Messagerie LNHC ».
+
+La page de connexion est habillée par `lnhc-brand.js`, que le script écrit dans
+`/opt/zextras/web/login/`. Le formulaire reste celui de Carbonio (connexion, double
+authentification, changement de mot de passe) : seuls l'apparence et les textes autour changent.
+Aucune police ni ressource n'est chargée depuis Internet.
 
 Le script `lnhc-branding.sh` remet tout en place. Il ne refait que ce qui manque, on peut donc le
 lancer autant de fois qu'on veut. Il garde ses fichiers de référence hors de Carbonio, dans
@@ -372,7 +378,7 @@ lnhc-branding.sh --check
 | Références à cbpolicyd (10031) | 0 si cbpolicyd est désactivé | « cbpolicyd » (Problèmes connus) |
 | Ports 25, 465, 587, 10025 | les 4 à l'écoute | « master.cf écrasé » |
 | Envoi interne, envoi externe, réception | les 3 aboutissent, depuis le webmail et Outlook | `postqueue -p` et `/var/log/carbonio.log` |
-| Page de connexion et webmail | fond, logo et bouton LNHC ; pièce jointe et Fichiers fonctionnent (fenêtre privée) | `lnhc-branding.sh` |
+| Page de connexion et webmail | thème sombre LNHC, carte à gauche et titre à droite, logo du webmail ; pièce jointe et Fichiers fonctionnent (fenêtre privée) | `lnhc-branding.sh` |
 
 Côté CarboRewind :
 

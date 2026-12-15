@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-15
+
+### Changed
+
+- **Page de connexion de la messagerie Carbonio** (`deploy/carbonio/lnhc-branding/lnhc-branding.sh`) : nouvelle présentation « Messagerie Professionnelle LNHC ». Thème sombre aux couleurs LNHC, carte de connexion à gauche (en-tête « LNHC م.و.س.ب · Carbonio », champs sombres, bouton rouge) et titre institutionnel à droite sur grand écran. Le fond est dessiné en CSS : `wallpaper.jpg` porte déjà un titre dans l'image, qui aurait fait doublon. Le formulaire reste celui de Carbonio, et aucune ressource n'est chargée depuis Internet. Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio : le déclencheur APT reprend ensuite la nouvelle page après chaque mise à jour.
+
 ## [2.0.0] - 2026-12-15
 
 ### Fixed

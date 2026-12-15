@@ -3640,12 +3640,17 @@ Le serveur CarboRewind (vm-carborewind) se met toujours à jour <strong>avant</s
 <h3 id="carbonio-update--personnalisation-lnhc-installation-une-fois-pour-toutes">Personnalisation LNHC : installation une fois pour toutes</h3>
 <p>Une mise à jour de Carbonio remplace <code>/opt/zextras/web</code> et efface la personnalisation LNHC :</p>
 <ul>
-<li>le fond et le logo de la page de connexion ;</li>
+<li>la page de connexion « Messagerie Professionnelle LNHC » : thème sombre aux couleurs LNHC,
+carte de connexion à gauche (en-tête « LNHC م.و.س.ب », bouton rouge) et titre institutionnel à
+droite sur grand écran ;</li>
 <li>le logo du webmail ;</li>
 <li>l&#39;icône d&#39;onglet ;</li>
-<li>le titre « Messagerie LNHC » ;</li>
-<li>la taille du logo et la couleur du bouton.</li>
+<li>le titre « Messagerie LNHC ».</li>
 </ul>
+<p>La page de connexion est habillée par <code>lnhc-brand.js</code>, que le script écrit dans
+<code>/opt/zextras/web/login/</code>. Le formulaire reste celui de Carbonio (connexion, double
+authentification, changement de mot de passe) : seuls l&#39;apparence et les textes autour changent.
+Aucune police ni ressource n&#39;est chargée depuis Internet.</p>
 <p>Le script <code>lnhc-branding.sh</code> remet tout en place. Il ne refait que ce qui manque, on peut donc le
 lancer autant de fois qu&#39;on veut. Il garde ses fichiers de référence hors de Carbonio, dans
 <code>/usr/local/share/lnhc-branding</code>.</p>
@@ -3833,7 +3838,7 @@ lnhc-branding.sh --check
 </tr>
 <tr>
 <td>Page de connexion et webmail</td>
-<td>fond, logo et bouton LNHC ; pièce jointe et Fichiers fonctionnent (fenêtre privée)</td>
+<td>thème sombre LNHC, carte à gauche et titre à droite, logo du webmail ; pièce jointe et Fichiers fonctionnent (fenêtre privée)</td>
 <td><code>lnhc-branding.sh</code></td>
 </tr>
 </tbody></table>
@@ -3925,8 +3930,9 @@ VM et remplit le stockage.</li>
 <p>Copie du fichier <code>deploy/carbonio/lnhc-branding/lnhc-branding.sh</code> :</p>
 <pre><code class="language-bash">#!/usr/bin/env bash
 # lnhc-branding.sh — réapplique la personnalisation LNHC de Carbonio CE :
-#   fond et logo de la page de connexion, logo du webmail, icône d&#39;onglet,
-#   titre « Messagerie LNHC », taille du logo et couleur du bouton.
+#   page de connexion « Messagerie Professionnelle LNHC » (thème sombre : carte de
+#   connexion à gauche, titre à droite), logo du webmail, icône d&#39;onglet et
+#   titre « Messagerie LNHC ».
 #
 # Une mise à jour de Carbonio remplace /opt/zextras/web : ce script remet tout
 # en place. Il ne modifie que ce qui manque (on peut le lancer autant de fois
@@ -3993,63 +3999,143 @@ if ! grep -rqs --include=&#39;*.js&#39; &quot;inside_logo&quot; &quot;$WEB/iris&
   fi
 fi
 
-# ------------------------------------- 3. titre, icône, taille du logo, couleur du bouton
+# ------------------------------------- 3. page de connexion (thème, carte, titre), icône d&#39;onglet
 JS_TMP=$(mktemp)
 cat &gt;&quot;$JS_TMP&quot; &lt;&lt;&#39;EOF&#39;
-/* LNHC : titre, icône d&#39;onglet, taille du logo et couleur du bouton (lnhc-branding.sh) */
+/* LNHC : page de connexion « Messagerie Professionnelle LNHC » (lnhc-branding.sh).
+   Thème sombre : fond aux couleurs de la charte, carte de connexion à gauche, titre à droite.
+   Le formulaire reste celui de Carbonio : seuls l&#39;habillage et les textes autour changent. */
 (function () {
   var TITLE = &quot;__TITLE__&quot;;
   var ICON = &quot;/static/logos/__HOST__/favicon.png&quot;;
   var LOGO = &quot;/static/logos/__HOST__/login.png&quot;;
-  var WALL = &quot;/static/logos/__HOST__/wallpaper.jpg&quot;;
+  // Fond sans texte (wallpaper.jpg porte déjà un titre dessiné) : dégradés de la charte.
+  var BACKDROP = &quot;radial-gradient(1200px 700px at 85% 20%, rgba(199,88,10,0.35), transparent 60%), &quot; +
+    &quot;radial-gradient(900px 600px at 10% 90%, rgba(200,35,35,0.40), transparent 60%), &quot; +
+    &quot;linear-gradient(135deg, #1E0F0E 0%, #2C1B1A 55%, #180A09 100%)&quot;;
+  var CSS = [
+    &#39;:root{--lnhc-surface:#271716;--lnhc-field:#180A09;--lnhc-outline:#5B403D;--lnhc-text:#FADCD8;&#39;,
+    &#39;--lnhc-muted:#E4BEB9;--lnhc-accent:#FFB4AB;--lnhc-button:#C82323;--lnhc-on-button:#FFE0DC;--lnhc-on-accent:#690006;&#39;,
+    &#39;--lnhc-font:&quot;Segoe UI&quot;,Roboto,&quot;Helvetica Neue&quot;,Arial,&quot;Noto Sans Arabic&quot;,sans-serif}&#39;,
+    &#39;[data-testid=&quot;login-container&quot;]{padding-left:clamp(24px,6vw,96px)!important;padding-right:24px!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;]{background:var(--lnhc-surface)!important;border:1px solid var(--lnhc-outline)!important;&#39;,
+    &#39;border-radius:16px!important;box-shadow:0 12px 40px rgba(0,0,0,.45)!important;max-width:448px!important;&#39;,
+    &#39;color:var(--lnhc-text)!important;font-family:var(--lnhc-font)!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;]&gt;div{background:transparent!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] p,[data-testid=&quot;form-container&quot;] span,[data-testid=&quot;form-container&quot;] label{color:var(--lnhc-text)!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] label{color:var(--lnhc-muted)!important}&#39;,
+    // Champ Carbonio : un bloc extérieur (fond clair) qui contient le bloc de l&#39;input.
+    &#39;[data-testid=&quot;form-container&quot;] div:has(&gt;div&gt;input){background:var(--lnhc-field)!important;&#39;,
+    &#39;box-shadow:inset 0 0 0 1px var(--lnhc-outline)!important;border-radius:8px!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] div:has(&gt;input){background:transparent!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] input{background:transparent!important;color:var(--lnhc-text)!important;&#39;,
+    &#39;caret-color:var(--lnhc-accent)!important;-webkit-text-fill-color:var(--lnhc-text)!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] input:-webkit-autofill{-webkit-box-shadow:0 0 0 40px var(--lnhc-field) inset!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] div:has(&gt;div&gt;input):focus-within{box-shadow:inset 0 0 0 1px var(--lnhc-accent)!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] svg{color:var(--lnhc-muted)!important;fill:currentColor}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] button[data-testid],[data-testid=&quot;credentials-form&quot;] button:not(:has(svg:only-child)){&#39;,
+    &#39;background:var(--lnhc-button)!important;border-color:transparent!important;border-radius:8px!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] button[data-testid] *,[data-testid=&quot;credentials-form&quot;] button:not(:has(svg:only-child)) *{&#39;,
+    &#39;color:var(--lnhc-on-button)!important;font-weight:600!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] button[data-testid]:hover,[data-testid=&quot;credentials-form&quot;] button:not(:has(svg:only-child)):hover{&#39;,
+    &#39;background:var(--lnhc-accent)!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] button[data-testid]:hover *,[data-testid=&quot;credentials-form&quot;] button:not(:has(svg:only-child)):hover *{&#39;,
+    &#39;color:var(--lnhc-on-accent)!important}&#39;,
+    &#39;[data-testid=&quot;form-container&quot;] a{color:var(--lnhc-accent)!important}&#39;,
+    &#39;[data-testid=&quot;default-banner&quot;]{color:var(--lnhc-muted)!important;border-top:1px solid var(--lnhc-outline);padding-top:8px}&#39;,
+    &#39;#lnhc-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;width:100%;&#39;,
+    &#39;margin:0 0 8px;font-family:var(--lnhc-font)}&#39;,
+    &#39;#lnhc-card-head .lnhc-brand{display:flex;align-items:baseline;gap:8px}&#39;,
+    &#39;#lnhc-card-head .lnhc-l{font-size:24px;font-weight:700;color:var(--lnhc-accent)}&#39;,
+    &#39;#lnhc-card-head .lnhc-ar{font-size:20px;font-weight:600;color:var(--lnhc-text)}&#39;,
+    &#39;#lnhc-card-head .lnhc-c{font:12px/16px ui-monospace,&quot;Cascadia Mono&quot;,Consolas,monospace;color:var(--lnhc-muted)}&#39;,
+    &#39;#lnhc-hero{position:fixed;top:50%;right:clamp(24px,7vw,120px);transform:translateY(-50%);&#39;,
+    &#39;width:min(560px,44vw);z-index:1;font-family:var(--lnhc-font);color:var(--lnhc-text);pointer-events:none}&#39;,
+    &#39;#lnhc-hero .lnhc-kicker{font:12px/16px ui-monospace,&quot;Cascadia Mono&quot;,Consolas,monospace;letter-spacing:.12em;&#39;,
+    &#39;text-transform:uppercase;color:var(--lnhc-accent);margin:0 0 16px}&#39;,
+    &#39;#lnhc-hero h1{font-size:36px;line-height:42px;letter-spacing:-.5px;font-weight:700;margin:0 0 16px}&#39;,
+    &#39;#lnhc-hero p.lnhc-lead{font-size:16px;line-height:24px;color:var(--lnhc-muted);margin:0}&#39;,
+    &#39;@media (max-width:1023px){#lnhc-hero{display:none}}&#39;
+  ].join(&quot;&quot;);
+
   function set(el, prop, value) {
     if (el.style.getPropertyValue(prop) !== value || el.style.getPropertyPriority(prop) !== &quot;important&quot;)
       el.style.setProperty(prop, value, &quot;important&quot;);
   }
+  function make(tag, attrs, text) {
+    var el = document.createElement(tag);
+    Object.keys(attrs).forEach(function (k) { el.setAttribute(k, attrs[k]); });
+    if (text) el.textContent = text;
+    return el;
+  }
+  function cardHead() {
+    var head = make(&quot;div&quot;, { id: &quot;lnhc-card-head&quot; });
+    var brand = make(&quot;div&quot;, { &quot;class&quot;: &quot;lnhc-brand&quot;, &quot;aria-label&quot;: &quot;LNHC&quot; });
+    brand.appendChild(make(&quot;span&quot;, { &quot;class&quot;: &quot;lnhc-l&quot; }, &quot;LNHC&quot;));
+    brand.appendChild(make(&quot;span&quot;, { &quot;class&quot;: &quot;lnhc-ar&quot;, dir: &quot;rtl&quot;, lang: &quot;ar&quot; }, &quot;م.و.س.ب&quot;));
+    head.appendChild(brand);
+    head.appendChild(make(&quot;span&quot;, { &quot;class&quot;: &quot;lnhc-c&quot; }, &quot;Carbonio&quot;));
+    return head;
+  }
+  function hero() {
+    var s = make(&quot;section&quot;, { id: &quot;lnhc-hero&quot;, lang: &quot;fr&quot; });
+    s.appendChild(make(&quot;p&quot;, { &quot;class&quot;: &quot;lnhc-kicker&quot; }, &quot;Messagerie institutionnelle&quot;));
+    s.appendChild(make(&quot;h1&quot;, {}, &quot;Messagerie Professionnelle LNHC&quot;));
+    s.appendChild(make(&quot;p&quot;, { &quot;class&quot;: &quot;lnhc-lead&quot; },
+      &quot;Laboratoire National de l&#39;Habitat et de la Construction — accès unifié à vos courriels et agendas sur serveur Carbonio.&quot;));
+    return s;
+  }
+
   function apply() {
     if (document.title !== TITLE) document.title = TITLE;
+    if (document.head &amp;&amp; !document.getElementById(&quot;lnhc-login-style&quot;)) {
+      document.head.appendChild(make(&quot;style&quot;, { id: &quot;lnhc-login-style&quot; }, CSS));
+    }
     var links = document.querySelectorAll(&#39;link[rel~=&quot;icon&quot;]&#39;);
-    if (!links.length) {
-      var l = document.createElement(&quot;link&quot;);
-      l.rel = &quot;icon&quot;;
+    if (!links.length &amp;&amp; document.head) {
+      var l = make(&quot;link&quot;, { rel: &quot;icon&quot; });
       document.head.appendChild(l);
       links = [l];
     }
-    links.forEach(function (l) {
+    Array.prototype.forEach.call(links, function (l) {
       if (l.getAttribute(&quot;href&quot;) !== ICON) { l.type = &quot;image/png&quot;; l.href = ICON; }
     });
-    // Fond : tout bloc de la page qui affiche une image de fond autre que la nôtre.
+
+    // Fond de la maquette, à la place de toute image de fond de Carbonio.
+    var container = document.querySelector(&#39;[data-testid=&quot;login-container&quot;]&#39;);
     var app = document.getElementById(&quot;app&quot;) || document.body;
     if (app) {
       [app].concat(Array.prototype.slice.call(app.querySelectorAll(&quot;div&quot;))).forEach(function (el) {
         var bg = getComputedStyle(el).backgroundImage || &quot;&quot;;
-        if (bg.indexOf(&quot;url(&quot;) !== -1 &amp;&amp; bg.indexOf(WALL) === -1) {
-          set(el, &quot;background-image&quot;, &quot;url(&quot; + WALL + &quot;)&quot;);
+        if (el === container || bg.indexOf(&quot;url(&quot;) !== -1) {
+          set(el, &quot;background-image&quot;, BACKDROP);
           set(el, &quot;background-size&quot;, &quot;cover&quot;);
-          set(el, &quot;background-position&quot;, &quot;center&quot;);
         }
       });
     }
+
+    // Carte : en-tête « LNHC م.و.س.ب · Carbonio » à la place du logo image.
+    var card = document.querySelector(&#39;[data-testid=&quot;form-container&quot;]&#39;);
     document.querySelectorAll(&#39;img[data-testid=&quot;logo&quot;]&#39;).forEach(function (img) {
       if (img.getAttribute(&quot;src&quot;) !== LOGO &amp;&amp; img.src.indexOf(LOGO) === -1) img.setAttribute(&quot;src&quot;, LOGO);
-      if (img.hasAttribute(&quot;width&quot;)) img.removeAttribute(&quot;width&quot;);
-      set(img, &quot;width&quot;, &quot;100%&quot;);
-      set(img, &quot;max-width&quot;, &quot;340px&quot;);
-      set(img, &quot;height&quot;, &quot;auto&quot;);
-      set(img, &quot;max-height&quot;, &quot;none&quot;);
+      var box = img.closest(&quot;a&quot;) || img;
+      set(box, &quot;display&quot;, &quot;none&quot;);
     });
-    document.querySelectorAll(&#39;[data-testid=&quot;form-container&quot;] button, form[data-testid=&quot;credentials-form&quot;] button&#39;).forEach(function (b) {
-      if (!b.textContent.trim()) return; // l&#39;œil du mot de passe : on n&#39;y touche pas
-      set(b, &quot;background&quot;, &quot;linear-gradient(90deg, #E52528, #F26F22)&quot;);
-      set(b, &quot;border-color&quot;, &quot;transparent&quot;);
-      set(b, &quot;color&quot;, &quot;#ffffff&quot;);
-      set(b, &quot;font-weight&quot;, &quot;700&quot;);
-      set(b, &quot;border-radius&quot;, &quot;6px&quot;);
+    if (card &amp;&amp; !document.getElementById(&quot;lnhc-card-head&quot;)) {
+      var form = card.querySelector(&#39;[data-testid=&quot;credentials-form&quot;]&#39;) || card.querySelector(&quot;form&quot;);
+      var host = form ? form.parentElement : card.firstElementChild;
+      if (host) host.insertBefore(cardHead(), form || host.firstChild);
+    }
+
+    // Liens en texte coloré (« Mot de passe oublié ? ») : le bleu de Carbonio devient l&#39;accent.
+    if (card) card.querySelectorAll(&quot;div, span, p&quot;).forEach(function (el) {
+      if (!el.children.length &amp;&amp; getComputedStyle(el).color === &quot;rgb(43, 115, 210)&quot;) set(el, &quot;color&quot;, &quot;#FFB4AB&quot;);
     });
-    document.querySelectorAll(&#39;[data-testid=&quot;form-container&quot;] a&#39;).forEach(function (a) {
-      if (a.querySelector(&quot;img&quot;)) return; // le lien du logo
-      set(a, &quot;color&quot;, &quot;#E52528&quot;);
-    });
+
+    // Titre institutionnel à droite (grands écrans), seulement sur la page de connexion.
+    var heroEl = document.getElementById(&quot;lnhc-hero&quot;);
+    if (container &amp;&amp; !heroEl) document.body.appendChild(hero());
+    else if (!container &amp;&amp; heroEl) heroEl.remove();
   }
   apply();
   new MutationObserver(apply).observe(document.documentElement, {
