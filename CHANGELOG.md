@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-15
+
+### Fixed
+
+- **Agent : mises à jour, suppression dans la file d'attente et redémarrage de mailbox.** Le service root `carborewind-ops` échouait à chaque demande (« control ops must run as root ») : le lanceur `/usr/bin/carborewind-agent` repassait sa commande en utilisateur `carborewind`. Elle garde maintenant root, comme `control apply` et `cert apply`. Un test vérifie que chaque service root du paquet figure dans les exceptions du lanceur.
+- **Étape manuelle, une seule fois** : un agent installé ne peut pas recevoir cette correction par la mise à jour automatique, puisque c'est elle qui était en panne. Installer le paquet à la main sur chaque serveur Carbonio (`apt-get install ./carborewind-agent_….deb`). Les mises à jour suivantes se feront seules.
+
 ## [1.9.2] - 2026-12-15
 
 ### Fixed
