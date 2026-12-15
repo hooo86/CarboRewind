@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.2.4] - 2026-12-15
+
+### Fixed
+
+- **Habillage du webmail Carbonio** :
+  - les bandes de titre (compte dans les dossiers, « / Envoyé » dans la liste, panneau vide de droite) avaient un fond gris-bleu qui cassait le liseré des cartes. Elles sont maintenant blanches en mode clair et de la couleur de la carte en mode sombre ; le liseré est dessiné par-dessus le contenu ;
+  - les séparateurs gris-bleu prennent la ligne chaude de la maquette ;
+  - le bouton de recherche désactivé (champ vide) était rose pâle : il est rouge clair `#E07F78`.
+
+  Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.2.3] - 2026-12-15
 
 ### Fixed

@@ -10,7 +10,7 @@
     "list-wrapper", "third-panel"].map(function (t) { return '[data-testid="' + t + '"]'; }).join(",");
   var DARK = {
     // fonds
-    "background-ffffff": "#271716", "background-f5f6f8": "#1E0F0E", "background-e6e9ed": "#321F1D",
+    "background-ffffff": "#271716", "background-f5f6f8": "#271716", "background-e6e9ed": "#321F1D",
     "background-e6e6e6": "#331F1E", "background-f0f0f0": "#2C1B1A", "background-d7dbe3": "#3A2624",
     "background-d9d9d9": "#3D2A28", "background-cfd5dc": "#3D2A28",
     // textes
@@ -45,8 +45,13 @@
     // Cartes : une bordure couleur du fond fait l'espacement sans changer la taille des blocs.
     PANELS, '{box-sizing:border-box!important;border:5px solid var(--lnhc-page)!important;',
     'border-radius:21px!important;background-color:var(--lnhc-panel)!important;',
-    'background-clip:padding-box!important;box-shadow:inset 0 0 0 1px var(--lnhc-line)!important;',
+    'background-clip:padding-box!important;box-shadow:none!important;position:relative!important;',
     'overflow:hidden!important}',
+    // Liseré de la carte dessiné par-dessus le contenu : les bandes de titre (compte, « / Envoyé »)
+    // ont leur propre fond, qui masquait un liseré dessiné en dessous.
+    PANELS.split(",").map(function (p) { return p + "::after"; }).join(","),
+    '{content:"";position:absolute;inset:0;border:1px solid var(--lnhc-line);border-radius:16px;',
+    'pointer-events:none;z-index:10}',
     // Colonne d'applications : 49 px d'origine + 2 × 5 px d'espacement, sinon ses boutons
     // de 36 px sont décalés et rognés.
     '[data-testid="SideMenuContainer"]{width:59px!important;min-width:59px!important;flex-shrink:0!important}',
@@ -76,8 +81,11 @@
   var LIGHT = {
     "#2b73d2": "#C82323", "#225ca8": "#A81C1C", "#1e5092": "#9A1B1B", "#1e5093": "#9A1B1B",
     "#216ba5": "#B01F1F", "#1d5d90": "#9A1B1B",
-    "#aac8ee": "#ECB4AF", "#aac7ee": "#ECB4AF", "#abc7ed": "#F6D5D1", "#abc6ed": "#F6D5D1",
-    "#96b8e8": "#EEBDB8", "#96b8e9": "#EEBDB8", "#bad9f1": "#F8DCD9", "#d5e3f6": "#F8DCD9"
+    // bouton désactivé (recherche vide) et contours de focus : rouge clair, pas rose pâle
+    "#aac8ee": "#E07F78", "#aac7ee": "#E07F78", "#abc7ed": "#F6D5D1", "#abc6ed": "#F6D5D1",
+    "#96b8e8": "#EEBDB8", "#96b8e9": "#EEBDB8", "#bad9f1": "#F8DCD9", "#d5e3f6": "#F8DCD9",
+    // gris-bleus des bandes de titre et des séparateurs : blanc et lignes chaudes de la maquette
+    "#f5f6f8": "#FFFFFF", "#cfd5dc": "#E8D6D3", "#e6e9ed": "#F3E8E6"
   };
   var RGB = {};
   Object.keys(LIGHT).forEach(function (h) {
