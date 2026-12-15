@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.2.9] - 2026-12-15
+
+### Fixed
+
+- **Habillage du webmail Carbonio** : la poignée qui redimensionne la liste et le message n'était plus visible depuis la 2.2.8. Elle prend la forme d'une petite barre de prise au milieu de l'espace entre les deux cartes, rouge au survol, sans le trait sur toute la hauteur. Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.2.8] - 2026-12-15
 
 ### Changed

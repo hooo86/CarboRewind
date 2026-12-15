@@ -37,8 +37,8 @@
   };
   var darkVars = Object.keys(DARK).map(function (k) { return "--darkreader-" + k + ":" + DARK[k]; }).join(";");
   var CSS = [
-    ':root{--lnhc-page:#F8F4F3;--lnhc-panel:#FFFFFF;--lnhc-line:#E8D6D3;--lnhc-av-text:#5B403D}',
-    'html[data-darkreader-scheme="dark"]{--lnhc-page:#1E0F0E;--lnhc-panel:#271716;--lnhc-line:#5B403D;--lnhc-av-text:#E4BEB9;',
+    ':root{--lnhc-page:#F8F4F3;--lnhc-panel:#FFFFFF;--lnhc-line:#E8D6D3;--lnhc-av-text:#5B403D;--lnhc-grip:#D4B5B0}',
+    'html[data-darkreader-scheme="dark"]{--lnhc-page:#1E0F0E;--lnhc-panel:#271716;--lnhc-line:#5B403D;--lnhc-av-text:#E4BEB9;--lnhc-grip:#8C6E6A;',
     '--darkreader-neutral-background:#271716;--darkreader-neutral-text:#FADCD8;',
     '--darkreader-selection-background:#8F1D1D;--darkreader-selection-text:#FFE0DC;', darkVars, '}',
     'body,#app,#app>div{background-color:var(--lnhc-page)!important}',
@@ -71,8 +71,14 @@
     '[data-testid="SideSecondaryBarContainer"] [data-testid="avatar"] p,[data-testid="third-panel"] [data-testid="avatar"] p{',
     'color:#FFE0DC!important}',
     // Poignée de redimensionnement liste / message (repérée par markAvatars) : son trait
-    // d'1 px traversait l'espace entre les cartes. Invisible, elle sert toujours.
-    '[data-lnhc-handle]{border-color:transparent!important;background-color:transparent!important}',
+    // d'1 px traversait l'espace entre les cartes. À la place, une barre de prise au milieu
+    // de l'espace, rouge au survol ; son conteneur passe au-dessus du panneau de droite.
+    '[data-lnhc-handle]{border-color:transparent!important;background-color:transparent!important;',
+    'position:relative!important;overflow:visible!important}',
+    '[data-lnhc-handle]::before{content:"";position:absolute;top:50%;left:-3px;width:7px;height:44px;',
+    'margin-top:-22px;border-radius:4px;background:var(--lnhc-grip);transition:background-color .15s}',
+    '[data-lnhc-handle]:hover::before{background:#C82323}',
+    '[data-lnhc-handle-box]{overflow:visible!important;position:relative!important;z-index:20!important}',
     // Colonne d'applications : 49 px d'origine + 2 × 5 px d'espacement, sinon ses boutons
     // de 36 px sont décalés et rognés.
     '[data-testid="SideMenuContainer"]{width:59px!important;min-width:59px!important;flex-shrink:0!important}',
@@ -168,7 +174,10 @@
     // Poignée de redimensionnement : bloc vide de moins de 4 px, curseur « resize ».
     var empties = document.querySelectorAll('[data-testid="LayoutSelectorOuterContainer"] div:empty:not([data-lnhc-handle])');
     Array.prototype.forEach.call(empties, function (d) {
-      if (d.offsetWidth <= 3 && /resize/.test(getComputedStyle(d).cursor)) d.setAttribute("data-lnhc-handle", "");
+      if (d.offsetWidth > 3 || !/resize/.test(getComputedStyle(d).cursor)) return;
+      d.setAttribute("data-lnhc-handle", "");
+      var box = d.parentElement && d.parentElement.parentElement;
+      if (box) box.setAttribute("data-lnhc-handle-box", "");
     });
   }
   var pending = false;
