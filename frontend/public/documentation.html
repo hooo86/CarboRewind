@@ -3674,8 +3674,12 @@ jour n&#39;est donc qu&#39;une vérification.</p>
 <td>réapplique la personnalisation (détail plus bas)</td>
 </tr>
 <tr>
+<td><code>login-bg.jpg</code></td>
+<td>fond de la page de connexion (image sans texte, assombrie par le script)</td>
+</tr>
+<tr>
 <td><code>wallpaper.jpg</code>, <code>login.png</code>, <code>inside_logo.png</code>, <code>favicon.*</code></td>
-<td>fond, logos et icônes LNHC</td>
+<td>ancien fond, logos et icônes LNHC</td>
 </tr>
 </tbody></table>
 <p>Le logo du webmail utilise aussi le script communautaire <code>carbonio_customLogo.sh</code>. Il n&#39;est pas
@@ -3970,7 +3974,7 @@ if [ ! -d &quot;$LOGIN&quot; ]; then say &quot;$LOGIN introuvable : Carbonio n&#
 
 # ---------------------------------------------------------------- 1. images
 mkdir -p &quot;$LOGOS&quot; 2&gt;/dev/null
-for f in wallpaper.jpg login.png inside_logo.png favicon.png favicon.ico favicon.svg; do
+for f in wallpaper.jpg login-bg.jpg login.png inside_logo.png favicon.png favicon.ico favicon.svg; do
   [ -f &quot;$SRC/$f&quot; ] || continue
   if ! cmp -s &quot;$SRC/$f&quot; &quot;$LOGOS/$f&quot;; then
     if [ &quot;$MODE&quot; = check ]; then todo &quot;image $f&quot;; else install -m 644 &quot;$SRC/$f&quot; &quot;$LOGOS/$f&quot; &amp;&amp; say &quot;image $f installée&quot;; fi
@@ -4003,15 +4007,16 @@ fi
 JS_TMP=$(mktemp)
 cat &gt;&quot;$JS_TMP&quot; &lt;&lt;&#39;EOF&#39;
 /* LNHC : page de connexion « Messagerie Professionnelle LNHC » (lnhc-branding.sh).
-   Thème sombre : fond aux couleurs de la charte, carte de connexion à gauche, titre à droite.
+   Thème sombre : fond futuriste assombri, carte de connexion à gauche, titre à droite.
    Le formulaire reste celui de Carbonio : seuls l&#39;habillage et les textes autour changent. */
 (function () {
   var TITLE = &quot;__TITLE__&quot;;
   var ICON = &quot;/static/logos/__HOST__/favicon.png&quot;;
   var LOGO = &quot;/static/logos/__HOST__/login.png&quot;;
-  // Fond sans texte (wallpaper.jpg porte déjà un titre dessiné) : dégradés de la charte.
-  var BACKDROP = &quot;radial-gradient(1200px 700px at 85% 20%, rgba(199,88,10,0.35), transparent 60%), &quot; +
-    &quot;radial-gradient(900px 600px at 10% 90%, rgba(200,35,35,0.40), transparent 60%), &quot; +
+  // Fond sans texte (login-bg.jpg ; wallpaper.jpg porte déjà un titre dessiné), assombri comme
+  // sur la maquette. Sans l&#39;image, le dégradé seul reste lisible.
+  var BG = &quot;/static/logos/__HOST__/login-bg.jpg&quot;;
+  var BACKDROP = &quot;linear-gradient(rgba(30,15,14,0.55), rgba(30,15,14,0.55)), url(&quot; + BG + &quot;), &quot; +
     &quot;linear-gradient(135deg, #1E0F0E 0%, #2C1B1A 55%, #180A09 100%)&quot;;
   var CSS = [
     &#39;:root{--lnhc-surface:#271716;--lnhc-field:#180A09;--lnhc-outline:#5B403D;--lnhc-text:#FADCD8;&#39;,
@@ -4107,9 +4112,10 @@ cat &gt;&quot;$JS_TMP&quot; &lt;&lt;&#39;EOF&#39;
     if (app) {
       [app].concat(Array.prototype.slice.call(app.querySelectorAll(&quot;div&quot;))).forEach(function (el) {
         var bg = getComputedStyle(el).backgroundImage || &quot;&quot;;
-        if (el === container || bg.indexOf(&quot;url(&quot;) !== -1) {
+        if (el === container || (bg.indexOf(&quot;url(&quot;) !== -1 &amp;&amp; bg.indexOf(BG) === -1)) {
           set(el, &quot;background-image&quot;, BACKDROP);
           set(el, &quot;background-size&quot;, &quot;cover&quot;);
+          set(el, &quot;background-position&quot;, &quot;center&quot;);
         }
       });
     }

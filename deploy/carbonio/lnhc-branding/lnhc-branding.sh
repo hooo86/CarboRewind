@@ -40,7 +40,7 @@ if [ ! -d "$LOGIN" ]; then say "$LOGIN introuvable : Carbonio n'est pas install�
 
 # ---------------------------------------------------------------- 1. images
 mkdir -p "$LOGOS" 2>/dev/null
-for f in wallpaper.jpg login.png inside_logo.png favicon.png favicon.ico favicon.svg; do
+for f in wallpaper.jpg login-bg.jpg login.png inside_logo.png favicon.png favicon.ico favicon.svg; do
   [ -f "$SRC/$f" ] || continue
   if ! cmp -s "$SRC/$f" "$LOGOS/$f"; then
     if [ "$MODE" = check ]; then todo "image $f"; else install -m 644 "$SRC/$f" "$LOGOS/$f" && say "image $f installée"; fi
@@ -73,15 +73,16 @@ fi
 JS_TMP=$(mktemp)
 cat >"$JS_TMP" <<'EOF'
 /* LNHC : page de connexion « Messagerie Professionnelle LNHC » (lnhc-branding.sh).
-   Thème sombre : fond aux couleurs de la charte, carte de connexion à gauche, titre à droite.
+   Thème sombre : fond futuriste assombri, carte de connexion à gauche, titre à droite.
    Le formulaire reste celui de Carbonio : seuls l'habillage et les textes autour changent. */
 (function () {
   var TITLE = "__TITLE__";
   var ICON = "/static/logos/__HOST__/favicon.png";
   var LOGO = "/static/logos/__HOST__/login.png";
-  // Fond sans texte (wallpaper.jpg porte déjà un titre dessiné) : dégradés de la charte.
-  var BACKDROP = "radial-gradient(1200px 700px at 85% 20%, rgba(199,88,10,0.35), transparent 60%), " +
-    "radial-gradient(900px 600px at 10% 90%, rgba(200,35,35,0.40), transparent 60%), " +
+  // Fond sans texte (login-bg.jpg ; wallpaper.jpg porte déjà un titre dessiné), assombri comme
+  // sur la maquette. Sans l'image, le dégradé seul reste lisible.
+  var BG = "/static/logos/__HOST__/login-bg.jpg";
+  var BACKDROP = "linear-gradient(rgba(30,15,14,0.55), rgba(30,15,14,0.55)), url(" + BG + "), " +
     "linear-gradient(135deg, #1E0F0E 0%, #2C1B1A 55%, #180A09 100%)";
   var CSS = [
     ':root{--lnhc-surface:#271716;--lnhc-field:#180A09;--lnhc-outline:#5B403D;--lnhc-text:#FADCD8;',
@@ -177,9 +178,10 @@ cat >"$JS_TMP" <<'EOF'
     if (app) {
       [app].concat(Array.prototype.slice.call(app.querySelectorAll("div"))).forEach(function (el) {
         var bg = getComputedStyle(el).backgroundImage || "";
-        if (el === container || bg.indexOf("url(") !== -1) {
+        if (el === container || (bg.indexOf("url(") !== -1 && bg.indexOf(BG) === -1)) {
           set(el, "background-image", BACKDROP);
           set(el, "background-size", "cover");
+          set(el, "background-position", "center");
         }
       });
     }

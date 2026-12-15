@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-15
+
+### Fixed
+
+- **Page de connexion de la messagerie Carbonio** : le fond affiche de nouveau une image, `login-bg.jpg` (arrière-plan futuriste sans texte, 86 Ko), assombrie comme sur la maquette. La 2.1.0 n'avait qu'un dégradé. `install.sh` et `lnhc-branding.sh` copient la nouvelle image ; sans elle, le dégradé reste en dessous. Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.1.0] - 2026-12-15
 
 ### Changed

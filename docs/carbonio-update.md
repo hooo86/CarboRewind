@@ -216,7 +216,8 @@ Le paquet se trouve dans le dépôt CarboRewind, dans `deploy/carbonio/lnhc-bran
 |---|---|
 | `install.sh` | installe le script, les images et le déclencheur APT, puis applique la personnalisation |
 | `lnhc-branding.sh` | réapplique la personnalisation (détail plus bas) |
-| `wallpaper.jpg`, `login.png`, `inside_logo.png`, `favicon.*` | fond, logos et icônes LNHC |
+| `login-bg.jpg` | fond de la page de connexion (image sans texte, assombrie par le script) |
+| `wallpaper.jpg`, `login.png`, `inside_logo.png`, `favicon.*` | ancien fond, logos et icônes LNHC |
 
 Le logo du webmail utilise aussi le script communautaire `carbonio_customLogo.sh`. Il n'est pas
 dans le dépôt. `install.sh` le prend dans le paquet ou dans `~/lnhc-login/` sur le serveur. S'il
