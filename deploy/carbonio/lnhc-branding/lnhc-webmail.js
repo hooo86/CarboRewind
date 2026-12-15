@@ -70,6 +70,9 @@
     '[data-testid="list-wrapper"] [data-testid="avatar"][data-lnhc-strong] p,',
     '[data-testid="SideSecondaryBarContainer"] [data-testid="avatar"] p,[data-testid="third-panel"] [data-testid="avatar"] p{',
     'color:#FFE0DC!important}',
+    // Poignée de redimensionnement liste / message (repérée par markAvatars) : son trait
+    // d'1 px traversait l'espace entre les cartes. Invisible, elle sert toujours.
+    '[data-lnhc-handle]{border-color:transparent!important;background-color:transparent!important}',
     // Colonne d'applications : 49 px d'origine + 2 × 5 px d'espacement, sinon ses boutons
     // de 36 px sont décalés et rognés.
     '[data-testid="SideMenuContainer"]{width:59px!important;min-width:59px!important;flex-shrink:0!important}',
@@ -161,6 +164,11 @@
       var strong = unread || (open && id === open);
       if (strong && !av.hasAttribute("data-lnhc-strong")) av.setAttribute("data-lnhc-strong", "");
       else if (!strong && av.hasAttribute("data-lnhc-strong")) av.removeAttribute("data-lnhc-strong");
+    });
+    // Poignée de redimensionnement : bloc vide de moins de 4 px, curseur « resize ».
+    var empties = document.querySelectorAll('[data-testid="LayoutSelectorOuterContainer"] div:empty:not([data-lnhc-handle])');
+    Array.prototype.forEach.call(empties, function (d) {
+      if (d.offsetWidth <= 3 && /resize/.test(getComputedStyle(d).cursor)) d.setAttribute("data-lnhc-handle", "");
     });
   }
   var pending = false;

@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.2.8] - 2026-12-15
+
+### Changed
+
+- **Icône d'onglet LNHC** : nouvelle icône de la maquette, un carré rouge arrondi avec un « L » clair et une barre orange sur fond bordeaux. Elle remplace `favicon.svg`, `favicon.png` (32 px) et `favicon.ico` (16, 32 et 48 px) dans `deploy/carbonio/lnhc-branding/`, pour la page de connexion et le webmail.
+
+### Fixed
+
+- **Habillage du webmail Carbonio** : un petit trait vertical traversait l'espace entre la liste des messages et le message affiché. C'était la poignée de redimensionnement de Carbonio ; elle devient invisible et sert toujours.
+
+Pour appliquer ces deux changements, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.2.7] - 2026-12-15
 
 ### Changed
