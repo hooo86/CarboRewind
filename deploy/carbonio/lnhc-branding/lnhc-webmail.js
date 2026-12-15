@@ -37,8 +37,8 @@
   };
   var darkVars = Object.keys(DARK).map(function (k) { return "--darkreader-" + k + ":" + DARK[k]; }).join(";");
   var CSS = [
-    ':root{--lnhc-page:#F8F4F3;--lnhc-panel:#FFFFFF;--lnhc-line:#E8D6D3}',
-    'html[data-darkreader-scheme="dark"]{--lnhc-page:#1E0F0E;--lnhc-panel:#271716;--lnhc-line:#5B403D;',
+    ':root{--lnhc-page:#F8F4F3;--lnhc-panel:#FFFFFF;--lnhc-line:#E8D6D3;--lnhc-av-text:#5B403D}',
+    'html[data-darkreader-scheme="dark"]{--lnhc-page:#1E0F0E;--lnhc-panel:#271716;--lnhc-line:#5B403D;--lnhc-av-text:#E4BEB9;',
     '--darkreader-neutral-background:#271716;--darkreader-neutral-text:#FADCD8;',
     '--darkreader-selection-background:#8F1D1D;--darkreader-selection-text:#FFE0DC;', darkVars, '}',
     'body,#app,#app>div{background-color:var(--lnhc-page)!important}',
@@ -59,6 +59,17 @@
     // recherche touchent le liseré. La partie basse prend la place restante.
     '[data-testid="MainHeaderContainer"]{height:70px!important;min-height:70px!important;flex-shrink:0!important}',
     '[data-testid="MainHeaderContainer"]+div{height:0!important;min-height:0!important;flex:1 1 auto!important}',
+    // Pastilles d'initiales (couleurs au hasard chez Carbonio) : contour dans la liste ;
+    // rouge pour un message non lu ou ouvert (data-lnhc-strong), le compte et le message lu.
+    '[data-testid="list-wrapper"] [data-testid="avatar"]{background:var(--lnhc-panel)!important;',
+    'box-shadow:inset 0 0 0 1px var(--lnhc-line)!important}',
+    '[data-testid="list-wrapper"] [data-testid="avatar"] p{color:var(--lnhc-av-text)!important}',
+    '[data-testid="list-wrapper"] [data-testid="avatar"][data-lnhc-strong],',
+    '[data-testid="SideSecondaryBarContainer"] [data-testid="avatar"],[data-testid="third-panel"] [data-testid="avatar"]{',
+    'background:#C82323!important;box-shadow:none!important}',
+    '[data-testid="list-wrapper"] [data-testid="avatar"][data-lnhc-strong] p,',
+    '[data-testid="SideSecondaryBarContainer"] [data-testid="avatar"] p,[data-testid="third-panel"] [data-testid="avatar"] p{',
+    'color:#FFE0DC!important}',
     // Colonne d'applications : 49 px d'origine + 2 × 5 px d'espacement, sinon ses boutons
     // de 36 px sont décalés et rognés.
     '[data-testid="SideMenuContainer"]{width:59px!important;min-width:59px!important;flex-shrink:0!important}',
@@ -136,8 +147,33 @@
     });
   }
 
+  // Pastille rouge : message non lu (nom en gras) ou ouvert (son numéro est dans l'adresse).
+  function markAvatars() {
+    var open = (location.pathname.match(/\/(?:conversation|message)\/(-?\d+)/) || [])[1];
+    var rows = document.querySelectorAll('[data-testid="list-wrapper"] [data-testid^="ConversationListItem"],' +
+      '[data-testid="list-wrapper"] [data-testid^="MessageListItem"]');
+    Array.prototype.forEach.call(rows, function (row) {
+      var av = row.querySelector('[data-testid="avatar"]');
+      if (!av) return;
+      var name = row.querySelector('[data-testid="participants-name-label"]');
+      var unread = name && parseInt(getComputedStyle(name).fontWeight, 10) >= 600;
+      var id = (row.getAttribute("data-testid").match(/ListItem-(-?\d+)$/) || [])[1];
+      var strong = unread || (open && id === open);
+      if (strong && !av.hasAttribute("data-lnhc-strong")) av.setAttribute("data-lnhc-strong", "");
+      else if (!strong && av.hasAttribute("data-lnhc-strong")) av.removeAttribute("data-lnhc-strong");
+    });
+  }
+  var pending = false;
+  function soon() {
+    if (pending) return;
+    pending = true;
+    setTimeout(function () { pending = false; markAvatars(); }, 150);
+  }
+
   apply();
   lightRed();
+  markAvatars();
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
   new MutationObserver(function () { keepLast(); lightRed(); })
     .observe(document.head || document.documentElement, { childList: true });
   // Carbonio ajoute ses règles au fil de l'affichage, sans nouvelle balise : passage régulier

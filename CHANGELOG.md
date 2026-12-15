@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.2.7] - 2026-12-15
+
+### Changed
+
+- **Habillage du webmail Carbonio, pastilles d'initiales** : elles ne prennent plus les couleurs aléatoires de Carbonio (turquoise, violet, rose). Comme sur la maquette, elles ont un simple contour dans la liste des messages. Elles sont rouges pour un message non lu ou ouvert, pour le compte en haut des dossiers et pour l'expéditeur du message affiché. Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.2.6] - 2026-12-15
 
 ### Fixed
