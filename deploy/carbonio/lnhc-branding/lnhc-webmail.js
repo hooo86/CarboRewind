@@ -42,6 +42,9 @@
     '--darkreader-neutral-background:#271716;--darkreader-neutral-text:#FADCD8;',
     '--darkreader-selection-background:#8F1D1D;--darkreader-selection-text:#FFE0DC;', darkVars, '}',
     'body,#app,#app>div{background-color:var(--lnhc-page)!important}',
+    // Conteneurs de Carbonio derrière les cartes : transparents, sinon leur couleur (plus claire
+    // que le fond) se voit dans les coins arrondis.
+    'div:has(>[data-testid="SideMenuContainer"]),div:has(>[data-testid="list-wrapper"]){background-color:transparent!important}',
     // Cartes : une bordure couleur du fond fait l'espacement sans changer la taille des blocs.
     PANELS, '{box-sizing:border-box!important;border:5px solid var(--lnhc-page)!important;',
     'border-radius:21px!important;background-color:var(--lnhc-panel)!important;',

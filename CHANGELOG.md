@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.2.6] - 2026-12-15
+
+### Fixed
+
+- **Habillage du webmail Carbonio** : dans les coins arrondis des cartes apparaissait un bout plus clair que le fond. C'était la couleur de deux conteneurs de Carbonio placés derrière les cartes (parents de la colonne d'icônes et de la liste des messages) ; ils deviennent transparents. Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.2.5] - 2026-12-15
 
 ### Fixed

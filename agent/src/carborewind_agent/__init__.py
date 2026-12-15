@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-__version__ = "2.2.5"
+__version__ = "2.2.6"
 
 # Written by build-deb.sh: the Debian version of the installed package
 # (<release>+<commit date>.<sha>, e.g. 1.0.0+202612131030.abc1234), which is what an
