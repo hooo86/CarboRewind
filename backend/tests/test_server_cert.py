@@ -404,3 +404,16 @@ def test_carbonio_certificate_from_the_agent_report() -> None:
     assert server_cert.carbonio_severity([{**entry, "days_left": 80}]) == "ok"
     assert server_cert.carbonio_severity([{**entry, "days_left": None}]) == "error"
     assert server_cert.carbonio_severity([]) == "ok"
+
+
+def test_failure_hint_tells_network_errors_from_token_errors() -> None:
+    dns = (
+        "certbot exited with 1 An unexpected error occurred: requests.exceptions.ConnectionError: "
+        "HTTPSConnectionPool(host='acme-v02.api.letsencrypt.org', port=443): Max retries "
+        'exceeded (Caused by NameResolutionError("Failed to resolve '
+        "'acme-v02.api.letsencrypt.org' ([Errno -3] Try again)\"))"
+    )
+    assert server_cert.failure_hint("cloudflare", dns) == "renew_failed_network"
+    token = "certbot exited with 1\nError determining zone_id: 9109 Invalid access token"
+    assert server_cert.failure_hint("cloudflare", token) == "renew_failed_cloudflare"
+    assert server_cert.failure_hint("local_ca", "openssl failed") == "renew_failed_local_ca"

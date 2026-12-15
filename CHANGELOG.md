@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-15
+
+## [1.9.1] - 2026-12-15
+
+### Fixed
+
+- **Renouvellement du certificat HTTPS** : quand Let's Encrypt ou Cloudflare est injoignable (DNS, pare-feu, proxy), la notification d'échec le dit. Elle n'accuse plus le jeton Cloudflare et indique quoi vérifier (`getent hosts acme-v02.api.letsencrypt.org`, `/etc/resolv.conf`).
+
 ## [1.9.0] - 2026-12-14
 
 ### Added

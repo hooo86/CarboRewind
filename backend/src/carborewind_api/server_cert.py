@@ -327,16 +327,40 @@ async def supervise(
             )
         elif attempt.get("ok") is False:
             output = str((view.get("acme") or {}).get("output") or "")
+            error = str(attempt.get("error") or "")
             await notify(
                 db,
                 "server_certificate_renew_failed",
                 dedup_key=f"server_certificate_renew_failed:{attempt['id']}",
                 name=name,
-                mode=f"renew_failed_{view['mode']}",
+                mode=failure_hint(view["mode"], f"{error}\n{output}"),
                 error=str(attempt.get("error") or "") + (f"\n\n{output}" if output else ""),
             )
     await _save(db, view)
     return view
+
+
+# certbot could not reach Let's Encrypt or Cloudflare: name resolution, connection, timeout.
+NETWORK_ERRORS = (
+    "nameresolutionerror",
+    "failed to resolve",
+    "temporary failure in name resolution",
+    "name or service not known",
+    "connectionerror",
+    "connection refused",
+    "network is unreachable",
+    "timed out",
+    "max retries exceeded",
+)
+
+
+def failure_hint(mode: str, text: str) -> str:
+    """Notification hint for a failed renewal: the network when certbot could not reach the
+    authority (DNS, firewall, proxy), else what the mode depends on (Cloudflare token…)."""
+    lowered = text.lower()
+    if any(marker in lowered for marker in NETWORK_ERRORS):
+        return "renew_failed_network"
+    return f"renew_failed_{mode}"
 
 
 def soonest_expiry(view: dict[str, Any]) -> datetime | None:

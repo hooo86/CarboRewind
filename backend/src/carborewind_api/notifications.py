@@ -521,6 +521,13 @@ TEXTS: dict[str, dict[str, str]] = {
             "Autorité locale : vérifiez que tls/local-ca.crt et local-ca.key sont présents "
             "(install-server.sh --local-ca les recrée)."
         ),
+        "mode.renew_failed_network": (
+            "Le serveur CarboRewind n'a pas pu joindre Let's Encrypt ou Cloudflare (résolution "
+            "DNS, pare-feu ou proxy) : le jeton Cloudflare n'est pas en cause. Vérifiez sur le "
+            "serveur : getent hosts acme-v02.api.letsencrypt.org, puis le DNS de /etc/resolv.conf "
+            "et la sortie HTTPS. Le certificat actuel reste valable ; « Renouveler maintenant » "
+            "(Tableau de bord) relance un essai."
+        ),
         "mail_queue": "[CarboRewind] File d'attente mail : {count} message(s)",
         "mail_queue_body": (
             "La file d'attente du MTA ({agent}) contient {count} message(s) (seuil : {limit}) : "
@@ -807,6 +814,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "mode.renew_failed_local_ca": (
             "Local authority: check that tls/local-ca.crt and local-ca.key are there "
             "(install-server.sh --local-ca creates them again)."
+        ),
+        "mode.renew_failed_network": (
+            "The CarboRewind server could not reach Let's Encrypt or Cloudflare (DNS "
+            "resolution, firewall or proxy): the Cloudflare token is not the cause. Check on the "
+            "server: getent hosts acme-v02.api.letsencrypt.org, then the DNS of /etc/resolv.conf "
+            "and the HTTPS egress. The current certificate stays valid; « Renew now » "
+            "(Dashboard) tries again."
         ),
         "mail_queue": "[CarboRewind] Mail queue: {count} message(s)",
         "mail_queue_body": (
