@@ -49,7 +49,11 @@
     'overflow:hidden!important}',
     // Colonne d'applications : 49 px d'origine + 2 × 5 px d'espacement, sinon ses boutons
     // de 36 px sont décalés et rognés.
-    '[data-testid="SideMenuContainer"]{width:59px!important;min-width:59px!important;flex-shrink:0!important}'
+    '[data-testid="SideMenuContainer"]{width:59px!important;min-width:59px!important;flex-shrink:0!important}',
+    // Séparateur gris d'1 px entre dossiers et liste (porte la flèche de repli) : il élargissait
+    // cette jonction et la barrait d'un trait. Invisible et sans largeur ; la flèche reste.
+    '[data-testid="SideSecondaryBarContainer"]+div{background-color:transparent!important;width:0!important;',
+    'min-width:0!important;overflow:visible!important}'
   ].join("");
 
   function apply() {

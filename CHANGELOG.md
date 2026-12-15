@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.2.3] - 2026-12-15
+
+### Fixed
+
+- **Habillage du webmail Carbonio** : la jonction entre la colonne des dossiers et la liste des messages était plus large que les autres, et barrée d'un trait gris (le séparateur d'1 px de Carbonio, qui porte la flèche de repli). Ce séparateur devient invisible et sans largeur ; la flèche de repli reste. Toutes les jonctions font maintenant 10 px. Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.2.2] - 2026-12-15
 
 ### Fixed
