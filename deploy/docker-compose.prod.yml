@@ -41,7 +41,16 @@ services:
       # CARBOREWIND_AGENT_PROXY_SECRET instead (see nginx/carborewind.conf.template).
       CARBOREWIND_AGENT_PROXY_IPS: "[]"
       FORWARDED_ALLOW_IPS: "*"
-    volumes: [pki:/var/lib/carborewind/pki]
+    volumes:
+      - pki:/var/lib/carborewind/pki
+      # Copy of .env and tls/ (install-server.sh), included in the encrypted server backup.
+      - ./server-state:/etc/carborewind-server:ro
+      # Agent package for Reconstruction (the page checks it is there).
+      - ./agent-dist:/opt/carborewind/agent-dist:ro
+      - ./carbonio:/opt/carborewind/carbonio:ro
+      # Let's Encrypt certificate: outcome of the renewals (read) and the « renew now »
+      # requests of the interface (requests/, writable).
+      - ./acme:/etc/carborewind-acme
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -57,11 +66,28 @@ services:
       CARBOREWIND_ENVIRONMENT: production
       CARBOREWIND_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       CARBOREWIND_REDIS_URL: redis://redis:6379/0
+    volumes:
+      # Reconstruction: the agent package to install on the new VM, and the HTTPS
+      # authority the new agent must trust.
+      - ./agent-dist:/opt/carborewind/agent-dist:ro
+      - ./carbonio:/opt/carborewind/carbonio:ro
+      - ./server-state:/etc/carborewind-server:ro
+      # Let's Encrypt certificate (acme service): outcome of the renewals, read-only.
+      - ./acme:/etc/carborewind-acme:ro
     depends_on:
       db: { condition: service_healthy }
       api: { condition: service_healthy }
-    # egress: outbound SMTP for notifications.
-    networks: [backend, egress]
+    # The image's healthcheck polls the API port: the scheduler instead touches this file
+    # on every loop. 15 min: a tick that queues many jobs can take several minutes.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/carborewind-scheduler.alive') < 900 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    # egress: outbound SMTP for notifications, SSH to the new VM (Reconstruction);
+    # frontend: reads the HTTPS certificate served by the proxy (supervision).
+    networks: [backend, egress, frontend]
 
   frontend:
     build: ../frontend
@@ -75,13 +101,44 @@ services:
     ports: ["80:80", "443:443"]
     environment:
       SERVER_NAME: ${SERVER_NAME}
+      # Second name, served with the Let's Encrypt certificate (SNI); a placeholder otherwise.
+      PUBLIC_NAME: ${CARBOREWIND_PUBLIC_NAME:-public-name.invalid}
       PROXY_SECRET: ${CARBOREWIND_AGENT_PROXY_SECRET}
     volumes:
       - ./nginx/carborewind.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/carborewind-locations.inc:/etc/nginx/carborewind-locations.inc:ro
       - ./tls:/etc/nginx/tls:ro
       - pki:/pki:ro
+      # Reloads nginx when the certificate is renewed.
+      - ./nginx/40-carborewind-tls-reload.sh:/docker-entrypoint.d/40-carborewind-tls-reload.sh:ro
     depends_on: [api, frontend]
     networks: [frontend]
+
+  # Renewal of the HTTPS certificate (certbot/acme.py), in the mode install-server.sh set:
+  # local CA (re-issued 30 days before expiry), or Let's Encrypt through the Cloudflare DNS
+  # API (--cloudflare; DNS-01, works with a private address). Copies into tls/, which nginx
+  # reloads; « Renouveler maintenant » of the interface goes through acme/requests/. The
+  # Cloudflare token stays in secrets/cloudflare.ini (root, 0600), never in .env nor in the
+  # server backup.
+  acme:
+    image: certbot/dns-cloudflare:v5.10.0
+    restart: unless-stopped
+    entrypoint: ["python3", "/opt/carborewind/acme.py"]
+    command: ["loop"]
+    environment:
+      SERVER_NAME: ${SERVER_NAME}
+      TLS_MODE: ${CARBOREWIND_TLS_MODE:-local_ca}
+      # Name in the Cloudflare zone, when it differs from SERVER_NAME (--public-name).
+      ACME_DOMAIN: ${CARBOREWIND_PUBLIC_NAME:-}
+      ACME_EMAIL: ${CARBOREWIND_ACME_EMAIL:-}
+      ACME_STAGING: ${CARBOREWIND_ACME_STAGING:-0}
+    volumes:
+      - ./certbot/acme.py:/opt/carborewind/acme.py:ro
+      - ./letsencrypt:/etc/letsencrypt
+      - ./secrets:/secrets:ro
+      - ./tls:/tls
+      - ./acme:/acme
+    networks: [egress]
 
 networks:
   backend:

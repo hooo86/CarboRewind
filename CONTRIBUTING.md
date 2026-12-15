@@ -26,7 +26,10 @@ Commits petits et atomiques. Historique linéaire (rebase / squash).
 
 ## Versionnage
 
-[SemVer](https://semver.org/) ; tags `vX.Y.Z` ; la release GitHub et le changelog sont générés par la CI.
+[SemVer](https://semver.org/) : un seul numéro pour le serveur, l'agent et l'interface, dans le
+fichier `VERSION`. Chaque livraison a son numéro et sa section dans `CHANGELOG.md` ; on passe au
+numéro suivant avec `scripts/release.sh X.Y.Z` (voir [docs/versions.md](docs/versions.md)).
+Tags `vX.Y.Z`.
 
 ## Qualité
 

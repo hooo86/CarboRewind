@@ -1,3 +1,3 @@
 """CarboRewind control-plane API."""
 
-__version__ = "0.1.0.dev0"
+__version__ = "2.3.0"

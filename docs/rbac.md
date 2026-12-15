@@ -11,6 +11,7 @@
 | `domain_admin` | globale ou un domaine | responsable d'un ou plusieurs domaines : sauvegardes, restaurations, politiques, audit |
 | `restore_operator` | globale ou un domaine | support : recherche, prévisualisation et restauration, sans modifier les politiques |
 | `viewer` | globale ou un domaine | supervision : état des sauvegardes et métadonnées, **sans accès au contenu des mails** |
+| `entity_admin` | toujours une **structure** (DR…) et celles en dessous | informaticien d'une direction : boîtes e-mail de sa structure uniquement (création, mot de passe, quota, archivage), voir [Boîtes e-mail](mailboxes.md) |
 
 Un utilisateur peut cumuler plusieurs attributions, par exemple `viewer` global et
 `restore_operator` sur `example.org`. Ses droits effectifs sont l'**union** des attributions,
@@ -19,19 +20,26 @@ chacune avec sa portée.
 ## Matrice
 
 <!-- BEGIN GENERATED MATRIX -->
-| Permission | `super_admin` | `domain_admin` | `restore_operator` | `viewer` |
-|---|---|---|---|---|
-| `inventory:read` | ✅ | ✅ | ✅ | ✅ |
-| `backups:read` | ✅ | ✅ | ✅ | ✅ |
-| `content:preview` | ✅ | ✅ | ✅ | — |
-| `backups:run` | ✅ | ✅ | — | — |
-| `restore:run` | ✅ | ✅ | ✅ | — |
-| `policies:manage` | ✅ | ✅ | — | — |
-| `audit:read` | ✅ | ✅ | — | — |
-| `users:manage` (global uniquement) | ✅ | — | — | — |
-| `agents:manage` (global uniquement) | ✅ | — | — | — |
-| `settings:manage` (global uniquement) | ✅ | — | — | — |
+| Permission | `super_admin` | `domain_admin` | `restore_operator` | `viewer` | `entity_admin` |
+|---|---|---|---|---|---|
+| `inventory:read` | ✅ | ✅ | ✅ | ✅ | — |
+| `backups:read` | ✅ | ✅ | ✅ | ✅ | — |
+| `content:preview` | ✅ | ✅ | ✅ | — | — |
+| `backups:run` | ✅ | ✅ | — | — | — |
+| `restore:run` | ✅ | ✅ | ✅ | — | — |
+| `policies:manage` | ✅ | ✅ | — | — | — |
+| `audit:read` | ✅ | ✅ | — | — | — |
+| `users:manage` (global uniquement) | ✅ | — | — | — | — |
+| `agents:manage` (global uniquement) | ✅ | — | — | — | — |
+| `settings:manage` (global uniquement) | ✅ | — | — | — | — |
+| `migrations:manage` (global uniquement) | ✅ | — | — | — | — |
+| `archives:manage` (global uniquement) | ✅ | — | — | — | — |
+| `mailboxes:manage` | ✅ | ✅ | — | — | ✅ |
 <!-- END GENERATED MATRIX -->
+
+`mailboxes:manage` est la seule permission qu'une attribution limitée à une structure peut
+donner. La contrainte SQL `entity_scope` impose qu'un `entity_admin` ait toujours une structure,
+et que seul ce rôle en ait une.
 
 Les permissions marquées *global uniquement* ne sont jamais accordées par une attribution
 limitée à un domaine, même en cas d'erreur de configuration (défense en profondeur, en plus de

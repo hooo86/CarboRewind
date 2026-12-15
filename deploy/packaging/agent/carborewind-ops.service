@@ -1,0 +1,12 @@
+[Unit]
+Description=CarboRewind: mail server operation asked by the agent (queue delete, mailbox restart)
+Documentation=https://github.com/hooo86/CarboRewind/blob/main/docs/monitoring.md
+
+[Service]
+Type=oneshot
+# Root is needed for postsuper and to run zmmailboxdctl as zextras. The request is validated
+# again here: two actions only, fixed commands, queue ids checked and passed on stdin.
+ExecStart=/usr/bin/carborewind-agent control ops
+UMask=0077
+PrivateTmp=yes
+TimeoutStartSec=900

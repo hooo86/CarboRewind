@@ -6,11 +6,25 @@ Une politique (**Politiques** dans l'interface, `POST /api/policies`) définit :
 
 | Champ | Rôle |
 |---|---|
-| Portée | tous les comptes, un domaine ou un compte |
+| Portée | tous les comptes, un domaine, un compte, une sélection de comptes ou une liste ; modifiable après coup |
 | Planification | expression cron à 5 champs (`minute heure jour mois jour-de-semaine`), évaluée dans le **fuseau** choisi (ex. `Africa/Algiers`). L'interface propose « chaque jour à… », « chaque semaine le… à… » ou une expression libre |
 | Type | incrémentale (défaut) ou complète |
 | Rétention | voir ci-dessous |
 | Priorité, activée | ordre des jobs ; une politique suspendue ne lance rien |
+
+### Comptes concernés
+
+Dans **Politiques**, le bouton **Comptes** d'une politique affiche les comptes qu'elle couvre, avec
+une recherche. Le filtre `pol:in:<id>` de la liste des comptes donne le même résultat.
+
+- **Sélection de comptes** et **liste** : les comptes s'ajoutent et se retirent sur place.
+  Pour une liste, la modification porte sur la liste elle-même, donc aussi sur les autres
+  politiques qui l'utilisent. Une sélection ne peut pas être vidée.
+- **Domaine, compte ou tous les comptes** : la liste est en lecture seule. **Changer la cible**
+  ouvre la politique : la portée se modifie comme à la création (`PATCH /api/policies/{id}` avec
+  `target_type`, `target_id`, `account_ids`). Les droits sont vérifiés sur la nouvelle cible.
+
+Le changement s'applique au passage suivant. Les sauvegardes déjà faites sont conservées.
 
 Droits : `policies:manage` (super-admin pour les politiques globales, admin de domaine pour son domaine et ses comptes).
 Création, modification et suppression sont auditées.

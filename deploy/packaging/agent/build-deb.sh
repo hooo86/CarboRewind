@@ -6,7 +6,11 @@
 #               so the package runs on Ubuntu 20.04+/Debian 11+/RHEL 8+ (via alien/rpm,
 #               untested). When unset, it is fetched with `uv` (https://docs.astral.sh/uv/)
 #               into ~/.cache/carborewind/python.
-#   VERSION     package version (default: 0.1.0~dev<commit date>+<git sha>)
+#   VERSION     package version (default: <VERSION file>+<commit date>.<git sha>)
+#   UPDATE_PUBKEY  Ed25519 public key (PEM) of the CarboRewind server, shipped in the package
+#               so that later updates offered by the server are installed only when signed
+#               with its private key (default: /usr/local/share/carborewind/agent-signing.pub when
+#               it exists; without it, updates from the interface are refused).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -26,8 +30,9 @@ if [ -z "${PYTHON_DIR:-}" ]; then
     PYTHON_DIR="$(find "$CACHE" -maxdepth 1 -name "cpython-3.12.*-linux-x86_64-gnu" | sort -V | tail -1)"
 fi
 [ -x "$PYTHON_DIR/bin/python3" ] || { echo "error: no bin/python3 in $PYTHON_DIR" >&2; exit 1; }
-# Dev versions sort by commit date (Debian ordering), then name the commit.
-VERSION="${VERSION:-0.1.0~dev$(git -C "$ROOT" log -1 --format=%cd --date=format:%Y%m%d%H%M)+$(git -C "$ROOT" rev-parse --short HEAD)}"
+# <VERSION file>+<commit date>.<commit>: the release, then the build. Builds of one release
+# sort by commit date (Debian ordering); a new release sorts above all of them.
+VERSION="${VERSION:-$(tr -d '[:space:]' < "$ROOT/VERSION")+$(git -C "$ROOT" log -1 --format=%cd --date=format:%Y%m%d%H%M).$(git -C "$ROOT" rev-parse --short HEAD)}"
 PREFIX=/opt/carborewind-agent
 
 STAGE="$(mktemp -d)"
@@ -67,9 +72,35 @@ echo "==> filesystem layout"
 install -D -m 0755 "$HERE/carborewind-agent.sh" "$STAGE/usr/bin/carborewind-agent"
 install -D -m 0644 "$HERE/carborewind-agent.service" \
     "$STAGE/lib/systemd/system/carborewind-agent.service"
+install -D -m 0644 "$HERE/carborewind-storage.path" \
+    "$STAGE/lib/systemd/system/carborewind-storage.path"
+install -D -m 0644 "$HERE/carborewind-storage.service" \
+    "$STAGE/lib/systemd/system/carborewind-storage.service"
+install -D -m 0644 "$HERE/carborewind-control.path" \
+    "$STAGE/lib/systemd/system/carborewind-control.path"
+install -D -m 0644 "$HERE/carborewind-control.service" \
+    "$STAGE/lib/systemd/system/carborewind-control.service"
+install -D -m 0644 "$HERE/carborewind-ops.path" \
+    "$STAGE/lib/systemd/system/carborewind-ops.path"
+install -D -m 0644 "$HERE/carborewind-ops.service" \
+    "$STAGE/lib/systemd/system/carborewind-ops.service"
+install -D -m 0644 "$HERE/carborewind-cert.path" \
+    "$STAGE/lib/systemd/system/carborewind-cert.path"
+install -D -m 0644 "$HERE/carborewind-cert.service" \
+    "$STAGE/lib/systemd/system/carborewind-cert.service"
 install -D -m 0640 "$HERE/agent.env" "$STAGE/etc/carborewind/agent.env"
 install -D -m 0644 "$ROOT/docs/install.md" "$STAGE/usr/share/doc/carborewind-agent/INSTALL.md"
 install -D -m 0644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/carborewind-agent/copyright"
+# The version an update compares (the Python one is the bare release, e.g. 1.0.0).
+echo "$VERSION" > "$STAGE$PREFIX/VERSION"
+chmod 0644 "$STAGE$PREFIX/VERSION"
+UPDATE_PUBKEY="${UPDATE_PUBKEY:-/usr/local/share/carborewind/agent-signing.pub}"
+if [ -r "$UPDATE_PUBKEY" ] && grep -q "BEGIN PUBLIC KEY" "$UPDATE_PUBKEY"; then
+    install -D -m 0644 "$UPDATE_PUBKEY" "$STAGE/usr/share/carborewind-agent/update.pub"
+    echo "==> update key: $UPDATE_PUBKEY (updates from the interface accepted)"
+else
+    echo "==> no update key ($UPDATE_PUBKEY): updates from the interface will be refused"
+fi
 
 mkdir -p "$STAGE/DEBIAN"
 SIZE="$(du -sk --exclude=DEBIAN "$STAGE" | cut -f1)"
