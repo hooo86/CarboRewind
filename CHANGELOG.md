@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.2.2] - 2026-12-15
+
+### Fixed
+
+- **Habillage du webmail Carbonio, mode clair** : les boutons, la sélection, les compteurs et les liens restaient bleus. Le service Carbonio `/zx/login/v3/config` répond 502 et ne transmet pas la couleur principale réglée par `zmprov`. `lnhc-webmail.js` remplace désormais lui-même les bleus du thème Carbonio par les rouges LNHC dans ses règles de style, en mode clair uniquement (le mode sombre a déjà ses variables). Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.2.1] - 2026-12-15
 
 ### Fixed

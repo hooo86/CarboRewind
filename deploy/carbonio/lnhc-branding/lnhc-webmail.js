@@ -1,7 +1,7 @@
 /* LNHC : habillage du webmail Carbonio, d'après la maquette « Webmail LNHC » (lnhc-branding.sh).
    Ne change que l'apparence : panneaux en cartes arrondies séparées, fond et teintes LNHC.
-   - Mode clair : fond #F8F4F3, cartes blanches ; le rouge LNHC vient de la couleur principale
-     de Carbonio (carbonioWebUiPrimaryColor, réglée par lnhc-branding.sh).
+   - Mode clair : fond #F8F4F3, cartes blanches ; les bleus du thème Carbonio sont remplacés
+     par les rouges LNHC dans ses règles de style (en plus de carbonioWebUiPrimaryColor).
    - Mode sombre (DarkReader, intégré à Carbonio) : ses gris et ses bleus passent par des
      variables --darkreader-*-RRGGBB, redéfinies ici avec la palette bordeaux de la maquette.
    La feuille porte la classe « darkreader » pour que DarkReader ne la retraite pas. */
@@ -66,6 +66,62 @@
     if (!s) return apply();
     if (s.nextElementSibling) document.head.appendChild(s);
   }
+  // Mode clair : les bleus du thème Carbonio deviennent les rouges LNHC, directement dans
+  // ses règles de style. Utile tant que la couleur principale réglée par zmprov n'arrive pas
+  // au webmail (service /zx/login/v3/config en erreur). Le mode sombre a ses variables.
+  var LIGHT = {
+    "#2b73d2": "#C82323", "#225ca8": "#A81C1C", "#1e5092": "#9A1B1B", "#1e5093": "#9A1B1B",
+    "#216ba5": "#B01F1F", "#1d5d90": "#9A1B1B",
+    "#aac8ee": "#ECB4AF", "#aac7ee": "#ECB4AF", "#abc7ed": "#F6D5D1", "#abc6ed": "#F6D5D1",
+    "#96b8e8": "#EEBDB8", "#96b8e9": "#EEBDB8", "#bad9f1": "#F8DCD9", "#d5e3f6": "#F8DCD9"
+  };
+  var RGB = {};
+  Object.keys(LIGHT).forEach(function (h) {
+    var n = parseInt(h.slice(1), 16);
+    RGB["rgb(" + (n >> 16) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ")"] = LIGHT[h];
+  });
+  var COLOR = /rgba?\(\d+, \d+, \d+(, [\d.]+)?\)/g;
+  var done = typeof WeakSet === "function" ? new WeakSet() : null;
+  function recolor(style) {
+    for (var i = 0; i < style.length; i++) {
+      var p = style[i], v = style.getPropertyValue(p);
+      if (v.indexOf("rgb") === -1) continue;
+      var nv = v.replace(COLOR, function (c) {
+        if (c.indexOf("rgba") !== 0) return RGB[c] || c;
+        var base = c.replace(/^rgba/, "rgb").replace(/, [\d.]+\)$/, ")");
+        if (!RGB[base]) return c;
+        var n = parseInt(RGB[base].slice(1), 16), a = c.match(/, ([\d.]+)\)$/)[1];
+        return "rgba(" + (n >> 16) + ", " + ((n >> 8) & 255) + ", " + (n & 255) + ", " + a + ")";
+      });
+      if (nv !== v) style.setProperty(p, nv, style.getPropertyPriority(p));
+    }
+  }
+  function walk(rules) {
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i];
+      if (done && done.has(r)) continue;
+      var nested = r.cssRules && r.cssRules.length;
+      if (nested) walk(r.cssRules);
+      if (r.style) recolor(r.style);
+      if (done && !nested) done.add(r);
+    }
+  }
+  function lightRed() {
+    if (document.documentElement.getAttribute("data-darkreader-scheme") === "dark") return;
+    Array.prototype.forEach.call(document.styleSheets, function (sh) {
+      var owner = sh.ownerNode;
+      if (owner && /darkreader/.test(owner.className || "")) return;
+      var rules;
+      try { rules = sh.cssRules; } catch (e) { return; }
+      if (rules) walk(rules);
+    });
+  }
+
   apply();
-  new MutationObserver(keepLast).observe(document.head || document.documentElement, { childList: true });
+  lightRed();
+  new MutationObserver(function () { keepLast(); lightRed(); })
+    .observe(document.head || document.documentElement, { childList: true });
+  // Carbonio ajoute ses règles au fil de l'affichage, sans nouvelle balise : passage régulier
+  // (les règles déjà vues sont sautées).
+  setInterval(lightRed, 1000);
 })();
