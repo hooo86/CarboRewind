@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-15
+
+### Fixed
+
+- **Habillage du webmail Carbonio** : les icônes de la colonne d'applications, à gauche, étaient décalées et rognées, parce que l'espacement des cartes réduisait la colonne à 39 px pour des boutons de 36 px. La colonne passe à 59 px. Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.2.0] - 2026-12-15
 
 ### Added

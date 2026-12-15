@@ -46,7 +46,10 @@
     PANELS, '{box-sizing:border-box!important;border:5px solid var(--lnhc-page)!important;',
     'border-radius:21px!important;background-color:var(--lnhc-panel)!important;',
     'background-clip:padding-box!important;box-shadow:inset 0 0 0 1px var(--lnhc-line)!important;',
-    'overflow:hidden!important}'
+    'overflow:hidden!important}',
+    // Colonne d'applications : 49 px d'origine + 2 × 5 px d'espacement, sinon ses boutons
+    // de 36 px sont décalés et rognés.
+    '[data-testid="SideMenuContainer"]{width:59px!important;min-width:59px!important;flex-shrink:0!important}'
   ].join("");
 
   function apply() {
