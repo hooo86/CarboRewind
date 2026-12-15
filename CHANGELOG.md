@@ -7,8 +7,6 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [2.3.0] - 2026-12-15
 
-## [2.3.0] - 2026-12-15
-
 ### Added
 
 - **Tableau de bord → Services & file d'attente** (super-administrateurs). Une carte par serveur Carbonio :
