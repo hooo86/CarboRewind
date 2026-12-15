@@ -5,6 +5,24 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-15
+
+## [2.3.0] - 2026-12-15
+
+### Added
+
+- **Tableau de bord → Services & file d'attente** (super-administrateurs). Une carte par serveur Carbonio :
+  - en-tête : heure du relevé, file d'attente, nombre de services actifs ;
+  - services en liste sur deux colonnes, avec port et état ;
+  - pied : certificat TLS de Carbonio, avec le test à blanc et le renouvellement.
+
+  Sous les cartes, les messages bloqués de la file d'attente. La pastille de l'onglet compte les services arrêtés.
+
+### Changed
+
+- **Supervision** : les services Carbonio s'affichent dans la même carte en liste.
+- **Sécurité & Système** : la pastille ne compte plus les services arrêtés, qui ont désormais leur onglet.
+
 ## [2.2.9] - 2026-12-15
 
 ### Fixed

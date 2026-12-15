@@ -18,11 +18,15 @@ import type {
   Policy,
   Widget,
   WidgetType,
+  MonitoringOverview,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { AnalyticsPanel } from "../components/Analytics";
 import { Icon, type IconName } from "../components/Icon";
+import { CarbonioServicesCard } from "../components/CarbonioServices";
+import { CertificatePanel } from "../components/Certificate";
 import { JobTable } from "../components/JobTable";
+import { MailQueuePanel } from "../components/MailQueue";
 import { ServerCertificateCard } from "../components/ServerCertificateCard";
 import {
   BlockedIpsPanel,
@@ -456,6 +460,7 @@ export type DashTab =
   | "jobs"
   | "storage"
   | "security"
+  | "services"
   | "updates"
   | "analytics";
 export const WIDGET_TABS: DashTab[] = [
@@ -463,6 +468,7 @@ export const WIDGET_TABS: DashTab[] = [
   "jobs",
   "storage",
   "security",
+  "services",
   "updates",
   "analytics",
 ];
@@ -1296,6 +1302,46 @@ function CarbonioUpdates({ d }: { d: Dashboard }) {
   );
 }
 
+/** « Services & file d'attente » tab: each Carbonio server's services, then the queue. */
+function ServicesPanel() {
+  const { t } = useTranslation();
+  const [load, reload] = useLoad<MonitoringOverview>(
+    () => api.monitoring(),
+    [],
+    60000,
+  );
+  return (
+    <div className="dash-services">
+      <LoadView load={load} reload={reload}>
+        {(m) =>
+          (m.services ?? []).length === 0 ? (
+            <p className="muted">{t("monitoring.noServices")}</p>
+          ) : (
+            <>
+              {(m.services ?? []).map((v) => (
+                <CarbonioServicesCard
+                  key={v.agent}
+                  view={v}
+                  queueAlert={m.settings.mail_queue_alert}
+                  footer={
+                    <CertificatePanel
+                      compact
+                      view={v}
+                      agentId={v.agent_id ?? null}
+                      onChange={reload}
+                    />
+                  }
+                />
+              ))}
+            </>
+          )
+        }
+      </LoadView>
+      <MailQueuePanel />
+    </div>
+  );
+}
+
 export function DashboardPage() {
   const { t } = useTranslation();
   const { canManageSettings } = useAuth();
@@ -1372,10 +1418,8 @@ export function DashboardPage() {
     (n, s) => n + s.available,
     0,
   );
-  const securityIssues =
-    (d?.services_down?.length ?? 0) +
-    (d?.blacklisted?.length ?? 0) +
-    blockedNow.length;
+  const securityIssues = (d?.blacklisted?.length ?? 0) + blockedNow.length;
+  const servicesDown = d?.services_down?.length ?? 0;
   const storageIssues = d?.server_disk_alerts?.length ?? 0;
   const shown = editing ? layout : layout.filter((w) => widgetTab(w) === tab);
   const tabs: {
@@ -1405,6 +1449,21 @@ export function DashboardPage() {
           ? { text: t("dashboard.tabs.securityOk"), tone: "ok" }
           : undefined,
     },
+    ...(canManageSettings
+      ? [
+          {
+            id: "services" as const,
+            icon: "server" as const,
+            badge: servicesDown
+              ? { text: String(servicesDown), tone: "bad" }
+              : d?.mail_queue_total
+                ? { text: String(d.mail_queue_total), tone: "warn" }
+                : d
+                  ? { text: t("dashboard.tabs.securityOk"), tone: "ok" }
+                  : undefined,
+          },
+        ]
+      : []),
     {
       id: "updates",
       icon: "download",
@@ -1631,9 +1690,13 @@ export function DashboardPage() {
         ) : (
           <>
             {!editing && tab === "updates" && d && <CarbonioUpdates d={d} />}
+            {!editing && tab === "services" && canManageSettings && (
+              <ServicesPanel />
+            )}
             {shown.length === 0 &&
               tab !== "overview" &&
               tab !== "updates" &&
+              tab !== "services" &&
               !editing && <p className="muted">{t("widgets.emptyTab")}</p>}
             {layout.length === 0 && editing && (
               <p className="muted">{t("widgets.empty")}</p>

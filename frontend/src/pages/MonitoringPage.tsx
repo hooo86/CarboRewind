@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -19,6 +19,7 @@ import {
   useLoad,
 } from "../components/common";
 import { AutostartPanel } from "../components/Autostart";
+import { CarbonioServicesCard } from "../components/CarbonioServices";
 import { CertificatePanel } from "../components/Certificate";
 import { BlacklistPanel } from "../components/Blacklist";
 import { MailQueuePanel } from "../components/MailQueue";
@@ -496,116 +497,35 @@ export function MonitoringPage() {
                 </div>
               </section>
 
-              <section className="card stack">
-                <h2>{t("monitoring.services")}</h2>
-                {views.length === 0 ? (
+              {views.length === 0 ? (
+                <section className="card stack">
+                  <h2>{t("monitoring.services")}</h2>
                   <p className="muted">{t("monitoring.noServices")}</p>
-                ) : (
-                  views.map((v) => (
-                    <div key={v.agent} className="stack">
-                      <p className="muted">
-                        {t("monitoring.servicesOf", {
-                          agent: v.agent,
-                          date: formatDate(v.checked_at),
-                        })}
-                        {v.queue_total !== null && (
-                          <>
-                            {" — "}
-                            <span
-                              className={
-                                v.queue_total >= d.settings.mail_queue_alert &&
-                                d.settings.mail_queue_alert > 0
-                                  ? "bad-text"
-                                  : ""
-                              }
-                            >
-                              {t("monitoring.queue", {
-                                count: v.queue_total,
-                                detail: Object.entries(v.queue ?? {})
-                                  .map(([k, n]) => `${k} ${n}`)
-                                  .join(", "),
-                              })}
-                            </span>
-                          </>
-                        )}
-                      </p>
-                      {v.stale && (
-                        <p className="alert warn">
-                          {t("monitoring.servicesStale")}
-                        </p>
-                      )}
-                      <ul
-                        className="services"
-                        aria-label={t("monitoring.servicesOf", {
-                          agent: v.agent,
-                          date: "",
-                        })}
-                      >
-                        {v.services.map((svc) => (
-                          <li key={svc.name}>
-                            <span
-                              className={`badge ${svc.ok === false ? "bad" : svc.ok ? "ok" : "muted"}`}
-                              title={
-                                svc.ok === false && svc.since
-                                  ? t("monitoring.downSince", {
-                                      date: formatDate(svc.since),
-                                    })
-                                  : undefined
-                              }
-                            >
-                              {svc.source === "port"
-                                ? t("monitoring.port", {
-                                    name: svc.name.replace(/^port:/, ""),
-                                    port: svc.port,
-                                  })
-                                : svc.source === "mta" || svc.source === "guard"
-                                  ? t(
-                                      `monitoring.check.${svc.name.replace(/[:.]/g, "_")}`,
-                                      {
-                                        defaultValue: svc.name,
-                                      },
-                                    )
-                                  : svc.name}
-                              {" — "}
-                              {svc.source === "mta" || svc.source === "guard"
-                                ? svc.ok === false
-                                  ? t("monitoring.checkBad")
-                                  : svc.ok
-                                    ? t("monitoring.checkOk")
-                                    : t("monitoring.unknown")
-                                : svc.ok === false
-                                  ? t("monitoring.stopped")
-                                  : svc.ok
-                                    ? t("monitoring.running")
-                                    : t("monitoring.unknown")}
-                            </span>
-                            {svc.detail &&
-                              (svc.ok === false || svc.source === "guard") && (
-                                <span className="muted small">
-                                  {" "}
-                                  {svc.detail}
-                                </span>
-                              )}
-                          </li>
-                        ))}
-                      </ul>
-                      {v.errors.length > 0 && (
-                        <p className="muted small">{v.errors.join(" ; ")}</p>
-                      )}
-                      <CertificatePanel
-                        view={v}
-                        agentId={v.agent_id ?? null}
-                        onChange={reload}
-                      />
-                      <AutostartPanel
-                        view={v}
-                        agentId={v.agent_id ?? null}
-                        onChange={reload}
-                      />
-                    </div>
-                  ))
-                )}
-              </section>
+                </section>
+              ) : (
+                views.map((v) => (
+                  <Fragment key={v.agent}>
+                    <CarbonioServicesCard
+                      view={v}
+                      queueAlert={d.settings.mail_queue_alert}
+                    />
+                    {(v.certificate || v.autostart || v.mail_test) && (
+                      <section className="card stack">
+                        <CertificatePanel
+                          view={v}
+                          agentId={v.agent_id ?? null}
+                          onChange={reload}
+                        />
+                        <AutostartPanel
+                          view={v}
+                          agentId={v.agent_id ?? null}
+                          onChange={reload}
+                        />
+                      </section>
+                    )}
+                  </Fragment>
+                ))
+              )}
 
               <MailQueuePanel />
               <BlacklistPanel />

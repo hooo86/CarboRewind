@@ -836,6 +836,61 @@ describe("dashboard tabs, analytics and notification centre", () => {
     expect(window.location.search).toBe("?tab=analytics");
   });
 
+  it("lists the Carbonio services in two columns with the queue and the certificate", async () => {
+    const calls = open(user("super_admin"), {
+      "GET /api/monitoring/overview": {
+        settings: { mail_queue_alert: 200 },
+        services: [
+          {
+            agent: "mx1-mail",
+            agent_id: "a1",
+            checked_at: "2026-12-15T18:54:00Z",
+            stale: false,
+            services: [
+              { name: "mta:milter", ok: true, source: "mta" },
+              { name: "port:ldap", ok: true, source: "port", port: 389 },
+              { name: "amavis", ok: false, source: "carbonio" },
+            ],
+            down: ["amavis"],
+            queue: { deferred: 3, active: 0 },
+            queue_total: 3,
+            errors: [],
+            certificate: {
+              name: "mail.example.org",
+              alert_days: 21,
+              days_left: 19.4,
+              checked_at: "2026-12-15T18:20:00Z",
+              certificates: [],
+              renew_enabled: true,
+              renew_days: 30,
+            },
+          },
+        ],
+      },
+      "GET /api/monitoring/queue": [],
+      "POST /api/monitoring/cert-renew": { ok: true },
+    });
+    await goTab("Services & queue");
+    const card = await screen.findByRole("region", {
+      name: /^mx1-mail, report of/,
+    });
+    const row = (name: string) =>
+      within(card).getByText(name, { selector: ".svc-name" }).closest("li");
+    expect(row("Postfix: milter")).toHaveTextContent("OK");
+    expect(row("port ldap")).toHaveTextContent("389running");
+    expect(row("amavis")).toHaveTextContent("stopped");
+    expect(within(card).getByText("2 / 3 up")).toHaveClass("bad");
+    expect(within(card).getByText("3 messages")).toBeInTheDocument();
+    expect(within(card).getByText("Expires in 19 days.")).toHaveClass("warn");
+    fireEvent.click(within(card).getByRole("button", { name: "Renew now" }));
+    await waitFor(() =>
+      expect(
+        calls.some((c) => c.url.includes("/api/monitoring/cert-renew")),
+      ).toBe(true),
+    );
+    expect(window.location.search).toBe("?tab=services");
+  });
+
   it("badges the failures and moves a widget to another tab", async () => {
     let saved: unknown;
     open(user("super_admin"), {

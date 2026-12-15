@@ -309,30 +309,166 @@ describe("monitoring page", () => {
     expect(
       within(tiles).getByText("Carbonio services down"),
     ).toBeInTheDocument();
-    expect(screen.getByText("amavis — stopped")).toBeInTheDocument();
-    expect(
-      screen.getByText("port amavis (10024) — stopped"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("mta — running")).toBeInTheDocument();
-    expect(screen.getByText("stats — unknown")).toBeInTheDocument();
+    const list = screen.getByRole("region", { name: /^mail, report of/ });
+    const row = (name: string) =>
+      within(list).getByText(name, { selector: ".svc-name" }).closest("li");
+    expect(row("amavis")).toHaveTextContent("stopped");
+    expect(row("port amavis")).toHaveTextContent("10024stopped");
+    expect(row("mta")).toHaveTextContent("running");
+    expect(row("stats")).toHaveTextContent("unknown");
+    expect(within(list).getByText("2 / 6 up")).toHaveClass("bad");
     expect(
       screen.getByText(
         /Mail delivery is failing \(Postfix: antivirus circuit\)/,
       ),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Postfix: antivirus circuit — failing"),
-    ).toBeInTheDocument();
+    expect(row("Postfix: antivirus circuit")).toHaveTextContent("failing");
     expect(
       screen.getByText("status=deferred (mail transport unavailable)"),
     ).toBeInTheDocument();
-    expect(screen.getByText("master.cf guard — OK")).toBeInTheDocument();
+    expect(row("master.cf guard")).toHaveTextContent("OK");
     expect(
       screen.getByText("amavis: 3 · dpkg-divert: oui"),
     ).toBeInTheDocument();
+    expect(within(list).getByText("342 messages")).toBeInTheDocument();
+    expect(within(list).getByText(/^Mail queue:/)).toHaveClass("bad-text");
     expect(
-      screen.getByText("queue: 342 messages (deferred 340, active 2)"),
-    ).toHaveClass("bad-text");
+      within(list).getByText("(deferred 340, active 2)"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "Monitoring settings" }));
+    fireEvent.change(
+      await screen.findByLabelText(/Share of the files checked/),
+      {
+        target: { value: "25" },
+      },
+    );
+    fireEvent.change(screen.getByLabelText(/Account at risk without backup/), {
+      target: { value: "48" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+        ...overview.settings,
+        integrity_sample: 0.25,
+        stale_hours: 48,
+      }),
+    );
+  });
+
+  it("handles an empty install and errors", async () => {
+    open(user("super_admin"), {
+      "GET /api/monitoring/overview": {
+        ...overview,
+        storage: [],
+        replica: null,
+        integrity: { primary: null, replica: null },
+        jobs_failed_24h: {},
+        next_integrity_at: null,
+        metrics_token_configured: false,
+        agents: [
+          {
+            name: "mail",
+            version: null,
+            last_heartbeat_at: null,
+            cert_not_after: null,
+            mail_reported_at: null,
+          },
+        ],
+      },
+      "POST /api/monitoring/verify": { status: 500, body: { detail: "boom" } },
+    });
+    expect(await screen.findByText(/No space measurement/)).toBeInTheDocument();
+    expect(screen.getByText(/No copy 2 configured/)).toBeInTheDocument();
+    expect(screen.getByText("No scheduled check.")).toBeInTheDocument();
+    expect(screen.getByText(/metrics not exposed/)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Check copy 1 now (full)" }),
+    );
+    expect(await screen.findByText("Error: boom")).toBeInTheDocument();
+  });
+
+  it("is reserved to super administrators", async () => {
+    open(user("viewer"));
+    expect(
+      await screen.findByText("Super-administrators only."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the Carbonio services, the stuck queue and the alert settings", async () => {
+    const calls = open(user("super_admin"), {
+      "GET /api/monitoring/overview": {
+        ...overview,
+        services: [
+          {
+            agent: "mail",
+            checked_at: iso(now),
+            stale: false,
+            services: [
+              {
+                name: "amavis",
+                ok: false,
+                source: "carbonio",
+                since: iso(now - 600000),
+              },
+              { name: "port:amavis", ok: false, source: "port", port: 10024 },
+              { name: "mta", ok: true, source: "carbonio" },
+              { name: "stats", ok: null, source: "carbonio" },
+              {
+                name: "mta:antivirus",
+                ok: false,
+                source: "mta",
+                detail: "status=deferred (mail transport unavailable)",
+              },
+              {
+                name: "guard:master.cf",
+                ok: true,
+                source: "guard",
+                detail: "amavis: 3 · dpkg-divert: oui",
+              },
+            ],
+            down: ["amavis", "port:amavis", "mta:antivirus"],
+            queue: { deferred: 340, active: 2 },
+            queue_total: 342,
+            errors: [],
+          },
+        ],
+      },
+    });
+    expect(
+      await screen.findByText(
+        /Carbonio service\(s\) down: amavis, port:amavis/,
+      ),
+    ).toBeInTheDocument();
+    const tiles = screen.getByRole("region", { name: "Overall health" });
+    expect(
+      within(tiles).getByText("Carbonio services down"),
+    ).toBeInTheDocument();
+    const list = screen.getByRole("region", { name: /^mail, report of/ });
+    const row = (name: string) =>
+      within(list).getByText(name, { selector: ".svc-name" }).closest("li");
+    expect(row("amavis")).toHaveTextContent("stopped");
+    expect(row("port amavis")).toHaveTextContent("10024stopped");
+    expect(row("mta")).toHaveTextContent("running");
+    expect(row("stats")).toHaveTextContent("unknown");
+    expect(within(list).getByText("2 / 6 up")).toHaveClass("bad");
+    expect(
+      screen.getByText(
+        /Mail delivery is failing \(Postfix: antivirus circuit\)/,
+      ),
+    ).toBeInTheDocument();
+    expect(row("Postfix: antivirus circuit")).toHaveTextContent("failing");
+    expect(
+      screen.getByText("status=deferred (mail transport unavailable)"),
+    ).toBeInTheDocument();
+    expect(row("master.cf guard")).toHaveTextContent("OK");
+    expect(
+      screen.getByText("amavis: 3 · dpkg-divert: oui"),
+    ).toBeInTheDocument();
+    expect(within(list).getByText("342 messages")).toBeInTheDocument();
+    expect(within(list).getByText(/^Mail queue:/)).toHaveClass("bad-text");
+    expect(
+      within(list).getByText("(deferred 340, active 2)"),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "Monitoring settings" }));
     fireEvent.change(
       await screen.findByLabelText("Mail queue alert from (messages, 0 = off)"),

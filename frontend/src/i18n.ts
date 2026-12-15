@@ -2004,6 +2004,12 @@ export const resources = {
         },
         checkOk: "OK",
         checkBad: "en panne",
+        checkedAt: "Relevé du {{date}}",
+        noCheck: "Aucun relevé",
+        queueLabel: "File d'attente :",
+        queueCount_one: "{{count}} message",
+        queueCount_other: "{{count}} messages",
+        activeCount: "{{up}} / {{total}} actifs",
         cert: {
           title: "Certificat TLS",
           renew: "Renouveler maintenant",
@@ -2515,6 +2521,7 @@ export const resources = {
           security: "Sécurité & Système",
           updates: "Mise à jour Carbonio",
           analytics: "Analytique",
+          services: "Services & file d'attente",
           securityOk: "OK",
         },
         capacity: {
@@ -5162,6 +5169,12 @@ export const resources = {
         },
         checkOk: "OK",
         checkBad: "failing",
+        checkedAt: "Checked on {{date}}",
+        noCheck: "No check yet",
+        queueLabel: "Mail queue:",
+        queueCount_one: "{{count}} message",
+        queueCount_other: "{{count}} messages",
+        activeCount: "{{up}} / {{total}} up",
         cert: {
           title: "TLS certificate",
           renew: "Renew now",
@@ -5657,6 +5670,7 @@ export const resources = {
           security: "Security & System",
           updates: "Carbonio update",
           analytics: "Analytics",
+          services: "Services & queue",
           securityOk: "OK",
         },
         capacity: {

@@ -5051,3 +5051,174 @@ button.bell {
   width: auto;
   max-width: 220px;
 }
+
+/* Services Carbonio (dashboard « Services » tab, Supervision): one card per server,
+   the services as a two-column list, the queue in the header, the TLS certificate below. */
+.svc-card {
+  padding: 0;
+  overflow: hidden;
+}
+.svc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.svc-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.svc-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.svc-title h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.host-badge,
+.port-tag {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 1px 8px;
+  border-radius: var(--radius-sm);
+}
+.port-tag {
+  min-width: 60px;
+  text-align: center;
+}
+.svc-meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.svc-head > .pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.svc-alert {
+  margin: 12px 24px 0;
+}
+.svc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.svc-list > .svc-row:nth-child(odd) {
+  border-right: 1px solid var(--line-soft);
+}
+@media (max-width: 760px) {
+  .svc-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .svc-list > .svc-row:nth-child(odd) {
+    border-right: 0;
+  }
+}
+.svc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line-soft);
+}
+.svc-row:hover {
+  background: var(--surface-2);
+}
+.svc-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.svc-name {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.svc-detail {
+  flex-basis: 100%;
+  padding-left: 19px;
+}
+.svc-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.svc-right .pill {
+  min-width: 90px;
+}
+.svc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--muted);
+}
+.svc-dot.ok {
+  background: var(--pill-ok);
+}
+.svc-dot.bad {
+  background: var(--pill-bad);
+}
+.pill.muted {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.svc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 24px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+}
+.svc-foot-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.svc-foot-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13.5px;
+}
+.svc-foot-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.svc-foot .actions {
+  margin: 0;
+}
+.svc-foot > .full {
+  flex-basis: 100%;
+  margin: 0;
+}
+.dash-services {
+  display: grid;
+  gap: 16px;
+}
+.svc-foot > .full:empty {
+  display: none;
+}
