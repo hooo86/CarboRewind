@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.2.5] - 2026-12-15
+
+### Fixed
+
+- **Habillage du webmail Carbonio** : dans l'en-tête, le bouton « Nouveau » et la barre de recherche touchaient le bas de la carte, parce que l'espacement des cartes ne leur laissait que 50 px sur 60. L'en-tête passe à 70 px et la partie basse prend la place restante : la page tient toujours dans l'écran. Pour l'appliquer, relancer `install.sh` du dossier `lnhc-branding` sur chaque serveur Carbonio.
+
 ## [2.2.4] - 2026-12-15
 
 ### Fixed

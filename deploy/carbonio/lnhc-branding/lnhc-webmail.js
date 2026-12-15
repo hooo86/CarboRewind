@@ -52,6 +52,10 @@
     PANELS.split(",").map(function (p) { return p + "::after"; }).join(","),
     '{content:"";position:absolute;inset:0;border:1px solid var(--lnhc-line);border-radius:16px;',
     'pointer-events:none;z-index:10}',
+    // En-tête : 60 px d'origine + 2 × 5 px d'espacement, sinon « Nouveau » (48 px) et la
+    // recherche touchent le liseré. La partie basse prend la place restante.
+    '[data-testid="MainHeaderContainer"]{height:70px!important;min-height:70px!important;flex-shrink:0!important}',
+    '[data-testid="MainHeaderContainer"]+div{height:0!important;min-height:0!important;flex:1 1 auto!important}',
     // Colonne d'applications : 49 px d'origine + 2 × 5 px d'espacement, sinon ses boutons
     // de 36 px sont décalés et rognés.
     '[data-testid="SideMenuContainer"]{width:59px!important;min-width:59px!important;flex-shrink:0!important}',
