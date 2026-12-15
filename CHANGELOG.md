@@ -5,7 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
-## [1.9.1] - 2026-12-15
+## [1.9.2] - 2026-12-15
+
+### Fixed
+
+- **Comptes → Supprimer / Modifier** depuis une ligne de la liste : le formulaire s'ouvre dans une fenêtre par-dessus la page (Échap, ✕ ou un clic à côté pour la fermer). Il s'affichait en haut de la page, hors de vue quand la liste était défilée : le clic sur la corbeille semblait ne rien faire.
+- CHANGELOG : titre de la version 1.9.1 en double.
 
 ## [1.9.1] - 2026-12-15
 

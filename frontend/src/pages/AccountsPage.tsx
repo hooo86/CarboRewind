@@ -44,6 +44,7 @@ import {
   NewMailbox,
 } from "./MailboxesPage";
 import { IconButton } from "../components/IconButton";
+import { Modal } from "../components/Modal";
 import { assignNotice } from "./OrgUnitsPage";
 import { orderTree, orgOption } from "../utils/org";
 
@@ -1654,29 +1655,37 @@ export function AccountsPage() {
           </button>
         )}
       </div>
+      {/* Opened from a row: in a window, so it shows wherever the list is scrolled. */}
       {editing && (
-        <EditMailbox
-          key={editing}
-          accountId={editing}
-          onCancel={() => setEditing(null)}
-          onDone={(text) => {
-            setEditing(null);
-            setNotice({ kind: "ok", text });
-            reload();
-          }}
-        />
+        <Modal label={t("mailboxes.edit")} onClose={() => setEditing(null)}>
+          <EditMailbox
+            key={editing}
+            accountId={editing}
+            onCancel={() => setEditing(null)}
+            onDone={(text) => {
+              setEditing(null);
+              setNotice({ kind: "ok", text });
+              reload();
+            }}
+          />
+        </Modal>
       )}
       {deleting && (
-        <DeleteMailbox
-          key={deleting.id}
-          account={deleting}
-          onCancel={() => setDeleting(null)}
-          onDone={(text) => {
-            setDeleting(null);
-            setNotice({ kind: "ok", text });
-            reload();
-          }}
-        />
+        <Modal
+          label={t("mailboxes.deleteTitle", { email: deleting.email })}
+          onClose={() => setDeleting(null)}
+        >
+          <DeleteMailbox
+            key={deleting.id}
+            account={deleting}
+            onCancel={() => setDeleting(null)}
+            onDone={(text) => {
+              setDeleting(null);
+              setNotice({ kind: "ok", text });
+              reload();
+            }}
+          />
+        </Modal>
       )}
       {creatingMailbox && (
         <NewMailbox

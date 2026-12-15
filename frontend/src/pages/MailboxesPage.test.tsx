@@ -350,7 +350,9 @@ describe("mailboxes of an entity manager", () => {
       screen.getByRole("button", { name: "Edit mailbox ana@lnhc.dz" }),
     );
     expect(
-      await screen.findByRole("form", { name: "Edit mailbox ana@lnhc.dz" }),
+      within(await screen.findByRole("dialog")).getByRole("form", {
+        name: "Edit mailbox ana@lnhc.dz",
+      }),
     ).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Identity/ })).toHaveAttribute(
       "aria-selected",
@@ -372,6 +374,19 @@ describe("mailboxes of an entity manager", () => {
     expect(
       within(crumbs).getByRole("link", { name: "Administration" }),
     ).toHaveAttribute("href", "/");
+    // The forms of a row open in a window over the page: visible wherever the list is
+    // scrolled; Escape closes it.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Delete mailbox ana@lnhc.dz" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Delete mailbox ana@lnhc.dz",
+    });
+    expect(
+      within(dialog).getByRole("form", { name: "Delete mailbox ana@lnhc.dz" }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(
       screen.getByRole("button", { name: "Delete mailbox ana@lnhc.dz" }),
     );
