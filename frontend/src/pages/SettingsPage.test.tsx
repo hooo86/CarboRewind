@@ -380,6 +380,61 @@ describe("storage settings", () => {
     ).toBeInTheDocument();
   });
 
+  it("sets storage maintenance windows and a one-off pause", async () => {
+    const { calls } = open(
+      user("super_admin"),
+      {
+        "GET /api/settings/storage/maintenance": {
+          windows: [],
+          timezone: "UTC",
+          paused_until: null,
+          active_until: null,
+        },
+        "PUT /api/settings/storage/maintenance": (c: { body: unknown }) => ({
+          body: { ...(c.body as object), active_until: "2026-12-20T02:00:00Z" },
+        }),
+      },
+      "/settings?tab=storage",
+    );
+    const section = await screen.findByRole("region", {
+      name: "Storage maintenance",
+    });
+    expect(
+      within(section).getByText("No maintenance window."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(section).getByRole("button", { name: "Add a window" }),
+    );
+    const days = within(section).getByRole("group", {
+      name: "Days of window 1",
+    });
+    fireEvent.click(within(days).getByLabelText("Sat"));
+    fireEvent.change(within(section).getByLabelText("Start of window 1"), {
+      target: { value: "23:00" },
+    });
+    fireEvent.change(within(section).getByLabelText("End of window 1"), {
+      target: { value: "04:00" },
+    });
+    fireEvent.change(
+      within(section).getByLabelText("Also pause until (once)"),
+      { target: { value: "2026-12-21T08:00" } },
+    );
+    fireEvent.click(within(section).getByRole("button", { name: "Save" }));
+    expect(
+      await within(section).findByText("Maintenance windows saved."),
+    ).toBeInTheDocument();
+    const body = calls.find(
+      (c) => c.method === "PUT" && c.url.endsWith("/maintenance"),
+    )?.body as {
+      windows: unknown;
+      paused_until: string;
+    };
+    expect(body.windows).toEqual([
+      { days: [6, 5], start: "23:00", end: "04:00" },
+    ]);
+    expect(body.paused_until).toBe(new Date("2026-12-21T08:00").toISOString());
+  });
+
   it("warns before starting an empty repository on the local disk", async () => {
     const { calls } = open(user("super_admin"), {}, "/settings?tab=storage");
     await screen.findByDisplayValue("//nas1.lnhc.dz/backups");

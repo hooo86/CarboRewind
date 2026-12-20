@@ -14,14 +14,14 @@ import asyncio
 import re
 import uuid
 from dataclasses import asdict
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import select
 
-from .. import agent_tuning, audit, storage_settings
+from .. import agent_tuning, audit, maintenance, storage_settings
 from ..authz import Permission
 from ..config import Settings
 from ..db.models import (
@@ -481,6 +481,94 @@ def _share_section(
     plain = {k: v for k, v in section.items() if k != "password_enc"}
     before = {k: v for k, v in (current or {}).items() if k != "password_enc"}
     return section, bool(body.password) or plain != before
+
+
+class MaintenanceWindowIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    days: list[int] = Field(min_length=1, max_length=7)
+    start: str = Field(pattern=maintenance.HHMM.pattern)
+    end: str = Field(pattern=maintenance.HHMM.pattern)
+
+    @field_validator("days")
+    @classmethod
+    def _days(cls, value: list[int]) -> list[int]:
+        if any(d < 0 or d > 6 for d in value):
+            raise ValueError("days go from 0 (Monday) to 6 (Sunday)")
+        return sorted(set(value))
+
+
+class MaintenanceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    windows: list[MaintenanceWindowIn] = Field(
+        default_factory=list, max_length=maintenance.MAX_WINDOWS
+    )
+    timezone: str = Field(default="UTC", max_length=64)
+    paused_until: datetime | None = None
+
+    @field_validator("timezone")
+    @classmethod
+    def _zone(cls, value: str) -> str:
+        try:
+            zone(value)
+        except CronError as exc:
+            raise ValueError(str(exc)) from exc
+        return value
+
+    @field_validator("paused_until")
+    @classmethod
+    def _aware(cls, value: datetime | None) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            raise ValueError("give the time zone of the date")
+        return value
+
+
+class MaintenanceOut(BaseModel):
+    windows: list[MaintenanceWindowIn]
+    timezone: str
+    paused_until: datetime | None
+    # When the maintenance in progress ends; None outside a window.
+    active_until: datetime | None
+
+
+def _maintenance_out(cfg: maintenance.MaintenanceConfig) -> MaintenanceOut:
+    return MaintenanceOut(
+        windows=[MaintenanceWindowIn(**w.to_json()) for w in cfg.windows],
+        timezone=cfg.timezone,
+        paused_until=cfg.paused_until,
+        active_until=cfg.active_until(datetime.now(UTC)),
+    )
+
+
+@router.get("/storage/maintenance", response_model=MaintenanceOut)
+async def get_maintenance(principal: Admin, db: DbSession) -> MaintenanceOut:
+    return _maintenance_out(await maintenance.load(db))
+
+
+@router.put("/storage/maintenance", response_model=MaintenanceOut)
+async def put_maintenance(
+    body: MaintenanceIn, principal: Admin, db: DbSession, request: Request
+) -> MaintenanceOut:
+    """Weekly windows (and a one-off pause) without any job on the repository."""
+    now = datetime.now(UTC)
+    paused = body.paused_until if body.paused_until and body.paused_until > now else None
+    cfg = maintenance.MaintenanceConfig(
+        windows=[maintenance.Window(tuple(w.days), w.start, w.end) for w in body.windows],
+        timezone=body.timezone,
+        paused_until=paused.astimezone(UTC) if paused else None,
+    )
+    await maintenance.save(db, cfg)
+    await audit.record(
+        db,
+        action="settings.storage_maintenance",
+        outcome=Outcome.SUCCESS,
+        actor_id=str(principal.user.id),
+        actor_name=principal.user.username,
+        source_ip=client_ip(request),
+        details=cfg.to_json(),
+    )
+    return _maintenance_out(cfg)
 
 
 @router.get("/storage", response_model=StorageSettingsOut)

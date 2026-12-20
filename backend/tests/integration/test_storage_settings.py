@@ -210,6 +210,45 @@ def test_replication_jobs(api: TestClient, engine: Engine, migrated: str) -> Non
     assert run_tick(migrated, late + timedelta(hours=2), retention=False).replicate_job is None
 
 
+def test_storage_maintenance_holds_repository_jobs(api: TestClient, engine: Engine) -> None:
+    h = login(api, engine)
+    agent = enroll(api, h)
+    assert api.get("/api/settings/storage/maintenance", headers=h).json() == {
+        "windows": [],
+        "timezone": "UTC",
+        "paused_until": None,
+        "active_until": None,
+    }
+    bad = {"windows": [{"days": [7], "start": "01:00", "end": "02:00"}]}
+    assert api.put("/api/settings/storage/maintenance", json=bad, headers=h).status_code == 422
+    bad = {"windows": [{"days": [1], "start": "1h", "end": "02:00"}]}
+    assert api.put("/api/settings/storage/maintenance", json=bad, headers=h).status_code == 422
+    with Session(engine) as s, s.begin():
+        s.add(Job(kind=JobKind.BACKUP, status=JobStatus.QUEUED, priority=1))
+    # A one-off pause of an hour: the backup waits.
+    until = datetime.now(UTC) + timedelta(hours=1)
+    body = {
+        "windows": [{"days": [6, 0, 6], "start": "01:30", "end": "03:00"}],
+        "timezone": "Africa/Algiers",
+        "paused_until": until.isoformat(),
+    }
+    out = api.put("/api/settings/storage/maintenance", json=body, headers=h).json()
+    assert out["windows"] == [{"days": [0, 6], "start": "01:30", "end": "03:00"}]
+    assert out["active_until"] is not None
+    assert api.get("/api/dashboard", headers=h).json()["maintenance_until"] is not None
+    assert agent.post("/jobs/claim").status_code == 204
+    # Maintenance over: the backup is handed out.
+    body["paused_until"] = None
+    body["windows"] = []
+    out = api.put("/api/settings/storage/maintenance", json=body, headers=h).json()
+    assert out["active_until"] is None and out["paused_until"] is None
+    assert agent.post("/jobs/claim").json()["kind"] == "backup"
+    with Session(engine) as s:
+        assert s.scalar(
+            select(AuditEvent).where(AuditEvent.action == "settings.storage_maintenance")
+        )
+
+
 def test_manual_backups(api: TestClient, engine: Engine) -> None:
     h = login(api, engine)
     agent = enroll(api, h)

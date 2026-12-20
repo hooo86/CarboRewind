@@ -282,6 +282,8 @@ export interface Dashboard {
   archived_bytes?: number;
   archived_removed_bytes?: number;
   services_down?: string[];
+  /** Storage maintenance in progress: when it ends (jobs on the repository wait). */
+  maintenance_until?: string | null;
   blacklisted?: string[];
   carbonio_update?: CarbonioUpdate | null;
   carbonio_servers?: CarbonioServer[];
@@ -708,6 +710,20 @@ export interface ShareInput {
   password?: string | null;
   domain: string;
   seal: boolean;
+}
+
+export interface MaintenanceWindow {
+  /** 0 = Monday … 6 = Sunday. */
+  days: number[];
+  start: string;
+  end: string;
+}
+
+export interface StorageMaintenance {
+  windows: MaintenanceWindow[];
+  timezone: string;
+  paused_until: string | null;
+  active_until?: string | null;
 }
 
 export interface StorageSettings {

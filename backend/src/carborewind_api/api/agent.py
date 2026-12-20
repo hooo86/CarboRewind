@@ -20,7 +20,7 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import and_, delete, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert
 
 from .. import (
@@ -31,6 +31,7 @@ from .. import (
     blocklist,
     mail_queue,
     mail_traffic,
+    maintenance,
     monitoring,
     restore_test,
     server_backup,
@@ -959,10 +960,17 @@ async def claim(agent: CurrentAgent, db: DbSession, settings: AppSettings) -> Cl
         if agent.role == standby.STANDBY
         else Job.kind != JobKind.STANDBY_SYNC
     )
+    # Storage maintenance: jobs that use the repository wait for the end of the window.
+    held = (
+        Job.kind.not_in(maintenance.HELD)
+        if await maintenance.active_until(db, now) is not None
+        else true()
+    )
     job = await db.scalar(
         select(Job)
         .where(
             for_role,
+            held,
             or_(
                 Job.status == JobStatus.QUEUED,
                 and_(Job.status == JobStatus.RUNNING, Job.lease_expires_at < now),

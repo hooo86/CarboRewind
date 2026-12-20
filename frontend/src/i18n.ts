@@ -2283,6 +2283,33 @@ export const resources = {
         ips: "Adresses IP",
         last: "Dernier",
       },
+      maintenance: {
+        title: "Maintenance du stockage",
+        help: "Pendant ces plages, aucun job ne touche au dépôt : sauvegardes, restaurations, purge, copie 2, serveur de secours, archivage, sauvegarde du serveur. Ceux qui tombent dedans attendent la fin de la plage, puis démarrent ; rien n'échoue. Les jobs déjà en cours ne sont pas arrêtés : faites commencer la plage avant les sauvegardes. Les migrations IMAP continuent.",
+        timezone: "Fuseau horaire des plages",
+        none: "Aucune plage de maintenance.",
+        days: "Jours",
+        daysOf: "Jours de la plage {{n}}",
+        start: "Début",
+        startOf: "Début de la plage {{n}}",
+        end: "Fin",
+        endOf: "Fin de la plage {{n}}",
+        remove: "Retirer",
+        midnight:
+          "Une fin avant le début passe minuit : samedi 23:00 → 04:00 se termine le dimanche à 04:00.",
+        add: "Ajouter une plage",
+        pauseUntil: "Suspendre aussi jusqu'au (une seule fois)",
+        endPause: "Lever la suspension",
+        pauseHelp:
+          "Pour une maintenance qui ne se répète pas (mise à jour du NAS, remplacement de disque).",
+        save: "Enregistrer",
+        saved: "Plages de maintenance enregistrées.",
+        noDay: "Cochez au moins un jour pour chaque plage.",
+        activeUntil:
+          "Maintenance en cours jusqu'au {{date}} : les jobs sur le dépôt attendent.",
+        banner:
+          "Maintenance du stockage jusqu'au {{date}} : les sauvegardes, restaurations et la copie 2 attendent la fin de la plage.",
+      },
       storage: {
         title: "Stockage des sauvegardes",
         copy1: "Copie 1 — dépôt de sauvegarde",
@@ -5433,6 +5460,33 @@ export const resources = {
         count: "Spam",
         ips: "IP addresses",
         last: "Last",
+      },
+      maintenance: {
+        title: "Storage maintenance",
+        help: "During these windows no job touches the repository: backups, restores, purge, copy 2, standby server, archiving, server backup. Those due meanwhile wait for the end of the window, then start; nothing fails. Jobs already running are not stopped: start the window before the backups. IMAP migrations go on.",
+        timezone: "Time zone of the windows",
+        none: "No maintenance window.",
+        days: "Days",
+        daysOf: "Days of window {{n}}",
+        start: "Start",
+        startOf: "Start of window {{n}}",
+        end: "End",
+        endOf: "End of window {{n}}",
+        remove: "Remove",
+        midnight:
+          "An end before the start crosses midnight: Saturday 23:00 → 04:00 ends on Sunday at 04:00.",
+        add: "Add a window",
+        pauseUntil: "Also pause until (once)",
+        endPause: "Lift the pause",
+        pauseHelp:
+          "For a maintenance that does not repeat (NAS update, disk replacement).",
+        save: "Save",
+        saved: "Maintenance windows saved.",
+        noDay: "Tick at least one day for each window.",
+        activeUntil:
+          "Maintenance in progress until {{date}}: jobs on the repository wait.",
+        banner:
+          "Storage maintenance until {{date}}: backups, restores and copy 2 wait for the end of the window.",
       },
       storage: {
         title: "Backup storage",

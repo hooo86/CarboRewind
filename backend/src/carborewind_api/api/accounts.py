@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import Select, and_, func, select
 
-from .. import agent_update, blacklist, monitoring, version_info
+from .. import agent_update, blacklist, maintenance, monitoring, version_info
 from ..authz import Permission
 from ..db.models import (
     Account,
@@ -94,6 +94,8 @@ class Dashboard(BaseModel):
     archived_removed_bytes: int = 0
     # Carbonio services down and size of the mail queue (global readers only).
     services_down: list[str] = Field(default_factory=list)
+    # Storage maintenance in progress: when it ends (jobs on the repository wait).
+    maintenance_until: datetime | None = None
     mail_queue_total: int | None = None
     # Public addresses found in a blacklist (global readers only): "ip (zone)".
     blacklisted: list[str] = Field(default_factory=list)
@@ -395,6 +397,7 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
         password_alert_days=cfg.password_alert_days,
         password_filter=monitoring.password_filter(cfg.password_alert_days, now),
         services_down=services_down,
+        maintenance_until=await maintenance.active_until(db, datetime.now(UTC)),
         blacklisted=listed,
         carbonio_update=carbonio_update,
         carbonio_servers=sorted(

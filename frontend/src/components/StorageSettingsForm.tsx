@@ -11,6 +11,7 @@ import type {
 } from "../api/types";
 import { formatBytes, formatDate } from "../utils/format";
 import { LoadView, StatusBadge, errorMessage, useLoad } from "./common";
+import { StorageMaintenanceSection } from "./StorageMaintenance";
 
 type ShareForm = ShareInput & { password: string };
 
@@ -406,6 +407,7 @@ export function StorageSettingsSection() {
           );
         }}
       </LoadView>
+      <StorageMaintenanceSection />
     </section>
   );
 }

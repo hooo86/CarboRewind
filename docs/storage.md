@@ -111,3 +111,26 @@ Carbonio :
 ```bash
 findmnt /var/lib/carborewind/nas
 ```
+
+## Plages de maintenance du stockage
+
+**Paramètres → Stockage → Maintenance du stockage** permet de déclarer quand le NAS est indisponible ou
+occupé : vérification RAID, récupération d'espace, mise à jour du micrologiciel.
+
+Pendant une plage, aucun job qui lit ou écrit le dépôt n'est confié à un agent :
+- sauvegardes et restaurations ;
+- purge, vérification, copie 2 ;
+- serveur de secours, archivage, sauvegarde du serveur CarboRewind.
+
+Ce qui devient dû pendant la plage (une politique à 02:00, une sauvegarde manuelle) reste en file et
+démarre à la fin. Rien n'échoue, rien n'est perdu. Les migrations IMAP continuent : elles n'utilisent
+pas le dépôt.
+
+- **Plages hebdomadaires** : des jours, une heure de début et de fin, dans le fuseau choisi. Une fin
+  avant le début passe minuit (samedi 23:00 → 04:00 se termine le dimanche à 04:00).
+- **Suspension ponctuelle** : « Suspendre aussi jusqu'au » couvre une maintenance qui ne se répète pas.
+- Le tableau de bord affiche un bandeau tant qu'une maintenance est en cours.
+
+Les jobs déjà en cours au début de la plage ne sont pas arrêtés : l'agent attend le partage jusqu'à
+30 minutes (voir plus haut). Faites donc commencer la plage **avant** l'heure des sauvegardes, ou
+placez les sauvegardes après la plage.

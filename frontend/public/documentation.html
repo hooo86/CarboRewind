@@ -685,6 +685,27 @@ la politique depuis <strong>Politiques</strong> une fois le partage revenu. Pour
 Carbonio :</p>
 <pre><code class="language-bash">findmnt /var/lib/carborewind/nas
 </code></pre>
+<h3 id="storage--plages-de-maintenance-du-stockage">Plages de maintenance du stockage</h3>
+<p><strong>Paramètres → Stockage → Maintenance du stockage</strong> permet de déclarer quand le NAS est indisponible ou
+occupé : vérification RAID, récupération d&#39;espace, mise à jour du micrologiciel.</p>
+<p>Pendant une plage, aucun job qui lit ou écrit le dépôt n&#39;est confié à un agent :</p>
+<ul>
+<li>sauvegardes et restaurations ;</li>
+<li>purge, vérification, copie 2 ;</li>
+<li>serveur de secours, archivage, sauvegarde du serveur CarboRewind.</li>
+</ul>
+<p>Ce qui devient dû pendant la plage (une politique à 02:00, une sauvegarde manuelle) reste en file et
+démarre à la fin. Rien n&#39;échoue, rien n&#39;est perdu. Les migrations IMAP continuent : elles n&#39;utilisent
+pas le dépôt.</p>
+<ul>
+<li><strong>Plages hebdomadaires</strong> : des jours, une heure de début et de fin, dans le fuseau choisi. Une fin
+avant le début passe minuit (samedi 23:00 → 04:00 se termine le dimanche à 04:00).</li>
+<li><strong>Suspension ponctuelle</strong> : « Suspendre aussi jusqu&#39;au » couvre une maintenance qui ne se répète pas.</li>
+<li>Le tableau de bord affiche un bandeau tant qu&#39;une maintenance est en cours.</li>
+</ul>
+<p>Les jobs déjà en cours au début de la plage ne sont pas arrêtés : l&#39;agent attend le partage jusqu&#39;à
+30 minutes (voir plus haut). Faites donc commencer la plage <strong>avant</strong> l&#39;heure des sauvegardes, ou
+placez les sauvegardes après la plage.</p>
 </article>
 <article class="doc-page" id="page-repository">
 <h2 id="repository">Dépôt de sauvegarde / Backup repository</h2>

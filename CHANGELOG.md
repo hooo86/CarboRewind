@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-20
+
+### Added
+
+- **Paramètres → Stockage → Maintenance du stockage** : des plages hebdomadaires (jours, début, fin, fuseau) et une suspension ponctuelle.
+  - Pendant une plage, aucun job ne touche au dépôt : sauvegardes, restaurations, purge, copie 2, secours, archivage, sauvegarde du serveur.
+  - Ce qui devient dû pendant la plage attend la fin puis démarre ; rien n'échoue. Les migrations IMAP continuent.
+  - Le tableau de bord affiche un bandeau tant que la maintenance dure.
+
 ## [2.3.2] - 2026-12-20
 
 ### Fixed

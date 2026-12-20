@@ -108,6 +108,7 @@ import type {
   StartResult,
   StorageSettings,
   StorageSettingsInput,
+  StorageMaintenance,
   TotpSetup,
   TwoFactorPolicy,
   User,
@@ -918,6 +919,14 @@ export const api = {
     request<StorageSettings>("GET", "/api/settings/storage"),
   saveStorageSettings: (body: StorageSettingsInput) =>
     request<StorageSettings>("PUT", "/api/settings/storage", body),
+  storageMaintenance: () =>
+    request<StorageMaintenance>("GET", "/api/settings/storage/maintenance"),
+  saveStorageMaintenance: (body: StorageMaintenance) =>
+    request<StorageMaintenance>("PUT", "/api/settings/storage/maintenance", {
+      windows: body.windows,
+      timezone: body.timezone,
+      paused_until: body.paused_until,
+    }),
   replicateNow: () =>
     request<{ job_id: string }>("POST", "/api/settings/storage/replicate"),
   backupAll: (backupType: BackupType, domainId?: string) =>

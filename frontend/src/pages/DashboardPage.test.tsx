@@ -836,6 +836,20 @@ describe("dashboard tabs, analytics and notification centre", () => {
     expect(window.location.search).toBe("?tab=analytics");
   });
 
+  it("tells when a storage maintenance holds the backups", async () => {
+    open(user("super_admin"), {
+      "GET /api/dashboard": {
+        ...dashboard,
+        maintenance_until: "2026-12-20T02:00:00Z",
+      },
+    });
+    const banner = await screen.findByText(/Storage maintenance until/);
+    expect(banner).toHaveTextContent(/backups, restores and copy 2 wait/);
+    expect(
+      within(banner).getByRole("link", { name: "Storage maintenance" }),
+    ).toHaveAttribute("href", "/settings?tab=storage");
+  });
+
   it("lists the Carbonio services in two columns with the queue and the certificate", async () => {
     const calls = open(user("super_admin"), {
       "GET /api/monitoring/overview": {

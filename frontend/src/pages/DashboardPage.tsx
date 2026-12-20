@@ -1517,6 +1517,16 @@ export function DashboardPage() {
           </span>
         )}
       </div>
+      {stats.state === "ready" && stats.data.maintenance_until && (
+        <p role="status" className="alert warn">
+          {t("maintenance.banner", {
+            date: formatDate(stats.data.maintenance_until),
+          })}{" "}
+          {canManageSettings && (
+            <Link to="/settings?tab=storage">{t("maintenance.title")}</Link>
+          )}
+        </p>
+      )}
       {stats.state === "ready" &&
         (stats.data.services_down?.length ?? 0) > 0 && (
           <p role="alert" className="alert error">
