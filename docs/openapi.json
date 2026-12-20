@@ -3855,6 +3855,18 @@
             "title": "Mailboxes Nearly Full",
             "type": "integer"
           },
+          "maintenance_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenance Until"
+          },
           "never_backed_up": {
             "title": "Never Backed Up",
             "type": "integer"
@@ -6442,6 +6454,117 @@
         "title": "MailboxRestoreIn",
         "type": "object"
       },
+      "MaintenanceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "timezone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "title": "Timezone",
+            "type": "string"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/MaintenanceWindowIn"
+            },
+            "maxItems": 20,
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "title": "MaintenanceIn",
+        "type": "object"
+      },
+      "MaintenanceOut": {
+        "properties": {
+          "active_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Until"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/MaintenanceWindowIn"
+            },
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "windows",
+          "timezone",
+          "paused_until",
+          "active_until"
+        ],
+        "title": "MaintenanceOut",
+        "type": "object"
+      },
+      "MaintenanceWindowIn": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "end": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "start",
+          "end"
+        ],
+        "title": "MaintenanceWindowIn",
+        "type": "object"
+      },
       "MatchRequest": {
         "additionalProperties": false,
         "properties": {
@@ -6824,6 +6947,56 @@
           "copied"
         ],
         "title": "MigrationResultIn",
+        "type": "object"
+      },
+      "MoveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "mailbox_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Mailbox Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mailbox_ids",
+          "batch_id"
+        ],
+        "title": "MoveRequest",
+        "type": "object"
+      },
+      "MoveResult": {
+        "properties": {
+          "moved": {
+            "title": "Moved",
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "moved",
+          "skipped"
+        ],
+        "title": "MoveResult",
         "type": "object"
       },
       "NotificationOut": {
@@ -14328,6 +14501,36 @@
             ],
             "title": "Schedule"
           },
+          "target_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "target_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "global",
+                  "domain",
+                  "account",
+                  "accounts",
+                  "list"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Type"
+          },
           "timezone": {
             "anyOf": [
               {
@@ -14769,7 +14972,7 @@
   "info": {
     "description": "Hot, point-in-time backup and restore for Carbonio mail servers.",
     "title": "CarboRewind API",
-    "version": "1.4.0"
+    "version": "2.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -21674,6 +21877,48 @@
         ]
       }
     },
+    "/api/migrations/mailboxes/move": {
+      "post": {
+        "description": "Move mailboxes to another batch. A copy in progress is skipped, so is a pair (source,\ndestination) that the batch already holds. From a batch on another source server, the\nincremental state is reset: the next copy starts from scratch (no duplicates: the copy\nskips the messages already in the destination by Message-ID).",
+        "operationId": "move_mailboxes_api_migrations_mailboxes_move_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Mailboxes",
+        "tags": [
+          "migrations"
+        ]
+      }
+    },
     "/api/migrations/mailboxes/{mailbox_id}": {
       "delete": {
         "operationId": "delete_mailbox_api_migrations_mailboxes__mailbox_id__delete",
@@ -22346,7 +22591,7 @@
     },
     "/api/monitoring/server-certificate": {
       "get": {
-        "description": "The certificate the proxy serves now, and the Let's Encrypt renewals (Cloudflare).",
+        "description": "The certificate the proxy serves now, the Let's Encrypt renewals (Cloudflare), and\nthe certificate of Carbonio on each agent (``carbonio``, ``carbonio_severity``).",
         "operationId": "server_certificate_api_monitoring_server_certificate_get",
         "responses": {
           "200": {
@@ -23770,6 +24015,67 @@
           }
         },
         "summary": "Put Storage Settings",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/storage/maintenance": {
+      "get": {
+        "operationId": "get_maintenance_api_settings_storage_maintenance_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Maintenance",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Weekly windows (and a one-off pause) without any job on the repository.",
+        "operationId": "put_maintenance_api_settings_storage_maintenance_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenanceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Maintenance",
         "tags": [
           "settings"
         ]
