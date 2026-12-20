@@ -668,6 +668,23 @@ données sont illisibles.</li>
 <li>Le partage doit gérer le renommage atomique (SMB 2/3 : oui) ; les verrous restent locaux au serveur
 Carbonio (un seul agent par dépôt).</li>
 </ul>
+<h3 id="storage--quand-le-nas-ne-repond-plus">Quand le NAS ne répond plus</h3>
+<p>Le partage peut disparaître quelques minutes : redémarrage du NAS, coupure réseau, ou récupération
+d&#39;espace sur un volume thin (état « Reclaiming » sur un QNAP).</p>
+<p>L&#39;agent vérifie que le dépôt est bien là avant chaque sauvegarde, restauration ou purge. Si le point
+de montage est vide ou ne répond pas :</p>
+<ol>
+<li>Il attend jusqu&#39;à <strong>30 minutes</strong>, en revérifiant toutes les 15 secondes. Il n&#39;écrit rien pendant ce
+temps : une écriture irait sur le disque local du serveur Carbonio, sous le point de montage vide.</li>
+<li>Si le dépôt revient, la sauvegarde continue normalement.</li>
+<li>Sinon, le job échoue avec « backup repository … not reachable (NAS share not mounted?) ». Les jobs
+suivants échouent tout de suite, sans attendre de nouveau 30 minutes chacun, jusqu&#39;au retour du dépôt.</li>
+</ol>
+<p>Les boîtes en échec sont sauvegardées au passage suivant de la politique. Pour ne pas attendre, relancez
+la politique depuis <strong>Politiques</strong> une fois le partage revenu. Pour vérifier le montage sur le serveur
+Carbonio :</p>
+<pre><code class="language-bash">findmnt /var/lib/carborewind/nas
+</code></pre>
 </article>
 <article class="doc-page" id="page-repository">
 <h2 id="repository">Dépôt de sauvegarde / Backup repository</h2>

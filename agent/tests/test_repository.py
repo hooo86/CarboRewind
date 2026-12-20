@@ -10,6 +10,7 @@ from carborewind_agent.repository import (
     IntegrityError,
     Repository,
     RepositoryError,
+    UnreachableError,
     decode_key,
     encode_key,
     generate_key,
@@ -319,3 +320,46 @@ def test_directory_syncs_are_batched(tmp_path: Path, monkeypatch: pytest.MonkeyP
     repo.put(b"one more")
     repo.put_manifest("acc", "snap", {"items": {}})
     assert len(synced) >= 2  # the blob's directory first, then the manifest's
+
+
+def _unmount(root: Path) -> list[tuple[Path, Path]]:
+    """Move the repository's files away: the mount point is left empty."""
+    moved = []
+    for entry in list(root.iterdir()):
+        target = root.parent / f"away-{entry.name}"
+        entry.rename(target)
+        moved.append((target, entry))
+    return moved
+
+
+def test_lock_waits_for_an_unmounted_repository(repo: Repository) -> None:
+    moved = _unmount(repo.root)
+    repo.unreachable_poll = 0.01
+    repo.unreachable_wait = 5
+
+    def remount() -> None:
+        for target, entry in moved:
+            target.rename(entry)
+
+    timer = threading.Timer(0.1, remount)
+    timer.start()
+    with repo.lock():
+        assert repo.reachable()
+    timer.join()
+
+
+def test_lock_gives_up_without_writing_to_the_mount_point(repo: Repository) -> None:
+    moved = _unmount(repo.root)
+    repo.unreachable_poll = 0.01
+    repo.unreachable_wait = 0.05
+    with pytest.raises(UnreachableError, match="not reachable for 0 min"), repo.lock():
+        pass
+    assert list(repo.root.iterdir()) == []  # nothing written under the empty mount point
+    # The next job fails at once instead of waiting again.
+    repo.unreachable_wait = 60
+    with pytest.raises(UnreachableError, match="NAS share not mounted"), repo.lock():
+        pass
+    for target, entry in moved:
+        target.rename(entry)
+    with repo.lock():
+        pass

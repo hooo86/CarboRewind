@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-20
+
+### Fixed
+
+- **Sauvegardes quand le NAS disparaît un moment** : l'agent attend désormais jusqu'à 30 minutes que le dépôt revienne, au lieu de faire échouer d'un coup toutes les boîtes. C'était le cas le 20/12 : le QNAP récupérait de l'espace (« Reclaiming ») et 947 boîtes ont échoué avec `FileNotFoundError`. L'agent n'écrit rien sous un point de montage vide. Le message d'erreur donne maintenant le chemin manquant.
+
 ## [2.3.0] - 2026-12-15
 
 ### Added

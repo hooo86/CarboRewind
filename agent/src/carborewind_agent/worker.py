@@ -523,7 +523,9 @@ class Worker:
             stop_beat.set()
             log.exception("job crashed", extra={"job": job_id})
             self._api.heartbeat(job_id, latest["checkpoint"])
-            self._api.fail(job_id, repr(exc), retryable=True)
+            # An OSError's repr drops the file name: say which path is missing.
+            error = f"{type(exc).__name__}: {exc}" if isinstance(exc, OSError) else repr(exc)
+            self._api.fail(job_id, error, retryable=True)
         finally:
             with self._running_lock:
                 self._running.pop(job_id, None)

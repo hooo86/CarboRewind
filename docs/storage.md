@@ -89,3 +89,25 @@ Revenir au disque local : `sudo carborewind-agent storage local /var/lib/carbore
   données sont illisibles.
 - Le partage doit gérer le renommage atomique (SMB 2/3 : oui) ; les verrous restent locaux au serveur
   Carbonio (un seul agent par dépôt).
+
+## Quand le NAS ne répond plus
+
+Le partage peut disparaître quelques minutes : redémarrage du NAS, coupure réseau, ou récupération
+d'espace sur un volume thin (état « Reclaiming » sur un QNAP).
+
+L'agent vérifie que le dépôt est bien là avant chaque sauvegarde, restauration ou purge. Si le point
+de montage est vide ou ne répond pas :
+
+1. Il attend jusqu'à **30 minutes**, en revérifiant toutes les 15 secondes. Il n'écrit rien pendant ce
+   temps : une écriture irait sur le disque local du serveur Carbonio, sous le point de montage vide.
+2. Si le dépôt revient, la sauvegarde continue normalement.
+3. Sinon, le job échoue avec « backup repository … not reachable (NAS share not mounted?) ». Les jobs
+   suivants échouent tout de suite, sans attendre de nouveau 30 minutes chacun, jusqu'au retour du dépôt.
+
+Les boîtes en échec sont sauvegardées au passage suivant de la politique. Pour ne pas attendre, relancez
+la politique depuis **Politiques** une fois le partage revenu. Pour vérifier le montage sur le serveur
+Carbonio :
+
+```bash
+findmnt /var/lib/carborewind/nas
+```

@@ -22,11 +22,13 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import json
+import logging
 import os
 import random
 import re
 import tempfile
 import threading
+import time
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -36,6 +38,8 @@ from typing import Any
 
 from .crypto import IntegrityError, Keys, generate_key, unwrap_master, wrap_master
 
+log = logging.getLogger(__name__)
+
 FORMAT_VERSION = 1
 _BLOB_ID = re.compile(r"^[0-9a-f]{64}$")
 _SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -43,6 +47,10 @@ _SAFE_SEGMENT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 class RepositoryError(Exception):
     """Invalid repository layout, version or arguments."""
+
+
+class UnreachableError(RepositoryError):
+    """The repository's directory is empty or gone: the NAS share is not mounted."""
 
 
 class SpaceError(RepositoryError):
@@ -117,6 +125,9 @@ class Repository:
         self._keys = keys
         self._pending_dirs: set[Path] = set()
         self._pending_lock = threading.Lock()
+        # Set once a wait for the repository timed out: the next jobs fail at once instead
+        # of waiting again, one after the other, until it is back.
+        self._gave_up = False
 
     def sync(self) -> None:
         """Make the blobs written since the last call durable (directory entries)."""
@@ -168,14 +179,57 @@ class Repository:
 
     # ------------------------------------------------------------------ locking
 
+    # How long a job waits for an unreachable repository (NAS rebooting, share dropped
+    # while the NAS reclaims space…) before failing, and how often it looks again.
+    unreachable_wait = 1800.0
+    unreachable_poll = 15.0
+
+    def reachable(self) -> bool:
+        """The repository is there: its files, not an empty mount point left behind."""
+        try:
+            return (self.root / "config.json").is_file() and (self.root / "locks").is_dir()
+        except OSError:  # stale NFS/SMB handle
+            return False
+
+    def wait_reachable(self) -> None:
+        """Wait for the repository to come back, up to ``unreachable_wait`` seconds.
+
+        Never writes meanwhile: a write would land on the local disk under the mount point.
+        """
+        if self.reachable():
+            self._gave_up = False
+            return
+        if self._gave_up:
+            raise UnreachableError(
+                f"backup repository {self.root} not reachable (NAS share not mounted?)"
+            )
+        log.warning("backup repository %s not reachable, waiting for it", self.root)
+        deadline = time.monotonic() + self.unreachable_wait
+        while time.monotonic() < deadline:
+            time.sleep(self.unreachable_poll)
+            if self.reachable():
+                log.info("backup repository %s is back", self.root)
+                return
+        self._gave_up = True
+        raise UnreachableError(
+            f"backup repository {self.root} not reachable for "
+            f"{round(self.unreachable_wait / 60)} min (NAS share not mounted?)"
+        )
+
     @contextlib.contextmanager
     def lock(self, exclusive: bool = False) -> Iterator[None]:
         """Advisory lock: many backups/restores in parallel, purge alone.
 
         Uses ``flock``; on NFS this requires NFSv4 (or v3 with lockd), see the admin guide.
+        Waits first for the repository if its share is gone (see :meth:`wait_reachable`).
         """
+        self.wait_reachable()
         path = self.root / "locks" / "repo.lock"
-        with open(path, "a+b") as fh:
+        try:
+            fh = open(path, "a+b")  # noqa: SIM115 (closed below)
+        except OSError as exc:
+            raise UnreachableError(f"backup repository {self.root}: {exc}") from exc
+        with fh:
             fcntl.flock(fh.fileno(), fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
             try:
                 yield
