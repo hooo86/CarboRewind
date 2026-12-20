@@ -772,6 +772,24 @@ au coffre, HSM ou KMS.</li>
 <li>Testez la restauration de la clé au moins une fois par an (procédure du PRA, #20).</li>
 <li>Après une rotation, mettez à jour <strong>les deux</strong> copies et détruisez les anciennes.</li>
 </ol>
+<h3 id="repository--repartir-d-39-un-depot-neuf">Repartir d&#39;un dépôt neuf</h3>
+<p>Si le dépôt est perdu ou endommagé (par exemple <code>config.json</code> ou <code>keys/master.json</code> supprimés), et
+que les anciennes sauvegardes ne sont plus nécessaires, on peut repartir de zéro. Sur le serveur
+Carbonio, en root :</p>
+<pre><code class="language-bash">systemctl stop carborewind-agent
+sudo -u carborewind mv /var/lib/carborewind/nas/repository /var/lib/carborewind/nas/repository-old
+carborewind-agent repo init
+systemctl start carborewind-agent
+</code></pre>
+<ul>
+<li>Le premier passage de chaque politique fait une sauvegarde <strong>complète</strong> : l&#39;agent (2.3.2 et plus)
+constate que l&#39;instantané précédent n&#39;existe plus et ne tente pas d&#39;incrémentale.</li>
+<li>La copie 02 reprend la nouvelle clé au passage suivant de la réplication, et les anciens fichiers y
+sont supprimés.</li>
+<li>Les anciens points de restauration restent affichés jusqu&#39;à leur expiration, mais ne sont plus
+restaurables.</li>
+<li>Supprimez <code>repository-old</code> depuis l&#39;interface du NAS : c&#39;est plus rapide qu&#39;à travers le partage.</li>
+</ul>
 <h3 id="repository--rgpd-effacement">RGPD : effacement</h3>
 <p>Les blobs étant dédupliqués, supprimer les données d&#39;une personne consiste à :</p>
 <ol>

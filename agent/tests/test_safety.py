@@ -163,6 +163,23 @@ def test_replica_stops_before_filling_copy02(tmp_path: Path) -> None:
     assert result.copied == 0 and "copy 02 is full" in result.errors[0]
 
 
+def test_replica_takes_the_key_of_a_new_repository(tmp_path: Path) -> None:
+    kek = generate_key()
+    old = Repository.init(tmp_path / "repo", kek)
+    copy = tmp_path / "copy"
+    replicate(old.root, copy, require_mount=False)
+    # The repository is started again: same file sizes, another key.
+    for entry in old.root.iterdir():
+        entry.rename(tmp_path / f"old-{entry.name}")
+    new = Repository.init(old.root, kek)
+    new.put(b"after")
+    replicate(new.root, copy, require_mount=False)
+    assert (copy / "keys" / "master.json").read_bytes() == (
+        new.root / "keys" / "master.json"
+    ).read_bytes()
+    assert Repository.open(copy, kek).repo_id == new.repo_id
+
+
 def test_no_guard_without_configuration(tmp_path: Path) -> None:
     w, repo = make(tmp_path, Api(), FakeCarbonio())
     assert w.space_floor(repo.root) == 0

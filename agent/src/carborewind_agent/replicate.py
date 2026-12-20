@@ -24,6 +24,7 @@ from .storage import NETWORK_FS, mount_info
 
 MIRRORED = ("blobs", "manifests", "archives", "server")  # deletions are mirrored only below these
 SKIPPED = ("locks",)
+IDENTITY = ("config.json", "keys/master.json")
 
 
 class ReplicaError(Exception):
@@ -97,7 +98,11 @@ def replicate(
     order = sorted(wanted, key=lambda rel: (rel == "config.json", rel))
     for rel in order:
         size = wanted[rel]
-        if present.get(rel) == size:
+        # The repository's identity and key are small: compared by content, so a new
+        # repository (same sizes) never leaves the copy with the old key.
+        if present.get(rel) == size and (
+            rel not in IDENTITY or (source / rel).read_bytes() == (target / rel).read_bytes()
+        ):
             continue
         if min_free_bytes:
             st = os.statvfs(target)

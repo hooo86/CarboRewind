@@ -32,7 +32,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 
 from .carbonio import MUST_RESYNC, CarbonioClient, FolderInfo, SoapFaultError
-from .repository import Repository
+from .repository import Repository, RepositoryError
 from .throttle import Throttle
 
 log = logging.getLogger(__name__)
@@ -184,8 +184,14 @@ class AccountBackup:
             base = _Base()
             token: str | None = None
             backup_type = "full"
+            manifest = None
             if previous is not None:
-                manifest = self._repo.get_manifest(account_id, previous[0])
+                try:
+                    manifest = self._repo.get_manifest(account_id, previous[0])
+                except RepositoryError as exc:
+                    # The previous snapshot is gone (new repository): start a full one.
+                    log.warning("%s: %s, full backup instead", account_name, exc)
+            if previous is not None and manifest is not None:
                 base = _Base(
                     {int(k): ItemEntry.from_json(v) for k, v in manifest["items"].items()},
                     list(manifest.get("folders", [])),

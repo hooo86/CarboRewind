@@ -115,6 +115,16 @@ def test_incremental_patches_previous_manifest(
     assert s1[str(ids[0])]["meta_blob"] != s2[str(ids[0])]["meta_blob"]
 
 
+def test_missing_previous_snapshot_falls_back_to_full(
+    client: CarbonioClient, repo: Repository, alice: Mailbox
+) -> None:
+    """A new repository: the server still names a snapshot the agent no longer has."""
+    engine = AccountBackup(client, repo)
+    result = engine.run(alice.id, alice.name, "s9", 9, previous=("s8", "123"))
+    assert result.backup_type == "full"
+    assert result.item_count == len(alice.items)
+
+
 def test_incremental_without_changes(
     client: CarbonioClient, repo: Repository, alice: Mailbox
 ) -> None:

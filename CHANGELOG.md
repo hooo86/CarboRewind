@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.3.2] - 2026-12-20
+
+### Fixed
+
+- **Dépôt neuf** :
+  - si l'instantané précédent d'une boîte n'existe plus, l'agent fait une sauvegarde complète au lieu d'échouer ;
+  - la copie 02 reprend la clé et l'identité d'un dépôt recréé, même quand les fichiers ont la même taille.
+
+  Procédure dans `docs/repository.md` (« Repartir d'un dépôt neuf »).
+
 ## [2.3.1] - 2026-12-20
 
 ### Fixed

@@ -74,6 +74,27 @@ risque de perte de données.
 3. Testez la restauration de la clé au moins une fois par an (procédure du PRA, #20).
 4. Après une rotation, mettez à jour **les deux** copies et détruisez les anciennes.
 
+## Repartir d'un dépôt neuf
+
+Si le dépôt est perdu ou endommagé (par exemple `config.json` ou `keys/master.json` supprimés), et
+que les anciennes sauvegardes ne sont plus nécessaires, on peut repartir de zéro. Sur le serveur
+Carbonio, en root :
+
+```bash
+systemctl stop carborewind-agent
+sudo -u carborewind mv /var/lib/carborewind/nas/repository /var/lib/carborewind/nas/repository-old
+carborewind-agent repo init
+systemctl start carborewind-agent
+```
+
+- Le premier passage de chaque politique fait une sauvegarde **complète** : l'agent (2.3.2 et plus)
+  constate que l'instantané précédent n'existe plus et ne tente pas d'incrémentale.
+- La copie 02 reprend la nouvelle clé au passage suivant de la réplication, et les anciens fichiers y
+  sont supprimés.
+- Les anciens points de restauration restent affichés jusqu'à leur expiration, mais ne sont plus
+  restaurables.
+- Supprimez `repository-old` depuis l'interface du NAS : c'est plus rapide qu'à travers le partage.
+
 ## RGPD : effacement
 
 Les blobs étant dédupliqués, supprimer les données d'une personne consiste à :
