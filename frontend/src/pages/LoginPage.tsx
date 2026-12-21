@@ -93,6 +93,7 @@ export function LoginPage() {
               <input
                 name="username"
                 autoComplete="username"
+                placeholder={t("login.usernameHint")}
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}

@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 
+import { DirectorySettingsSection } from "../components/DirectorySettings";
 import { AgentSettingsForm } from "../components/AgentSettingsForm";
 import { RestoreTestSettingsTab } from "../components/RestoreTests";
 import { ServerBackupTab } from "../components/ServerBackup";
@@ -655,7 +656,12 @@ export function SettingsPage() {
       {tab === "storage" && <StorageSettingsSection />}
       {tab === "monitoring" && <MonitoringSettingsTab />}
 
-      {tab === "security" && <PolicyCard />}
+      {tab === "security" && (
+        <>
+          <PolicyCard />
+          <DirectorySettingsSection />
+        </>
+      )}
 
       {tab === "restoreTest" && <RestoreTestSettingsTab />}
       {tab === "serverBackup" && <ServerBackupTab />}

@@ -1671,6 +1671,7 @@ export const resources = {
       login: {
         title: "Connexion",
         username: "Identifiant",
+        usernameHint: "identifiant, e-mail ou compte AD",
         password: "Mot de passe",
         submit: "Se connecter",
         submitting: "Connexion…",
@@ -1891,6 +1892,70 @@ export const resources = {
           failed: "échec",
         },
       },
+      directory: {
+        title: "Annuaire Active Directory",
+        help: "Connexion avec un compte Active Directory (ou un autre annuaire LDAP) : par identifiant AD (sAMAccountName, DOMAINE\\nom), nom principal (UPN) ou adresse e-mail. Un utilisateur local lié à un compte AD accepte ses deux mots de passe.",
+        enabled: "Activer la connexion par l'annuaire",
+        kind: "Type d'annuaire",
+        kinds: { ad: "Active Directory", carbonio: "LDAP Carbonio" },
+        url: "Adresse du serveur",
+        startTls: "StartTLS (ldap://)",
+        bindDn: "Compte de service (DN)",
+        bindPassword: "Mot de passe du compte de service",
+        passwordKept: "enregistré (laisser vide pour le garder)",
+        base: "Base de recherche des utilisateurs",
+        group: "Groupe autorisé (DN, facultatif)",
+        filter: "Filtre de recherche (facultatif)",
+        filterHelp:
+          "Vide : filtre par défaut (comptes actifs, sAMAccountName, UPN ou e-mail). {username} est remplacé par l'identifiant saisi, échappé. Le groupe inclut les groupes imbriqués.",
+        ca: "Certificat de l'autorité (PEM, facultatif)",
+        caHelp:
+          "Le certificat du serveur est toujours vérifié : collez ici le certificat de l'autorité interne s'il n'est pas reconnu par le système.",
+        environment:
+          "Un annuaire LDAP est aussi défini par les variables d'environnement : il est utilisé quand celui-ci est désactivé.",
+        save: "Enregistrer l'annuaire",
+        saved: "Annuaire enregistré.",
+        testLogin: "Compte à rechercher (facultatif)",
+        test: "Tester",
+        testHelp:
+          "Teste la configuration enregistrée : connexion du compte de service et, si un compte est indiqué, sa recherche.",
+        testOk: "Connexion au serveur réussie.",
+        testFound: "Trouvé : {{login}} ({{upn}}) — {{dn}}",
+        testFailed: "Échec : {{error}}",
+        section: "Active Directory",
+        notLinked: "Aucun compte Active Directory lié.",
+        linkedTo: "Lié au compte AD {{login}} ({{upn}}).",
+        bothPasswords:
+          "Connexion avec le mot de passe local ou le mot de passe AD, par identifiant, e-mail, identifiant AD ou UPN.",
+        onlyAd:
+          "Connexion avec le mot de passe AD uniquement : ajoutez un mot de passe local pour accepter les deux.",
+        unlink: "Délier",
+        confirmUnlink:
+          "Délier {{user}} de son compte AD ? Seul le mot de passe local sera accepté.",
+        unlinked: "Compte AD délié.",
+        search: "Rechercher dans l'annuaire",
+        searchPlaceholder: "identifiant, UPN, e-mail ou nom",
+        searchButton: "Rechercher",
+        noResult: "Aucun compte trouvé.",
+        login: "Identifiant AD",
+        upn: "UPN / e-mail",
+        linkedUser: "Lié à",
+        link: "Lier",
+        relink: "Lier à la place",
+        linked: "Lié au compte AD {{login}}.",
+        mergeHere: "Fusionner ici",
+        mergeUser: "Fusionner un utilisateur de l'annuaire",
+        chooseUser: "— choisir —",
+        merge: "Fusionner",
+        confirmMerge:
+          "Fusionner {{source}} dans {{user}} ? {{user}} reprend son compte AD et ses rôles, puis {{source}} est supprimé.",
+        merged: "{{source}} fusionné.",
+        mergeHelp:
+          "Fusionner : l'utilisateur créé à la première connexion AD disparaît, l'utilisateur local garde son mot de passe et accepte aussi celui de l'annuaire.",
+        addLocalHelp:
+          "Un mot de passe local ajouté ici s'utilise en plus du mot de passe AD.",
+        addLocalPassword: "Ajouter un mot de passe local",
+      },
       users: {
         title: "Comptes d'accès",
         intro:
@@ -1902,7 +1967,12 @@ export const resources = {
         email: "E-mail",
         password: "Mot de passe",
         source: "Type",
-        sources: { local: "local", ldap: "annuaire (LDAP)", oidc: "OIDC" },
+        sources: {
+          local: "local",
+          ldap: "annuaire (LDAP/AD)",
+          oidc: "OIDC",
+          linked: "local + AD",
+        },
         localHelp:
           "Compte propre à CarboRewind (12 caractères minimum pour le mot de passe).",
         ldapHelp:
@@ -4871,6 +4941,7 @@ export const resources = {
       login: {
         title: "Sign in",
         username: "Username",
+        usernameHint: "username, e-mail or AD account",
         password: "Password",
         submit: "Sign in",
         submitting: "Signing in…",
@@ -5086,6 +5157,69 @@ export const resources = {
           failed: "failed",
         },
       },
+      directory: {
+        title: "Active Directory",
+        help: "Sign in with an Active Directory account (or another LDAP directory): by AD login (sAMAccountName, DOMAIN\\name), principal name (UPN) or e-mail address. A local user linked to an AD account accepts both passwords.",
+        enabled: "Enable directory sign-in",
+        kind: "Directory type",
+        kinds: { ad: "Active Directory", carbonio: "Carbonio LDAP" },
+        url: "Server address",
+        startTls: "StartTLS (ldap://)",
+        bindDn: "Service account (DN)",
+        bindPassword: "Service account password",
+        passwordKept: "saved (leave empty to keep it)",
+        base: "User search base",
+        group: "Allowed group (DN, optional)",
+        filter: "Search filter (optional)",
+        filterHelp:
+          "Empty: default filter (enabled accounts, sAMAccountName, UPN or e-mail). {username} is replaced by the escaped login. The group includes nested groups.",
+        ca: "Certificate authority (PEM, optional)",
+        caHelp:
+          "The server certificate is always verified: paste the internal CA certificate here if the system does not know it.",
+        environment:
+          "An LDAP directory is also set by environment variables: it is used when this one is disabled.",
+        save: "Save directory",
+        saved: "Directory saved.",
+        testLogin: "Account to look up (optional)",
+        test: "Test",
+        testHelp:
+          "Tests the saved settings: service account bind and, if an account is given, its lookup.",
+        testOk: "Connected to the server.",
+        testFound: "Found: {{login}} ({{upn}}) — {{dn}}",
+        testFailed: "Failed: {{error}}",
+        section: "Active Directory",
+        notLinked: "No Active Directory account linked.",
+        linkedTo: "Linked to AD account {{login}} ({{upn}}).",
+        bothPasswords:
+          "Signs in with the local password or the AD password, by username, e-mail, AD login or UPN.",
+        onlyAd: "AD password only: add a local password to accept both.",
+        unlink: "Unlink",
+        confirmUnlink:
+          "Unlink {{user}} from its AD account? Only the local password will be accepted.",
+        unlinked: "AD account unlinked.",
+        search: "Search the directory",
+        searchPlaceholder: "login, UPN, e-mail or name",
+        searchButton: "Search",
+        noResult: "No account found.",
+        login: "AD login",
+        upn: "UPN / e-mail",
+        linkedUser: "Linked to",
+        link: "Link",
+        relink: "Link instead",
+        linked: "Linked to AD account {{login}}.",
+        mergeHere: "Merge here",
+        mergeUser: "Merge a directory user",
+        chooseUser: "— choose —",
+        merge: "Merge",
+        confirmMerge:
+          "Merge {{source}} into {{user}}? {{user}} takes its AD account and roles, then {{source}} is deleted.",
+        merged: "{{source}} merged.",
+        mergeHelp:
+          "Merge: the user created at the first AD sign-in goes away; the local user keeps its password and also accepts the directory one.",
+        addLocalHelp:
+          "A local password added here works alongside the AD password.",
+        addLocalPassword: "Add a local password",
+      },
       users: {
         title: "Access accounts",
         intro:
@@ -5097,7 +5231,12 @@ export const resources = {
         email: "E-mail",
         password: "Password",
         source: "Type",
-        sources: { local: "local", ldap: "directory (LDAP)", oidc: "OIDC" },
+        sources: {
+          local: "local",
+          ldap: "directory (LDAP/AD)",
+          oidc: "OIDC",
+          linked: "local + AD",
+        },
         localHelp:
           "Account of CarboRewind itself (password: 12 characters minimum).",
         ldapHelp:

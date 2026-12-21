@@ -22,6 +22,9 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import select
 
 from .. import agent_tuning, audit, maintenance, storage_settings
+from ..auth import directory
+from ..auth.directory import DirectoryConfig
+from ..auth.ldap import AD_USER_FILTER, DirectoryError, LdapConfigError
 from ..authz import Permission
 from ..config import Settings
 from ..db.models import (
@@ -993,3 +996,181 @@ async def telegram_chats(
                     id=str(chat["id"]), title=title or str(chat["id"]), type=chat.get("type", "")
                 )
     return list(chats.values())
+
+
+# ------------------------------------------------------------------ directory (Active Directory)
+
+LDAP_URL = re.compile(r"^ldaps?://[A-Za-z0-9.-]+(:\d{1,5})?/?$", re.IGNORECASE)
+
+
+class DirectoryIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    kind: Literal["ad", "carbonio"] = "ad"
+    url: str = Field(default="", max_length=300)
+    start_tls: bool = False
+    ca_pem: str = Field(default="", max_length=20000)
+    bind_dn: str = Field(default="", max_length=1024)
+    # None: keep the stored password; "": remove it.
+    bind_password: str | None = Field(default=None, max_length=1024, repr=False)
+    user_base: str = Field(default="", max_length=1024)
+    user_filter: str = Field(default="", max_length=2000)
+    group_dn: str = Field(default="", max_length=1024)
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, value: str) -> str:
+        value = value.strip()
+        if value and not LDAP_URL.fullmatch(value):
+            raise ValueError("ldaps://server[:port] or ldap://server[:port] with StartTLS")
+        return value
+
+    @field_validator("user_filter")
+    @classmethod
+    def _filter(cls, value: str) -> str:
+        value = value.strip()
+        if value and ("{username}" not in value or value.count("(") != value.count(")")):
+            raise ValueError("an LDAP filter in parentheses containing {username}")
+        return value
+
+    @field_validator("ca_pem")
+    @classmethod
+    def _pem(cls, value: str) -> str:
+        value = value.strip()
+        if value and "-----BEGIN CERTIFICATE-----" not in value:
+            raise ValueError("a PEM certificate (-----BEGIN CERTIFICATE-----)")
+        return value
+
+
+class DirectoryOut(BaseModel):
+    enabled: bool
+    kind: Literal["ad", "carbonio"]
+    url: str
+    start_tls: bool
+    ca_pem: str
+    bind_dn: str
+    bind_password_set: bool
+    user_base: str
+    user_filter: str
+    group_dn: str
+    default_filter: str
+    # LDAP set by environment variables (used when this one is off).
+    environment_ldap: bool
+
+
+class DirectoryTestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    login: str = Field(default="", max_length=320, description="Optional account to look up")
+
+
+class DirectoryTestOut(BaseModel):
+    ok: bool
+    error: str | None = None
+    found: dict[str, str | None] | None = None
+
+
+def _directory_out(cfg: DirectoryConfig, settings: Settings) -> DirectoryOut:
+    return DirectoryOut(
+        enabled=cfg.enabled,
+        kind=cfg.kind,
+        url=cfg.url,
+        start_tls=cfg.start_tls,
+        ca_pem=cfg.ca_pem,
+        bind_dn=cfg.bind_dn,
+        bind_password_set=bool(cfg.bind_password_enc),
+        user_base=cfg.user_base,
+        user_filter=cfg.user_filter,
+        group_dn=cfg.group_dn,
+        default_filter=AD_USER_FILTER if cfg.kind == "ad" else settings.ldap_user_filter,
+        environment_ldap=settings.ldap_enabled,
+    )
+
+
+@router.get("/directory", response_model=DirectoryOut)
+async def get_directory(principal: Admin, db: DbSession, settings: AppSettings) -> DirectoryOut:
+    return _directory_out(await directory.load(db), settings)
+
+
+@router.put("/directory", response_model=DirectoryOut)
+async def put_directory(
+    body: DirectoryIn, principal: Admin, db: DbSession, settings: AppSettings, request: Request
+) -> DirectoryOut:
+    current = await directory.load(db)
+    password_enc = current.bind_password_enc
+    if body.bind_password == "":
+        password_enc = None
+    elif body.bind_password is not None:
+        try:
+            password_enc = encrypt(settings, body.bind_password)
+        except SecretKeyError as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    data = body.model_dump(exclude={"bind_password"})
+    cfg = DirectoryConfig(**data, bind_password_enc=password_enc)
+    if cfg.enabled:
+        if not cfg.url or not cfg.user_base:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "the directory address and search base are required",
+            )
+        if cfg.url.lower().startswith("ldap://") and not cfg.start_tls:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "ldap:// requires StartTLS (or use ldaps://)"
+            )
+    await directory.save(db, cfg)
+    await audit.record(
+        db,
+        action="settings.directory",
+        outcome=Outcome.SUCCESS,
+        actor_id=str(principal.user.id),
+        actor_name=principal.user.username,
+        source_ip=client_ip(request),
+        details={
+            **{k: v for k, v in data.items() if k != "ca_pem"},
+            "ca_pem": bool(cfg.ca_pem),
+            "password_changed": body.bind_password is not None,
+        },
+    )
+    return _directory_out(cfg, settings)
+
+
+@router.post("/directory/test", response_model=DirectoryTestOut)
+async def test_directory(
+    body: DirectoryTestIn,
+    principal: Admin,
+    db: DbSession,
+    settings: AppSettings,
+    request: Request,
+) -> DirectoryTestOut:
+    """Connect with the service account (saved settings) and, if given, look an account up."""
+    cfg = await directory.load(db)
+    found = None
+    try:
+        auth = directory.build(cfg, settings, getattr(request.app.state, "ldap_factory", None))
+        if body.login.strip():
+            identity = await asyncio.to_thread(auth.find, body.login)
+            if identity is None:
+                raise DirectoryError(f"{body.login.strip()}: not found (or not allowed)")
+            found = {
+                "dn": identity.dn,
+                "login": identity.login,
+                "upn": identity.upn,
+                "email": identity.email,
+                "display_name": identity.display_name,
+            }
+        else:
+            await asyncio.to_thread(auth.check)
+        result = DirectoryTestOut(ok=True, found=found)
+    except (DirectoryError, LdapConfigError, SecretKeyError) as exc:
+        result = DirectoryTestOut(ok=False, error=str(exc)[:500])
+    await audit.record(
+        db,
+        action="settings.directory_test",
+        outcome=Outcome.SUCCESS if result.ok else Outcome.FAILURE,
+        actor_id=str(principal.user.id),
+        actor_name=principal.user.username,
+        source_ip=client_ip(request),
+        details={"login": body.login.strip() or None, "error": result.error},
+    )
+    return result

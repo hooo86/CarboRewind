@@ -219,6 +219,11 @@ class User(Base):
     # SHA-256 of the unused one-time recovery codes.
     recovery_codes: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Directory account (Active Directory or LDAP) linked to this user: a local user with a
+    # link logs in with either password; an LDAP user gets it at its first login.
+    ldap_dn: Mapped[str | None] = mapped_column(String(1024), unique=True)
+    ldap_login: Mapped[str | None] = mapped_column(String(255))  # sAMAccountName / uid
+    ldap_upn: Mapped[str | None] = mapped_column(String(320))  # userPrincipalName
     # Personal dashboard layout (widgets, their order, size and options); NULL = default.
     dashboard: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created_at()

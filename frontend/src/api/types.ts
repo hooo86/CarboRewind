@@ -41,6 +41,10 @@ export interface User {
   totp_enabled?: boolean;
   failed_logins?: number;
   created_at?: string | null;
+  /** Linked directory (Active Directory) account: either password is accepted. */
+  ldap_dn?: string | null;
+  ldap_login?: string | null;
+  ldap_upn?: string | null;
   /** /api/auth/me only. */
   totp_enrollment_required?: boolean;
   recovery_codes_left?: number;
@@ -1953,3 +1957,50 @@ export type MailboxUpdate = Partial<
     | "hide_in_gal"
   >
 > & { hide_in_gal?: boolean | null };
+
+export type DirectoryKind = "ad" | "carbonio";
+
+export interface DirectorySettings {
+  enabled: boolean;
+  kind: DirectoryKind;
+  url: string;
+  start_tls: boolean;
+  ca_pem: string;
+  bind_dn: string;
+  bind_password_set: boolean;
+  user_base: string;
+  user_filter: string;
+  group_dn: string;
+  default_filter: string;
+  environment_ldap: boolean;
+}
+
+export interface DirectorySettingsIn {
+  enabled: boolean;
+  kind: DirectoryKind;
+  url: string;
+  start_tls: boolean;
+  ca_pem: string;
+  bind_dn: string;
+  /** Omitted: keep the stored password. */
+  bind_password?: string;
+  user_base: string;
+  user_filter: string;
+  group_dn: string;
+}
+
+export interface DirectoryEntry {
+  dn: string;
+  login: string | null;
+  upn: string | null;
+  email: string | null;
+  display_name: string | null;
+  linked_user: string | null;
+  linked_user_id: string | null;
+}
+
+export interface DirectoryTest {
+  ok: boolean;
+  error: string | null;
+  found: Record<string, string | null> | null;
+}

@@ -368,6 +368,138 @@ describe("access accounts", () => {
     });
   });
 
+  it("links an AD account, merges a directory user, sets the directory", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const kbel: User = {
+      id: "u4",
+      username: "kbel",
+      display_name: "Karim Bel",
+      email: "k.bel@corp.test",
+      auth_source: "ldap",
+      roles: [],
+      ldap_dn: "cn=Karim Bel,dc=corp",
+      ldap_login: "kbel",
+      ldap_upn: "kbel@corp.test",
+    };
+    const linkedAna: User = {
+      ...ana,
+      locked_until: null,
+      ldap_dn: "cn=Hocine Seriak,dc=corp",
+      ldap_login: "hseriak",
+      ldap_upn: "hseriak@corp.test",
+    };
+    const calls = fakeApi({
+      ...basics,
+      "GET /api/auth/me": user("super_admin"),
+      "GET /api/users": page([user("super_admin"), ana, kbel]),
+      "GET /api/users/directory/search": [
+        {
+          dn: "cn=Hocine Seriak,dc=corp",
+          login: "hseriak",
+          upn: "hseriak@corp.test",
+          email: "h.seriak@corp.test",
+          display_name: "Hocine Seriak",
+          linked_user: null,
+          linked_user_id: null,
+        },
+        {
+          dn: "cn=Karim Bel,dc=corp",
+          login: "kbel",
+          upn: "kbel@corp.test",
+          email: null,
+          display_name: "Karim Bel",
+          linked_user: "kbel",
+          linked_user_id: "u4",
+        },
+      ],
+      "POST /api/users/u2/directory": { body: linkedAna },
+      "POST /api/users/u2/merge": { body: linkedAna },
+      "DELETE /api/users/u2/directory": { body: ana },
+      "GET /api/settings/security": { require_2fa: "none" },
+      "GET /api/settings/directory": {
+        enabled: false,
+        kind: "ad",
+        url: "",
+        start_tls: false,
+        ca_pem: "",
+        bind_dn: "",
+        bind_password_set: false,
+        user_base: "",
+        user_filter: "",
+        group_dn: "",
+        default_filter: "(sAMAccountName={username})",
+        environment_ldap: false,
+      },
+      "PUT /api/settings/directory": (c) => ({
+        body: { ...(c.body as object), bind_password_set: true },
+      }),
+      "POST /api/settings/directory/test": {
+        ok: true,
+        error: null,
+        found: { dn: "cn=x", login: "hseriak", upn: "hseriak@corp.test" },
+      },
+    });
+    at("/users");
+    const row = (await screen.findByText("kbel")).closest("tr") as HTMLElement;
+    expect(within(row).getByText("directory (LDAP/AD)")).toBeInTheDocument();
+    const anaRow = screen.getByText("ana").closest("tr") as HTMLElement;
+    fireEvent.click(within(anaRow).getByRole("button", { name: "Edit" }));
+    const editor = await screen.findByRole("region", { name: "Account ana" });
+    expect(
+      within(editor).getByText("No Active Directory account linked."),
+    ).toBeInTheDocument();
+    fireEvent.change(within(editor).getByLabelText("Search the directory"), {
+      target: { value: "seriak" },
+    });
+    fireEvent.click(within(editor).getByRole("button", { name: "Search" }));
+    const result = (await within(editor).findByText("hseriak")).closest(
+      "tr",
+    ) as HTMLElement;
+    fireEvent.click(within(result).getByRole("button", { name: "Link" }));
+    expect(
+      await within(editor).findByText("Linked to AD account hseriak."),
+    ).toBeInTheDocument();
+    expect(
+      calls.find((c) => c.url === "/api/users/u2/directory")?.body,
+    ).toEqual({ login: "hseriak@corp.test" });
+    const other = within(editor)
+      .getByText("Karim Bel")
+      .closest("tr") as HTMLElement;
+    fireEvent.click(within(other).getByRole("button", { name: "Merge here" }));
+    expect(await within(editor).findByText("kbel merged.")).toBeInTheDocument();
+    expect(calls.find((c) => c.url === "/api/users/u2/merge")?.body).toEqual({
+      source_id: "u4",
+    });
+
+    fireEvent.click(screen.getByRole("link", { name: "Settings → Security" }));
+    fireEvent.click(await screen.findByLabelText("Enable directory sign-in"));
+    fireEvent.change(screen.getByLabelText("Server address"), {
+      target: { value: "ldaps://dc1.corp.test" },
+    });
+    fireEvent.change(screen.getByLabelText("User search base"), {
+      target: { value: "dc=corp" },
+    });
+    fireEvent.change(screen.getByLabelText("Service account password"), {
+      target: { value: "svc" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save directory" }));
+    expect(await screen.findByText("Directory saved.")).toBeInTheDocument();
+    expect(
+      calls.find(
+        (c) => c.url === "/api/settings/directory" && c.method === "PUT",
+      )?.body,
+    ).toMatchObject({
+      enabled: true,
+      url: "ldaps://dc1.corp.test",
+      user_base: "dc=corp",
+      bind_password: "svc",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Test" }));
+    expect(
+      await screen.findByText(/Found: hseriak \(hseriak@corp.test\)/),
+    ).toBeInTheDocument();
+  });
+
   it("is reserved to super administrators", async () => {
     fakeApi({ ...basics, "GET /api/auth/me": user("domain_admin", DOMAIN_ID) });
     at("/users");

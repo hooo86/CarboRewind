@@ -10,6 +10,7 @@
 |---|---|---|
 | **Locale** | Premier super-admin (*bootstrap*) et comptes de secours | Hash **Argon2id** (64 MiB, t=3, p=4), ré-haché automatiquement si les paramètres évoluent |
 | **LDAP Carbonio** | Administrateurs Carbonio existants | Aucun mot de passe stocké. Le compte est créé au premier login, **sans rôle** |
+| **Active Directory** | Comptes du domaine Windows | Aucun mot de passe AD stocké. Créé au premier login **sans rôle**, ou **lié / fusionné** avec un compte local (les deux mots de passe sont alors acceptés) |
 
 Politique de mot de passe local (NIST SP 800-63B) : au moins 12 caractères et au plus 1024, sans règle de
 composition.
@@ -140,3 +141,54 @@ réinitialisation du mot de passe (sessions fermées), réinitialisation de la d
 déblocage après trop d'échecs, désactivation et suppression (jamais soi-même ni le dernier
 super-administrateur actif ; l'historique d'audit est conservé). Chacun change son propre mot de passe
 dans **Mon compte** (ses autres sessions sont fermées).
+
+## Active Directory
+
+**Paramètres → Sécurité → Annuaire Active Directory** (super-administrateurs). Quand il est activé,
+cet annuaire remplace le LDAP défini par les variables `CARBOREWIND_LDAP_*` (qui reste le repli).
+
+| Champ | Exemple |
+|---|---|
+| Adresse | `ldaps://dc1.exemple.local` (ou `ldap://…` + StartTLS, jamais en clair) |
+| Compte de service | `CN=svc-carborewind,OU=Services,DC=exemple,DC=local` (lecture seule) |
+| Mot de passe du compte de service | chiffré avec la clé secrète (`CARBOREWIND_SECRET_KEY`), jamais renvoyé |
+| Base de recherche | `OU=Utilisateurs,DC=exemple,DC=local` |
+| Groupe autorisé (facultatif) | `CN=CarboRewind-Admins,OU=Groupes,DC=exemple,DC=local` (groupes imbriqués compris) |
+| Certificat de l'autorité (facultatif) | PEM de l'autorité interne : le certificat du serveur est toujours vérifié |
+
+Filtre par défaut (comptes actifs seulement) :
+`(&(objectCategory=person)(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2))(|(sAMAccountName={username})(userPrincipalName={username})(mail={username})))`.
+Le bouton **Tester** vérifie la connexion du compte de service et, si un compte est indiqué, sa recherche.
+
+### Se connecter
+
+L'identifiant peut être, au choix : le nom d'utilisateur CarboRewind, l'adresse e-mail, l'identifiant
+AD (`hseriak` ou `DOMAINE\hseriak`) ou le nom principal (`hseriak@exemple.local`). Ordre de résolution :
+nom d'utilisateur, puis compte AD lié, puis adresse e-mail ; deux comptes au même niveau = refus.
+
+- **Compte local non lié** : seul le mot de passe local est accepté (un compte AD du même nom ne peut
+  pas en prendre le contrôle).
+- **Compte local lié à AD** : le mot de passe local est essayé d'abord, puis le mot de passe AD
+  (vérifié sur le compte lié, DN contrôlé). L'audit `auth.login` indique `via: local` ou `via: directory`.
+- **Compte AD seul** : créé à la première connexion, sans rôle ; un super-admin lui donne des rôles,
+  lui ajoute un mot de passe local (il accepte alors les deux), ou le fusionne avec un compte local.
+
+Verrouillage après échecs, double authentification (TOTP) et limites par IP s'appliquent de la même
+façon quel que soit le mot de passe utilisé.
+
+### Lier ou fusionner (Comptes d'accès → Modifier)
+
+- **Lier** : rechercher le compte dans l'annuaire (identifiant, UPN, e-mail ou nom) et cliquer sur
+  *Lier* : l'utilisateur local garde son mot de passe et accepte aussi celui d'AD. *Délier* revient au
+  seul mot de passe local (sessions fermées).
+- **Fusionner** : si la personne s'est déjà connectée avec AD (un compte « annuaire » a été créé),
+  *Fusionner* le rattache au compte local : le compte local reprend le lien AD et les rôles, le compte
+  annuaire est supprimé (son audit reste). Un même compte AD ne peut être lié qu'à un seul utilisateur.
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| GET/PUT | `/api/settings/directory` | super-admin |
+| POST | `/api/settings/directory/test` | super-admin |
+| GET | `/api/users/directory/search?q=` | super-admin |
+| POST/DELETE | `/api/users/{id}/directory` | super-admin |
+| POST | `/api/users/{id}/merge` | super-admin |

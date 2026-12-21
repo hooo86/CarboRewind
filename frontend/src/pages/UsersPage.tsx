@@ -15,6 +15,7 @@ import type {
   User,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { DirectoryLinkSection } from "../components/DirectoryLink";
 import { LoadView, errorMessage, useLoad } from "../components/common";
 import { NoticeBar, type Notice } from "../components/notices";
 import { formatDate, formatRelative } from "../utils/format";
@@ -151,12 +152,14 @@ function CreateForm({ onDone }: { onDone: (u: User | null) => void }) {
 
 function UserEditor({
   user,
+  users,
   domains,
   units,
   onChanged,
   onClose,
 }: {
   user: User;
+  users: User[];
   domains: Domain[];
   units: OrgUnit[];
   onChanged: () => void;
@@ -327,8 +330,13 @@ function UserEditor({
       </div>
       <p className="muted">{t(`users.roleHelp.${role}`)}</p>
 
+      <DirectoryLinkSection user={user} users={users} act={act} />
+
       <h3>{t("users.security")}</h3>
-      {user.auth_source === "local" && (
+      {user.auth_source === "ldap" && (
+        <p className="muted small">{t("directory.addLocalHelp")}</p>
+      )}
+      {(user.auth_source === "local" || user.auth_source === "ldap") && (
         <form
           className="row"
           onSubmit={(e) => {
@@ -351,7 +359,9 @@ function UserEditor({
             />
           </label>
           <button type="submit" className="align-end secondary">
-            {t("users.resetPassword")}
+            {user.auth_source === "ldap"
+              ? t("directory.addLocalPassword")
+              : t("users.resetPassword")}
           </button>
         </form>
       )}
@@ -521,6 +531,7 @@ export function UsersPage() {
                 <UserEditor
                   key={current.id}
                   user={current}
+                  users={page.items}
                   domains={domainList}
                   units={unitList}
                   onChanged={reload}
@@ -556,7 +567,12 @@ export function UsersPage() {
                         >
                           <td>{u.username}</td>
                           <td>{u.display_name ?? "—"}</td>
-                          <td>{t(`users.sources.${u.auth_source}`)}</td>
+                          <td title={u.ldap_upn ?? u.ldap_dn ?? undefined}>
+                            {u.auth_source === "local" &&
+                            (u.ldap_dn || u.ldap_login)
+                              ? t("users.sources.linked")
+                              : t(`users.sources.${u.auth_source}`)}
+                          </td>
                           <td className="wrap">
                             {u.roles.length ? (
                               u.roles

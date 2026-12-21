@@ -101,7 +101,14 @@ async def login(
         )
 
     result = await service.authenticate(
-        db, settings, request.app.state.ldap, body.username, body.password, ip, body.otp
+        db,
+        settings,
+        request.app.state.ldap,
+        body.username,
+        body.password,
+        ip,
+        body.otp,
+        ldap_factory=getattr(request.app.state, "ldap_factory", None),
     )
     if result.user is None:
         await db.commit()  # persist failure counter and audit before answering

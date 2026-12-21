@@ -112,6 +112,10 @@ import type {
   TotpSetup,
   TwoFactorPolicy,
   User,
+  DirectoryEntry,
+  DirectorySettings,
+  DirectorySettingsIn,
+  DirectoryTest,
 } from "./types";
 
 /** The template as the server takes it (no id, no list of removed elements). */
@@ -190,6 +194,22 @@ export const api = {
     }),
   revokeRole: (id: string, assignmentId: string) =>
     request<User>("DELETE", `/api/users/${id}/roles/${assignmentId}`),
+  searchDirectory: (q: string) =>
+    request<DirectoryEntry[]>("GET", "/api/users/directory/search", undefined, {
+      q,
+    }),
+  linkDirectory: (id: string, login: string) =>
+    request<User>("POST", `/api/users/${id}/directory`, { login }),
+  unlinkDirectory: (id: string) =>
+    request<User>("DELETE", `/api/users/${id}/directory`),
+  mergeUser: (id: string, sourceId: string) =>
+    request<User>("POST", `/api/users/${id}/merge`, { source_id: sourceId }),
+  directorySettings: () =>
+    request<DirectorySettings>("GET", "/api/settings/directory"),
+  saveDirectorySettings: (body: DirectorySettingsIn) =>
+    request<DirectorySettings>("PUT", "/api/settings/directory", body),
+  testDirectory: (login: string) =>
+    request<DirectoryTest>("POST", "/api/settings/directory/test", { login }),
   securityPolicy: () =>
     request<{ require_2fa: TwoFactorPolicy }>("GET", "/api/settings/security"),
   saveSecurityPolicy: (requireTwoFactor: TwoFactorPolicy) =>

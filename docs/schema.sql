@@ -1017,4 +1017,16 @@ ALTER TABLE account_actions ADD CONSTRAINT ck_account_actions_action_known CHECK
 
 UPDATE alembic_version SET version_num='0039' WHERE alembic_version.version_num = '0038';
 
+-- Running upgrade 0039 -> 0040
+
+ALTER TABLE users ADD COLUMN ldap_dn VARCHAR(1024);
+
+ALTER TABLE users ADD COLUMN ldap_login VARCHAR(255);
+
+ALTER TABLE users ADD COLUMN ldap_upn VARCHAR(320);
+
+ALTER TABLE users ADD CONSTRAINT uq_users_ldap_dn UNIQUE (ldap_dn);
+
+UPDATE alembic_version SET version_num='0040' WHERE alembic_version.version_num = '0039';
+
 COMMIT;

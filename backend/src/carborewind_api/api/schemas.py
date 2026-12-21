@@ -42,6 +42,10 @@ class UserOut(BaseModel):
     totp_enabled: bool = False
     failed_logins: int = 0
     created_at: datetime | None = None
+    # Linked directory account (Active Directory / LDAP), if any.
+    ldap_dn: str | None = None
+    ldap_login: str | None = None
+    ldap_upn: str | None = None
 
     @classmethod
     def of(cls, user: User) -> UserOut:
@@ -61,4 +65,7 @@ class UserOut(BaseModel):
             totp_enabled=bool(user.totp_enabled),
             failed_logins=user.failed_logins or 0,
             created_at=user.created_at,
+            ldap_dn=user.ldap_dn,
+            ldap_login=user.ldap_login,
+            ldap_upn=user.ldap_upn,
         )

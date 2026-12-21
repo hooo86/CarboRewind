@@ -4005,6 +4005,312 @@
         "title": "DeleteIn",
         "type": "object"
       },
+      "DirectoryEntry": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "dn": {
+            "title": "Dn",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "linked_user": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked User"
+          },
+          "linked_user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked User Id"
+          },
+          "login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login"
+          },
+          "upn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upn"
+          }
+        },
+        "required": [
+          "dn",
+          "login",
+          "upn",
+          "email",
+          "display_name"
+        ],
+        "title": "DirectoryEntry",
+        "type": "object"
+      },
+      "DirectoryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "bind_dn": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Bind Dn",
+            "type": "string"
+          },
+          "bind_password": {
+            "anyOf": [
+              {
+                "maxLength": 1024,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bind Password"
+          },
+          "ca_pem": {
+            "default": "",
+            "maxLength": 20000,
+            "title": "Ca Pem",
+            "type": "string"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "group_dn": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Group Dn",
+            "type": "string"
+          },
+          "kind": {
+            "default": "ad",
+            "enum": [
+              "ad",
+              "carbonio"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "start_tls": {
+            "default": false,
+            "title": "Start Tls",
+            "type": "boolean"
+          },
+          "url": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Url",
+            "type": "string"
+          },
+          "user_base": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "User Base",
+            "type": "string"
+          },
+          "user_filter": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "User Filter",
+            "type": "string"
+          }
+        },
+        "title": "DirectoryIn",
+        "type": "object"
+      },
+      "DirectoryLink": {
+        "additionalProperties": false,
+        "properties": {
+          "login": {
+            "description": "sAMAccountName, UPN or e-mail",
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Login",
+            "type": "string"
+          }
+        },
+        "required": [
+          "login"
+        ],
+        "title": "DirectoryLink",
+        "type": "object"
+      },
+      "DirectoryOut": {
+        "properties": {
+          "bind_dn": {
+            "title": "Bind Dn",
+            "type": "string"
+          },
+          "bind_password_set": {
+            "title": "Bind Password Set",
+            "type": "boolean"
+          },
+          "ca_pem": {
+            "title": "Ca Pem",
+            "type": "string"
+          },
+          "default_filter": {
+            "title": "Default Filter",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "environment_ldap": {
+            "title": "Environment Ldap",
+            "type": "boolean"
+          },
+          "group_dn": {
+            "title": "Group Dn",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ad",
+              "carbonio"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "start_tls": {
+            "title": "Start Tls",
+            "type": "boolean"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "user_base": {
+            "title": "User Base",
+            "type": "string"
+          },
+          "user_filter": {
+            "title": "User Filter",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "kind",
+          "url",
+          "start_tls",
+          "ca_pem",
+          "bind_dn",
+          "bind_password_set",
+          "user_base",
+          "user_filter",
+          "group_dn",
+          "default_filter",
+          "environment_ldap"
+        ],
+        "title": "DirectoryOut",
+        "type": "object"
+      },
+      "DirectoryTestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "login": {
+            "default": "",
+            "description": "Optional account to look up",
+            "maxLength": 320,
+            "title": "Login",
+            "type": "string"
+          }
+        },
+        "title": "DirectoryTestIn",
+        "type": "object"
+      },
+      "DirectoryTestOut": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Found"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "DirectoryTestOut",
+        "type": "object"
+      },
       "DomainOption": {
         "properties": {
           "id": {
@@ -6654,6 +6960,39 @@
             ],
             "title": "Last Login At"
           },
+          "ldap_dn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ldap Dn"
+          },
+          "ldap_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ldap Login"
+          },
+          "ldap_upn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ldap Upn"
+          },
           "locked_until": {
             "anyOf": [
               {
@@ -6792,6 +7131,22 @@
           "count"
         ],
         "title": "MembersOut",
+        "type": "object"
+      },
+      "MergeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "description": "Directory user merged into this local user",
+            "format": "uuid",
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id"
+        ],
+        "title": "MergeIn",
         "type": "object"
       },
       "MigrationAuth": {
@@ -12112,6 +12467,39 @@
             ],
             "title": "Last Login At"
           },
+          "ldap_dn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ldap Dn"
+          },
+          "ldap_login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ldap Login"
+          },
+          "ldap_upn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ldap Upn"
+          },
           "locked_until": {
             "anyOf": [
               {
@@ -14972,7 +15360,7 @@
   "info": {
     "description": "Hot, point-in-time backup and restore for Carbonio mail servers.",
     "title": "CarboRewind API",
-    "version": "2.4.0"
+    "version": "2.5.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -23771,6 +24159,108 @@
         ]
       }
     },
+    "/api/settings/directory": {
+      "get": {
+        "operationId": "get_directory_api_settings_directory_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Directory",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "operationId": "put_directory_api_settings_directory_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Directory",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/settings/directory/test": {
+      "post": {
+        "description": "Connect with the service account (saved settings) and, if given, look an account up.",
+        "operationId": "test_directory_api_settings_directory_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryTestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryTestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Directory",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/settings/notifications": {
       "get": {
         "operationId": "get_notification_settings_api_settings_notifications_get",
@@ -24729,6 +25219,55 @@
         ]
       }
     },
+    "/api/users/directory/search": {
+      "get": {
+        "description": "Accounts of the directory (Active Directory) whose login, UPN, address or name\ncontain ``q``, with the CarboRewind user each one is linked to.",
+        "operationId": "search_directory_api_users_directory_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DirectoryEntry"
+                  },
+                  "title": "Response Search Directory Api Users Directory Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search Directory",
+        "tags": [
+          "users"
+        ]
+      }
+    },
     "/api/users/{user_id}": {
       "delete": {
         "description": "Delete an access account (its audit trail stays). Not yourself, not the last\nactive super-administrator.",
@@ -24853,6 +25392,156 @@
           }
         },
         "summary": "Update User",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/users/{user_id}/directory": {
+      "delete": {
+        "description": "Remove the directory link: only the local password is accepted afterwards.",
+        "operationId": "unlink_directory_api_users__user_id__directory_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unlink Directory",
+        "tags": [
+          "users"
+        ]
+      },
+      "post": {
+        "description": "Link a directory (Active Directory) account to this user: it then logs in with its\nlocal password or the directory one, by username, e-mail, login or UPN.",
+        "operationId": "link_directory_api_users__user_id__directory_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Link Directory",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/users/{user_id}/merge": {
+      "post": {
+        "description": "Merge a directory user (created at its first Active Directory login) into this local\nuser: the local user takes its directory link and its roles, and the directory user is\ndeleted (its audit trail stays). The local user then logs in with either password.",
+        "operationId": "merge_user_api_users__user_id__merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge User",
         "tags": [
           "users"
         ]

@@ -7,6 +7,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
+import anyio
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
@@ -14,12 +15,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
 from .. import audit
-from ..auth.service import normalise_username
+from ..auth import directory
+from ..auth.ldap import DirectoryError, LdapAuthenticator, LdapConfigError
+from ..auth.service import link_identity, normalise_username
 from ..auth.sessions import revoke_all_sessions
 from ..authz import Permission
 from ..db.models import AuthSource, Domain, OrgUnit, Outcome, Role, RoleAssignment, User
 from ..security.passwords import WeakPasswordError, hash_password
-from .deps import DbSession, Principal, client_ip, require
+from .deps import AppSettings, DbSession, Principal, client_ip, require
 from .schemas import MAX_PAGE, Page, UserOut
 
 router = APIRouter(prefix="/api/users", tags=["users"])
@@ -136,6 +139,81 @@ async def list_users(
     return Page(items=[UserOut.of(u) for u in users], total=total or 0, limit=limit, offset=offset)
 
 
+class DirectoryEntry(BaseModel):
+    dn: str
+    login: str | None
+    upn: str | None
+    email: str | None
+    display_name: str | None
+    # CarboRewind user already linked to this directory account.
+    linked_user: str | None = None
+    linked_user_id: uuid.UUID | None = None
+
+
+class DirectoryLink(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    login: str = Field(min_length=1, max_length=320, description="sAMAccountName, UPN or e-mail")
+
+
+class MergeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    source_id: uuid.UUID = Field(description="Directory user merged into this local user")
+
+
+async def _directory(request: Request, db: DbSession, settings: AppSettings) -> LdapAuthenticator:
+    from ..notifications import SecretKeyError
+
+    cfg = await directory.load(db)
+    factory = getattr(request.app.state, "ldap_factory", None)
+    if cfg.enabled:
+        try:
+            return directory.build(cfg, settings, factory)
+        except (LdapConfigError, SecretKeyError) as exc:
+            raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    if request.app.state.ldap is not None:
+        return request.app.state.ldap  # type: ignore[no-any-return]
+    raise HTTPException(status.HTTP_409_CONFLICT, "no directory is configured")
+
+
+@router.get("/directory/search", response_model=list[DirectoryEntry])
+async def search_directory(
+    admin: Admin,
+    db: DbSession,
+    settings: AppSettings,
+    request: Request,
+    q: Annotated[str, Query(min_length=2, max_length=128)],
+) -> list[DirectoryEntry]:
+    """Accounts of the directory (Active Directory) whose login, UPN, address or name
+    contain ``q``, with the CarboRewind user each one is linked to."""
+    auth = await _directory(request, db, settings)
+    try:
+        found = await anyio.to_thread.run_sync(auth.search, q)
+    except DirectoryError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"directory: {exc}") from exc
+    dns = [i.dn.lower() for i in found]
+    linked = {
+        dn.lower(): (uid, name)
+        for uid, name, dn in await db.execute(
+            select(User.id, User.username, User.ldap_dn).where(func.lower(User.ldap_dn).in_(dns))
+        )
+        if dn
+    }
+    return [
+        DirectoryEntry(
+            dn=i.dn,
+            login=i.login,
+            upn=i.upn,
+            email=i.email,
+            display_name=i.display_name,
+            linked_user=linked.get(i.dn.lower(), (None, None))[1],
+            linked_user_id=linked.get(i.dn.lower(), (None, None))[0],
+        )
+        for i in found
+    ]
+
+
 @router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 async def create_user(body: UserCreate, admin: Admin, db: DbSession, request: Request) -> UserOut:
     try:
@@ -190,14 +268,16 @@ async def update_user(
         user.failed_logins = 0
         changes["unlocked"] = True
     if body.password is not None:
-        if user.auth_source is not AuthSource.LOCAL:
-            raise HTTPException(
-                status.HTTP_409_CONFLICT, "the password is managed by the directory"
-            )
         try:
             user.password_hash = hash_password(body.password)
         except WeakPasswordError as exc:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+        if user.auth_source is AuthSource.LDAP:
+            # A directory user gets a local password too: it logs in with either one.
+            user.auth_source = AuthSource.LOCAL
+            if not user.ldap_dn and not user.ldap_login:
+                user.ldap_login = user.username
+            changes["local_password_added"] = True
         user.password_changed_at = datetime.now(UTC)
         changes["password_reset"] = True
         changes["sessions_revoked"] = await revoke_all_sessions(db, user.id)
@@ -208,6 +288,115 @@ async def update_user(
         changes["sessions_revoked"] = await revoke_all_sessions(db, user.id)
     if changes:
         await _audit(db, admin, request, "user.update", user, changes=changes)
+    return UserOut.of(user)
+
+
+@router.post("/{user_id}/directory", response_model=UserOut)
+async def link_directory(
+    user_id: uuid.UUID,
+    body: DirectoryLink,
+    admin: Admin,
+    db: DbSession,
+    settings: AppSettings,
+    request: Request,
+) -> UserOut:
+    """Link a directory (Active Directory) account to this user: it then logs in with its
+    local password or the directory one, by username, e-mail, login or UPN."""
+    user = await _get_user(db, user_id)
+    auth = await _directory(request, db, settings)
+    try:
+        identity = await anyio.to_thread.run_sync(auth.find, body.login)
+    except DirectoryError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"directory: {exc}") from exc
+    if identity is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not found in the directory")
+    other = await db.scalar(
+        select(User).where(func.lower(User.ldap_dn) == identity.dn.lower(), User.id != user.id)
+    )
+    if other is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"already linked to {other.username}: merge the two users"
+        )
+    link_identity(user, identity)
+    await db.flush()
+    await _audit(
+        db, admin, request, "user.directory_link", user, dn=identity.dn, login=identity.login
+    )
+    return UserOut.of(user)
+
+
+@router.delete("/{user_id}/directory", response_model=UserOut)
+async def unlink_directory(
+    user_id: uuid.UUID, admin: Admin, db: DbSession, request: Request
+) -> UserOut:
+    """Remove the directory link: only the local password is accepted afterwards."""
+    user = await _get_user(db, user_id)
+    if user.auth_source is not AuthSource.LOCAL:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "a directory user needs a local password before unlinking"
+        )
+    if not (user.ldap_dn or user.ldap_login):
+        raise HTTPException(status.HTTP_409_CONFLICT, "not linked to the directory")
+    dn = user.ldap_dn
+    user.ldap_dn = user.ldap_login = user.ldap_upn = None
+    revoked = await revoke_all_sessions(db, user.id)
+    await _audit(db, admin, request, "user.directory_unlink", user, dn=dn, sessions_revoked=revoked)
+    return UserOut.of(user)
+
+
+@router.post("/{user_id}/merge", response_model=UserOut)
+async def merge_user(
+    user_id: uuid.UUID, body: MergeIn, admin: Admin, db: DbSession, request: Request
+) -> UserOut:
+    """Merge a directory user (created at its first Active Directory login) into this local
+    user: the local user takes its directory link and its roles, and the directory user is
+    deleted (its audit trail stays). The local user then logs in with either password."""
+    user = await _get_user(db, user_id)
+    if body.source_id == user.id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "cannot merge a user into itself")
+    source = await _get_user(db, body.source_id)
+    if user.auth_source is not AuthSource.LOCAL:
+        raise HTTPException(status.HTTP_409_CONFLICT, "merge into a local user")
+    if not (source.ldap_dn or source.ldap_login or source.auth_source is AuthSource.LDAP):
+        raise HTTPException(status.HTTP_409_CONFLICT, "the merged user has no directory account")
+    if source.id == admin.user.id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "cannot merge yourself away")
+    if user.ldap_dn and source.ldap_dn and user.ldap_dn.lower() != source.ldap_dn.lower():
+        raise HTTPException(status.HTTP_409_CONFLICT, "already linked to another directory account")
+    dn, login = source.ldap_dn, source.ldap_login or source.username
+    upn, email, name = source.ldap_upn, source.email, source.display_name
+    grants = [(r.role, r.domain_id, r.org_unit_id) for r in source.roles]
+    revoked = await revoke_all_sessions(db, source.id)
+    await _audit(db, admin, request, "user.delete", source, merged_into=user.username)
+    await db.delete(source)
+    await db.flush()  # free the directory link before giving it to the local user
+    user.ldap_dn = dn or user.ldap_dn
+    user.ldap_login = login.lower()
+    user.ldap_upn = upn or user.ldap_upn
+    user.email = user.email or email
+    user.display_name = user.display_name or name
+    have = {(r.role, r.domain_id, r.org_unit_id) for r in user.roles}
+    added = []
+    for role, domain_id, org_unit_id in grants:
+        if (role, domain_id, org_unit_id) not in have:
+            user.roles.append(
+                RoleAssignment(role=role, domain_id=domain_id, org_unit_id=org_unit_id)
+            )
+            have.add((role, domain_id, org_unit_id))
+            added.append(role.value)
+    await db.flush()
+    await _audit(
+        db,
+        admin,
+        request,
+        "user.merge",
+        user,
+        merged=str(body.source_id),
+        dn=dn,
+        login=login,
+        roles_added=added,
+        sessions_revoked=revoked,
+    )
     return UserOut.of(user)
 
 

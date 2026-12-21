@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-21
+
+### Added
+
+- **Active Directory** : *Paramètres → Sécurité → Annuaire Active Directory* (serveur `ldaps://` ou StartTLS, compte de service au mot de passe chiffré, base, groupe autorisé, CA, bouton Tester).
+- Connexion par identifiant CarboRewind, **adresse e-mail**, **identifiant AD** (`nom` ou `DOMAINE\nom`) ou **UPN**.
+- **Lier** un compte AD à un compte local, ou **fusionner** le compte créé à la première connexion AD dans un compte local : l'utilisateur se connecte alors avec **l'un ou l'autre mot de passe** (local ou AD). Un compte annuaire peut aussi recevoir un mot de passe local.
+- Migration 0040 : colonnes `ldap_dn`, `ldap_login`, `ldap_upn` sur `users`.
+
 ## [2.4.0] - 2026-12-20
 
 ### Added

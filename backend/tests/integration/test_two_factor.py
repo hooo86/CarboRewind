@@ -234,9 +234,10 @@ def test_account_management(api: TestClient, engine: Engine) -> None:
     assert api.delete(f"/api/users/{me['id']}", headers=h).status_code == 409
     assert api.delete(f"/api/users/{uid}", headers=h).status_code == 204
     assert api.get(f"/api/users/{uid}").status_code == 404
-    # LDAP accounts: no password here.
+    # LDAP accounts: a local password makes them log in with either password.
     ldap = api.post(
         "/api/users", json={"username": "jdoe", "auth_source": "ldap"}, headers=h
     ).json()
     r = api.patch(f"/api/users/{ldap['id']}", json={"password": "y" * 16}, headers=h)
-    assert r.status_code == 409
+    assert r.status_code == 200
+    assert (r.json()["auth_source"], r.json()["ldap_login"]) == ("local", "jdoe")
