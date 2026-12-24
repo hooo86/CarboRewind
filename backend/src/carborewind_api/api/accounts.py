@@ -346,7 +346,7 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
         # stale disks; the primary first, then the standby servers.
         stale = datetime.now(UTC) - timedelta(hours=1)
         storage = [
-            {"agent": name, "role": role, **report}
+            {"agent": name, "role": role, **(report or {})}
             for name, role, report in await db.execute(
                 select(Agent.name, Agent.role, Agent.storage)
                 .where(
