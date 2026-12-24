@@ -20,8 +20,9 @@ from urllib.parse import unquote
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import and_, delete, func, or_, select, true, update
+from sqlalchemy import and_, delete, exists, func, or_, select, text, true, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import aliased
 
 from .. import (
     agent_tuning,
@@ -944,6 +945,12 @@ class ClaimedJob(BaseModel):
     migration: dict[str, Any] | None = None
 
 
+# pg_advisory_xact_lock key: claims are serialised.
+_CLAIM_LOCK = 0x0C4B0_C1A1
+# Jobs that add blobs to the repository, or reuse the ones it holds.
+_WRITERS = (JobKind.BACKUP, JobKind.ARCHIVE)
+
+
 @router.post(
     "/jobs/claim",
     response_model=ClaimedJob,
@@ -952,6 +959,8 @@ class ClaimedJob(BaseModel):
 async def claim(agent: CurrentAgent, db: DbSession, settings: AppSettings) -> ClaimedJob | Response:
     """Lease the next job: first an abandoned one (expired lease, resumed from its
     checkpoint), else the highest-priority queued job."""
+    # One claim at a time: the rule on purges below reads what the other claims committed.
+    await db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _CLAIM_LOCK})
     now = datetime.now(UTC)
     # The standby agent replays snapshots into its Carbonio and does nothing else; the
     # others never take those jobs.
@@ -966,11 +975,23 @@ async def claim(agent: CurrentAgent, db: DbSession, settings: AppSettings) -> Cl
         if await maintenance.active_until(db, now) is not None
         else true()
     )
+    # A purge deletes blobs nobody references; a backup running meanwhile may be reusing one
+    # of them and only says so when it completes. So they never run at the same time. (A
+    # purge whose lease expired does not hold back the backups: it is planned again.)
+    other = aliased(Job)
+    writing = exists().where(other.kind.in_(_WRITERS), other.status == JobStatus.RUNNING)
+    purging = exists().where(
+        other.kind == JobKind.PURGE,
+        other.status == JobStatus.RUNNING,
+        other.lease_expires_at >= now,
+    )
+    apart = and_(or_(Job.kind != JobKind.PURGE, ~writing), or_(Job.kind.not_in(_WRITERS), ~purging))
     job = await db.scalar(
         select(Job)
         .where(
             for_role,
             held,
+            apart,
             or_(
                 Job.status == JobStatus.QUEUED,
                 and_(Job.status == JobStatus.RUNNING, Job.lease_expires_at < now),
@@ -1037,8 +1058,8 @@ async def claim(agent: CurrentAgent, db: DbSession, settings: AppSettings) -> Cl
     if job.kind is JobKind.ARCHIVE and account is not None and params.get("mode") == "copy":
         # Sent, not stored: messages already copied are not read again.
         params["skip_ids"] = await archiving.skip_ids(db, account.id)
-    if job.kind is JobKind.PURGE and "blobs" not in params:
-        # Fixed at first claim (the agent is idle, so nothing deduplicates against them).
+    if job.kind is JobKind.PURGE:
+        # At every claim: backups may have run since an earlier, interrupted attempt.
         params.update(await purge_plan(db))
         job.params = params
     await db.flush()
@@ -1531,6 +1552,8 @@ class ReplicaResultIn(BaseModel):
     deleted: int = Field(ge=0)
     errors: list[str] = Field(default_factory=list, max_length=50)
     error_count: int = Field(default=0, ge=0)
+    # The copy held another repository: where the agent moved it.
+    set_aside: str | None = Field(default=None, max_length=4096)
 
 
 @router.post("/jobs/{job_id}/replicate-complete", status_code=status.HTTP_204_NO_CONTENT)

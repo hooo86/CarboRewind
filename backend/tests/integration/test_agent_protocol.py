@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, select, update
+from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session
 
 from carborewind_api.config import Settings
@@ -858,6 +858,16 @@ def test_restore_request_validation_and_rbac(
     assert post(ok, operator) == 202
 
 
+def _idle(engine: Engine) -> None:
+    """No job in progress: other tests leave some, and a purge waits for running backups."""
+    with Session(engine) as s, s.begin():
+        s.execute(
+            update(Job)
+            .where(Job.status.in_([JobStatus.QUEUED, JobStatus.RUNNING]))
+            .values(status=JobStatus.CANCELLED, lease_expires_at=None)
+        )
+
+
 def test_purge_job_plan_and_result(
     api: TestClient, admin: dict[str, str], agent: AgentHandle, engine: Engine
 ) -> None:
@@ -866,6 +876,7 @@ def test_purge_job_plan_and_result(
     # Retention expired the first snapshot and pruned the versions only it needed; their
     # blobs (unique to this test: other tests share the "a"…"e" blobs) became orphans.
     gone = [uuid.uuid4().hex * 2, uuid.uuid4().hex * 2]
+    _idle(engine)
     with Session(engine) as s, s.begin():
         s.execute(
             update(Snapshot)
@@ -873,11 +884,6 @@ def test_purge_job_plan_and_result(
             .values(status=SnapshotStatus.EXPIRED)
         )
         s.add_all(Blob(id=b, size=100, stored_size=100) for b in gone)
-        s.execute(
-            update(Job)
-            .where(Job.kind == JobKind.PURGE, Job.status.in_(["queued", "running"]))
-            .values(status=JobStatus.FAILED, agent_id=None, lease_expires_at=None)
-        )
         s.add(Job(kind=JobKind.PURGE, status=JobStatus.QUEUED, priority=0))
     claimed = agent.post("/jobs/claim").json()
     assert claimed["kind"] == "purge"
@@ -908,6 +914,47 @@ def test_purge_job_plan_and_result(
     )
     restore = agent.post("/jobs/claim").json()
     assert agent.post(f"/jobs/{restore['job_id']}/purge-complete", result).status_code == 422
+
+
+def test_purge_never_runs_beside_a_backup(
+    api: TestClient, admin: dict[str, str], agent: AgentHandle, engine: Engine
+) -> None:
+    _idle(engine)
+    emails = [f"{n}@{uuid.uuid4().hex[:6]}.test" for n in ("p1", "p2")]
+    for email in emails:
+        _inventory(agent, email)
+    accounts = [_account_id(engine, e) for e in emails]
+    late = uuid.uuid4().hex * 2
+    api.post("/api/backups", json={"account_id": str(accounts[0])}, headers=admin)
+    backup = agent.post("/jobs/claim").json()
+    assert backup["kind"] == "backup"
+    with Session(engine) as s, s.begin():
+        s.add(Job(kind=JobKind.PURGE, status=JobStatus.QUEUED, priority=0))
+    # The second slot of the agent asks: the purge waits, another backup may start.
+    assert agent.post("/jobs/claim").status_code == 204
+    fail = {"error": "x", "retryable": False}
+    assert agent.post(f"/jobs/{backup['job_id']}/fail", fail).status_code == 204
+    purge = agent.post("/jobs/claim").json()
+    assert purge["kind"] == "purge" and late not in purge["params"]["blobs"]
+    api.post("/api/backups", json={"account_id": str(accounts[1])}, headers=admin)
+    assert agent.post("/jobs/claim").status_code == 204  # the backup waits for the purge
+    # Interrupted, then claimed again: planned again.
+    with Session(engine) as s, s.begin():
+        s.add(Blob(id=late, size=1, stored_size=1))
+    assert agent.post(f"/jobs/{purge['job_id']}/release").status_code == 204
+    again = agent.post("/jobs/claim").json()
+    assert again["job_id"] == purge["job_id"] and late in again["params"]["blobs"]
+    assert agent.post(f"/jobs/{again['job_id']}/purge-complete", {}).status_code == 204
+    assert agent.post("/jobs/claim").json()["kind"] == "backup"
+    _idle(engine)
+    with Session(engine) as s, s.begin():
+        s.execute(delete(Blob).where(Blob.id == late))
+
+
+def test_proxy_replaces_the_address_sent_by_the_client() -> None:
+    conf = Path(__file__).parents[3] / "deploy" / "nginx" / "carborewind-locations.inc"
+    sent = [x.split()[-1] for x in conf.read_text().splitlines() if "X-Forwarded-For $" in x]
+    assert sent and set(sent) == {"$remote_addr;"}
 
 
 def _carbonio(engine: Engine, account_id: uuid.UUID) -> str:

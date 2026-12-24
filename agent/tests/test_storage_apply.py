@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 import pytest
 
-from carborewind_agent import storage, storage_apply
+from carborewind_agent import cert_apply, control_apply, ops_apply, storage, storage_apply
 from carborewind_agent.api_client import AgentApi
 from carborewind_agent.backup import AccountBackup
 from carborewind_agent.carbonio.factory import build_client
@@ -279,3 +279,18 @@ def test_worker_hands_settings_over_and_replicates(tmp_path: Path) -> None:
     fail = [b for m, p, b in calls if p == "/jobs/r1/fail"]
     assert fail and fail[0]["retryable"] is False and "not mounted" in fail[0]["error"]
     assert not replica.exists()
+
+
+def test_root_never_writes_through_a_link(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The agent owns the directory: it may plant links under any name."""
+    monkeypatch.setattr(storage_apply, "ROOT_UID", ME)
+    for module in (ops_apply, control_apply, cert_apply, storage_apply):
+        assert module.write_status is storage_apply.write_status  # type: ignore[attr-defined]
+    victim = tmp_path / "victim"
+    victim.write_text("system file")
+    for name in ("status.tmp", "status.json"):
+        (tmp_path / name).symlink_to(victim)
+    storage_apply.write_status(tmp_path / "status.json", {"ok": True}, os.getgid())
+    assert victim.read_text() == "system file"
+    assert json.loads((tmp_path / "status.json").read_text()) == {"ok": True}
+    assert not (tmp_path / "status.json").is_symlink()

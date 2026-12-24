@@ -18,7 +18,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
-from carborewind_agent import cert_apply
+from carborewind_agent import cert_apply, storage_apply
 from carborewind_agent.certcheck import (
     RETRY_AFTER,
     CertWatch,
@@ -200,6 +200,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     me = pwd.getpwuid(os.getuid())
     monkeypatch.setattr(cert_apply.pwd, "getpwnam", lambda _name: me)
     monkeypatch.setattr(cert_apply.os, "chown", lambda *_a: None)
+    monkeypatch.setattr(storage_apply, "ROOT_UID", os.getuid())
     paths = {
         "cert": tmp_path / "cert",
         "live": tmp_path / "live",

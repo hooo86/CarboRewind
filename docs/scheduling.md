@@ -54,7 +54,9 @@ d'éléments et de dossiers dont aucun snapshot restant n'a besoin.
 ## Purge du dépôt
 
 L'ordonnanceur crée un job `purge` (un seul à la fois) s'il reste des manifestes expirés ou des blobs orphelins.
-La liste de ce qui peut être supprimé est calculée **au moment où l'agent prend le job** : l'agent n'exécute
-alors rien d'autre, donc aucune sauvegarde ne s'appuie sur ces blobs (déduplication). Les blobs cités dans le
+La liste de ce qui peut être supprimé est calculée **au moment où l'agent prend le job**, à chaque tentative.
+L'API n'attribue jamais une purge pendant qu'une sauvegarde ou un archivage est en cours, ni l'inverse, même
+quand l'agent traite plusieurs tâches en parallèle : une sauvegarde peut réutiliser un de ces blobs
+(déduplication). Les blobs cités dans le
 point de reprise d'une sauvegarde inachevée sont exclus. L'agent supprime manifestes et blobs sous le verrou
 exclusif du dépôt, puis l'API les oublie. Le job indique le volume libéré.

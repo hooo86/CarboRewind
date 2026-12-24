@@ -9570,6 +9570,18 @@
             "minimum": 0.0,
             "title": "Files",
             "type": "integer"
+          },
+          "set_aside": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Set Aside"
           }
         },
         "required": [
@@ -15360,7 +15372,7 @@
   "info": {
     "description": "Hot, point-in-time backup and restore for Carbonio mail servers.",
     "title": "CarboRewind API",
-    "version": "2.5.0"
+    "version": "2.5.1"
   },
   "openapi": "3.1.0",
   "paths": {

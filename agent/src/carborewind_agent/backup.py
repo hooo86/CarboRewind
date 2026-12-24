@@ -135,6 +135,7 @@ class _Base:
 
     items: dict[int, ItemEntry] = field(default_factory=dict)
     folders: list[dict[str, Any]] = field(default_factory=list)
+    failed: list[int] = field(default_factory=list)  # items that backup could not read
 
 
 @dataclass
@@ -195,6 +196,7 @@ class AccountBackup:
                 base = _Base(
                     {int(k): ItemEntry.from_json(v) for k, v in manifest["items"].items()},
                     list(manifest.get("folders", [])),
+                    [int(k) for k in manifest.get("errors", {})],
                 )
                 token = previous[1]
                 backup_type = "incremental"
@@ -212,6 +214,27 @@ class AccountBackup:
                 return self._run(ctx, None, "full", {})
 
     # ------------------------------------------------------------------ internals
+
+    def _still_valid(
+        self, account_id: str, done: dict[int, ItemEntry], token: str | None
+    ) -> dict[int, ItemEntry]:
+        """What a checkpoint read and that did not change since; the rest is read again."""
+        if not done or not token:  # no token: checkpoint of an agent before 2.5.1
+            return {}
+        valid = dict(done)
+        cursor = token
+        while True:
+            try:
+                delta = self._client.sync(account_id, cursor, change_limit=self._page_size)
+            except SoapFaultError as exc:
+                if exc.code != MUST_RESYNC:
+                    raise
+                return {}
+            for _, item_id, _, _ in delta.changed:
+                valid.pop(item_id, None)
+            cursor = delta.token
+            if not delta.more:
+                return valid
 
     def _run(
         self, ctx: _Context, token: str | None, backup_type: str, resume: dict[str, Any]
@@ -243,11 +266,27 @@ class AccountBackup:
             if not delta.more:
                 break
         new_token = cursor or ""
+        # After the listing above: what is kept is at least as recent as ``new_token``.
+        done = self._still_valid(account_id, done, resume.get("token"))
 
         # 2. Start from the previous state (incremental) or from nothing (full).
         items: dict[int, ItemEntry] = dict(base) if backup_type == "incremental" else {}
         for item_id in deleted:
             items.pop(item_id, None)
+        # Items the previous backup could not read: Carbonio does not list them again.
+        if backup_type == "incremental":
+            for item_id in ctx.base.failed:
+                if item_id in to_fetch or item_id in deleted:
+                    continue
+                try:
+                    kind, attrs = self._client.get_item(account_id, item_id)
+                except SoapFaultError as exc:
+                    if exc.code == "mail.NO_SUCH_ITEM":
+                        items.pop(item_id, None)
+                    else:
+                        errors[item_id] = exc.code  # tried again next time
+                    continue
+                to_fetch[item_id] = (kind, int(attrs.get("l", 0)), attrs)
 
         # 2b. Metadata of messages by batches (a full backup otherwise asks once per message).
         self._prefetch_meta(account_id, to_fetch, done)
@@ -286,6 +325,7 @@ class AccountBackup:
                     {
                         "done": {str(k): v.to_json() for k, v in done.items()},
                         "backup_type": backup_type,
+                        "token": new_token,
                         "progress": {
                             "items": len(done),
                             "total": len(to_fetch),

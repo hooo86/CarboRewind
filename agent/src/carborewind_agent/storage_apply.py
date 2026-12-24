@@ -112,9 +112,9 @@ def _smb(section: dict[str, Any], mount_point: Path, migrate: bool = False) -> S
 
 def _chown_tree(root: Path, user: pwd.struct_passwd) -> None:
     for dirpath, _dirs, files in os.walk(root):
-        os.chown(dirpath, user.pw_uid, user.pw_gid)
+        os.chown(dirpath, user.pw_uid, user.pw_gid, follow_symlinks=False)
         for name in files:
-            os.chown(Path(dirpath) / name, user.pw_uid, user.pw_gid)
+            os.chown(Path(dirpath) / name, user.pw_uid, user.pw_gid, follow_symlinks=False)
 
 
 def _init_repository(path: Path, env_file: Path, user: pwd.struct_passwd) -> None:
@@ -127,7 +127,7 @@ def _init_repository(path: Path, env_file: Path, user: pwd.struct_passwd) -> Non
     _chown_tree(path, user)
 
 
-def _write_status(path: Path, status: dict[str, Any], gid: int) -> None:
+def write_status(path: Path, status: dict[str, Any], gid: int) -> None:
     """Atomic write into a directory the agent owns: a fresh name, never following links."""
     tmp = path.parent / f".status-{uuid.uuid4().hex}"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o640)
@@ -247,5 +247,5 @@ def apply_command(
         status["ok"] = True
     except (StorageError, OSError, ValueError) as exc:
         status.update(ok=False, error=str(exc)[:500])
-    _write_status(storage_dir / "status.json", status, user.pw_gid)
+    write_status(storage_dir / "status.json", status, user.pw_gid)
     return 0 if status["ok"] else 1

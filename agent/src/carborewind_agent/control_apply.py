@@ -24,20 +24,12 @@ from typing import Any
 
 from .autostart import CONTROL_DIR, package_manager_running
 from .storage import AGENT_USER, StorageError
-from .storage_apply import read_request
+from .storage_apply import read_request, write_status
 
 START = ["/usr/bin/su", "-", "zextras", "-c", "zmcontrol start"]
 TIMEOUT = 15 * 60
 OUTPUT_TAIL = 3000
 REQUEST_ID = re.compile(r"[0-9a-f]{32}")
-
-
-def _write_status(path: Path, status: dict[str, Any], gid: int) -> None:
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(status), encoding="utf-8")
-    os.chown(tmp, 0, gid)
-    os.chmod(tmp, 0o640)
-    os.replace(tmp, path)
 
 
 def apply(control_dir: Path = CONTROL_DIR, run: Any = subprocess.run) -> dict[str, Any]:
@@ -48,7 +40,7 @@ def apply(control_dir: Path = CONTROL_DIR, run: Any = subprocess.run) -> dict[st
         request = read_request(control_dir / "request.json", user.pw_uid)
     except StorageError as exc:
         status["error"] = str(exc)
-        _write_status(control_dir / "status.json", status, user.pw_gid)
+        write_status(control_dir / "status.json", status, user.pw_gid)
         return status
     request_id = request.get("id")
     status["id"] = (
@@ -66,7 +58,7 @@ def apply(control_dir: Path = CONTROL_DIR, run: Any = subprocess.run) -> dict[st
             status["output"] = ((done.stdout or "") + (done.stderr or ""))[-OUTPUT_TAIL:]
         except (OSError, subprocess.TimeoutExpired) as exc:
             status["error"] = f"zmcontrol start: {exc}"[:500]
-    _write_status(control_dir / "status.json", status, user.pw_gid)
+    write_status(control_dir / "status.json", status, user.pw_gid)
     return status
 
 

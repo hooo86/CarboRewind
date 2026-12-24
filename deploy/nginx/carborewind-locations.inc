@@ -12,13 +12,15 @@ ssl_client_certificate /pki/ca.crt;
 ssl_verify_client optional;
 ssl_verify_depth 1;
 
+# X-Forwarded-For is always replaced, never appended to: the API trusts it for the audit
+# trail and the login limits, and a client may send its own.
 client_max_body_size 64m;
 add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
 
 # Agent protocol: forward the verified client certificate and the proxy secret.
 location ^~ /api/agent/ {
     proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto https;
     proxy_set_header X-Client-Verify $ssl_client_verify;
     proxy_set_header X-Client-Cert $ssl_client_escaped_cert;
@@ -30,7 +32,7 @@ location ^~ /api/agent/ {
 location = /api/auth/login {
     limit_req zone=login burst=5 nodelay;
     proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto https;
     proxy_set_header X-Client-Verify "";
     proxy_set_header X-Client-Cert "";
@@ -41,7 +43,7 @@ location = /api/auth/login {
 # Everything else from browsers: never forward certificate headers or the secret.
 location ~ ^/(api|healthz|readyz)(/|$) {
     proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto https;
     proxy_set_header X-Client-Verify "";
     proxy_set_header X-Client-Cert "";
@@ -53,7 +55,7 @@ location ~ ^/(api|healthz|readyz)(/|$) {
 # requests coming through this proxy (404 otherwise, or when no token is set).
 location = /metrics {
     proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto https;
     proxy_set_header X-Client-Verify "";
     proxy_set_header X-Client-Cert "";

@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from carborewind_agent import ops_apply
+from carborewind_agent import ops_apply, storage_apply
 from carborewind_agent.ops import Ops, OpsError
 
 
@@ -22,6 +22,7 @@ def ops_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     me = pwd.getpwuid(os.getuid())
     monkeypatch.setattr(ops_apply.pwd, "getpwnam", lambda _name: me)
     monkeypatch.setattr(ops_apply.os, "chown", lambda *_a: None)
+    monkeypatch.setattr(storage_apply, "ROOT_UID", os.getuid())
     monkeypatch.setattr(ops_apply, "package_manager_running", lambda: None)
     postsuper = tmp_path / "postsuper"
     postsuper.write_text("")

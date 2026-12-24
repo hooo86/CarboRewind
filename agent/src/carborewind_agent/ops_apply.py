@@ -40,7 +40,7 @@ from typing import Any
 
 from .autostart import package_manager_running
 from .storage import AGENT_USER, StorageError
-from .storage_apply import read_request
+from .storage_apply import read_request, write_status
 
 OPS_DIR = Path("/var/lib/carborewind/ops")
 QUEUES = ("deferred", "hold", "active", "incoming")
@@ -68,14 +68,6 @@ UPGRADE = [
     f"/usr/bin/dpkg -i {STAGING}/agent.deb && /bin/systemctl try-restart carborewind-agent",
 ]
 DELETED = re.compile(r"Deleted:\s*(\d+)")
-
-
-def _write_status(path: Path, status: dict[str, Any], gid: int) -> None:
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(status), encoding="utf-8")
-    os.chown(tmp, 0, gid)
-    os.chmod(tmp, 0o640)
-    os.replace(tmp, path)
 
 
 def postsuper_command(queue: str) -> list[str]:
@@ -272,7 +264,7 @@ def apply(ops_dir: Path = OPS_DIR, run: Any = subprocess.run) -> dict[str, Any]:
         request = read_request(ops_dir / "request.json", user.pw_uid)
     except StorageError as exc:
         status["error"] = str(exc)
-        _write_status(ops_dir / "status.json", status, user.pw_gid)
+        write_status(ops_dir / "status.json", status, user.pw_gid)
         return status
     request_id = request.get("id")
     status["id"] = (
@@ -290,7 +282,7 @@ def apply(ops_dir: Path = OPS_DIR, run: Any = subprocess.run) -> dict[str, Any]:
     else:
         status["error"] = "unknown action"
     status["ok"] = not status.get("error")
-    _write_status(ops_dir / "status.json", status, user.pw_gid)
+    write_status(ops_dir / "status.json", status, user.pw_gid)
     return status
 
 

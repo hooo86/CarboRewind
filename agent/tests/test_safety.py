@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
+from carborewind_agent import replicate as replica_module
 from carborewind_agent import worker as worker_mod
 from carborewind_agent.api_client import AgentApi
 from carborewind_agent.backup import AccountBackup
 from carborewind_agent.carbonio.factory import build_client
-from carborewind_agent.replicate import replicate
+from carborewind_agent.replicate import ReplicaError, replicate
 from carborewind_agent.repository import Repository, SpaceError, generate_key
 from carborewind_agent.worker import Worker
 
@@ -166,6 +168,7 @@ def test_replica_stops_before_filling_copy02(tmp_path: Path) -> None:
 def test_replica_takes_the_key_of_a_new_repository(tmp_path: Path) -> None:
     kek = generate_key()
     old = Repository.init(tmp_path / "repo", kek)
+    before = old.put(b"before").blob_id
     copy = tmp_path / "copy"
     replicate(old.root, copy, require_mount=False)
     # The repository is started again: same file sizes, another key.
@@ -173,11 +176,63 @@ def test_replica_takes_the_key_of_a_new_repository(tmp_path: Path) -> None:
         entry.rename(tmp_path / f"old-{entry.name}")
     new = Repository.init(old.root, kek)
     new.put(b"after")
-    replicate(new.root, copy, require_mount=False)
+    done = replicate(new.root, copy, require_mount=False)
     assert (copy / "keys" / "master.json").read_bytes() == (
         new.root / "keys" / "master.json"
     ).read_bytes()
     assert Repository.open(copy, kek).repo_id == new.repo_id
+    # The old copy is not lost: set aside, complete and readable.
+    assert done.set_aside is not None and done.to_payload()["set_aside"] == done.set_aside
+    aside = Repository.open(Path(done.set_aside), kek)
+    assert aside.repo_id == old.repo_id and aside.get(before) == b"before"
+    assert not Repository.open(copy, kek).has(before)
+    again = replicate(new.root, copy, require_mount=False)
+    assert (again.set_aside, again.copied, again.deleted) == (None, 0, 0)
+    assert "set_aside" not in again.to_payload()  # accepted by a server before 2.5.1
+    assert aside.get(before) == b"before"
+
+
+def test_replica_never_deletes_what_it_could_not_list(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = Repository.init(tmp_path / "repo", generate_key())
+    blob = repo.put(b"kept").blob_id
+    copy = tmp_path / "copy"
+    replicate(repo.root, copy, require_mount=False)
+    kept = copy / "blobs" / blob[:2] / blob
+    real = os.scandir
+
+    def broken(path: Any = ".") -> Any:
+        if str(path) == str(repo.root / "blobs"):
+            raise OSError(5, "Input/output error", str(path))
+        return real(path)
+
+    with monkeypatch.context() as m:
+        m.setattr(os, "scandir", broken)
+        with pytest.raises(ReplicaError, match="cannot list"):
+            replicate(repo.root, copy, require_mount=False)
+    assert kept.exists()
+    # The share answers with an incomplete listing, without any error.
+    listing = replica_module._files
+    with monkeypatch.context() as m:
+        m.setattr(
+            replica_module,
+            "_files",
+            lambda root: {
+                k: v for k, v in listing(root).items() if root != repo.root or blob not in k
+            },
+        )
+        partial = replicate(repo.root, copy, require_mount=False)
+    assert kept.exists() and partial.deleted == 0 and "still there" in partial.errors[0]
+    # The whole directory is missing.
+    (repo.root / "blobs").rename(tmp_path / "elsewhere")
+    with pytest.raises(ReplicaError, match="left untouched"):
+        replicate(repo.root, copy, require_mount=False)
+    assert kept.exists()
+    (tmp_path / "elsewhere").rename(repo.root / "blobs")
+    repo.delete(blob)  # a real purge is still mirrored
+    assert replicate(repo.root, copy, require_mount=False).deleted == 1
+    assert not kept.exists()
 
 
 def test_no_guard_without_configuration(tmp_path: Path) -> None:

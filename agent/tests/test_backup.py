@@ -356,3 +356,68 @@ def test_backup_falls_back_when_batched_metadata_is_refused(
     fake.calls.clear()
     result = AccountBackup(client, repo).run(box.id, box.name, "s1", 1)
     assert result.item_count == 3 and fake.calls.count("GetItemRequest") == 3
+
+
+def test_item_in_error_is_read_again_by_the_next_backup(
+    client: CarbonioClient,
+    repo: Repository,
+    alice: Mailbox,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine = AccountBackup(client, repo)
+    first = _full(engine, alice)
+    late = alice.add("m", 2, eml("Nouveau")).id
+    gone = alice.add("cn", 7, b"BEGIN:VCARD\r\nFN:X\r\nEND:VCARD\r\n").id
+    real_fetch = client.fetch_raw
+
+    def failing(name: str, account_id: str, item_id: int) -> bytes:
+        if item_id in (late, gone):
+            raise SoapFaultError("service.TEMPORARILY_UNAVAILABLE", "busy")
+        return real_fetch(name, account_id, item_id)
+
+    monkeypatch.setattr(client, "fetch_raw", failing)
+    second = engine.run(alice.id, alice.name, "s2", 2, previous=("s1", first.token))
+    assert set(second.errors) == {late, gone}
+    # Still refused: reported again, not forgotten.
+    third = engine.run(alice.id, alice.name, "s3", 3, previous=("s2", second.token))
+    assert set(third.errors) == {late, gone}
+    monkeypatch.setattr(client, "fetch_raw", real_fetch)
+    del alice.items[gone]  # no tombstone: only GetItem tells
+    fourth = engine.run(alice.id, alice.name, "s4", 4, previous=("s3", third.token))
+    assert not fourth.partial
+    assert set(fourth.added) == {late}
+    assert fourth.added[late].subject == "Nouveau" and fourth.added[late].kind == "message"
+
+
+@pytest.mark.parametrize("case", ["token", "expired", "old_agent"])
+def test_resume_reads_again_what_changed_meanwhile(
+    client: CarbonioClient,
+    repo: Repository,
+    alice: Mailbox,
+    monkeypatch: pytest.MonkeyPatch,
+    case: str,
+) -> None:
+    states: list[dict[str, Any]] = []
+    reads: list[int] = []
+    real_fetch = client.fetch_raw
+
+    def fetch(name: str, account_id: str, item_id: int) -> bytes:
+        reads.append(item_id)
+        if len(reads) == 3:
+            raise RuntimeError("agent killed")
+        return real_fetch(name, account_id, item_id)
+
+    monkeypatch.setattr(client, "fetch_raw", fetch)
+    engine = AccountBackup(client, repo, checkpoint_every=1)
+    with pytest.raises(RuntimeError, match="killed"):
+        engine.run(alice.id, alice.name, "s1", 1, checkpoint=states.append)
+    state = json.loads(json.dumps(states[-1]))
+    moved, untouched = sorted(int(k) for k in state["done"])
+    alice.modify(moved, folder=5)
+    if case == "expired":
+        alice.purge_tombstones()
+    elif case == "old_agent":
+        del state["token"]
+    engine.run(alice.id, alice.name, "s1", 1, resume=state)
+    assert repo.get_manifest(alice.id, "s1")["items"][str(moved)]["folder"] == 5
+    assert (untouched in reads[3:]) is (case != "token")  # not read twice when it is known

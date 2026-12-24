@@ -754,13 +754,16 @@ class CarbonioClient:
 
     def get_item_meta(self, account_id: str, item_id: int) -> dict[str, Any]:
         """Flags, tags, folder, dates of one item (``GetItemRequest``)."""
+        return self.get_item(account_id, item_id)[1]
+
+    def get_item(self, account_id: str, item_id: int) -> tuple[str, dict[str, Any]]:
+        """Kind and metadata of one item (``GetItemRequest``)."""
         resp = self._mail.invoke(
             "GetItem", NS_MAIL, {"item": {"id": str(item_id)}}, token=self._as(account_id)
         )
-        for element in ITEM_ELEMENTS:
+        for element, kind in ITEM_ELEMENTS.items():
             if resp.get(element):
-                item: dict[str, Any] = resp[element][0]
-                return item
+                return kind, resp[element][0]
         raise SoapFaultError("mail.NO_SUCH_ITEM", f"item {item_id} not found")
 
     def messages_meta(self, account_id: str, item_ids: list[int]) -> dict[int, dict[str, Any]]:

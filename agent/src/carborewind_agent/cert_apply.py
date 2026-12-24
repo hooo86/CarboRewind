@@ -35,7 +35,7 @@ from cryptography import x509
 
 from .certcheck import CERT_DIR, valid_name
 from .storage import AGENT_USER, StorageError
-from .storage_apply import read_request
+from .storage_apply import read_request, write_status
 
 ZEXTRAS = "zextras"
 CERTBOTS = (  # (path, run as zextras)
@@ -65,14 +65,6 @@ RESTART = [
 TIMEOUT = 10 * 60
 OUTPUT_TAIL = 3000
 REQUEST_ID = re.compile(r"[0-9a-f]{32}")
-
-
-def _write_status(path: Path, status: dict[str, Any], gid: int) -> None:
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(status), encoding="utf-8")
-    os.chown(tmp, 0, gid)
-    os.chmod(tmp, 0o640)
-    os.replace(tmp, path)
 
 
 def not_after(path: Path) -> datetime | None:
@@ -125,7 +117,7 @@ def apply(cert_dir: Path = CERT_DIR, run: Any = subprocess.run) -> dict[str, Any
         request = read_request(cert_dir / "request.json", user.pw_uid)
     except StorageError as exc:
         status["error"] = str(exc)
-        _write_status(cert_dir / "status.json", status, user.pw_gid)
+        write_status(cert_dir / "status.json", status, user.pw_gid)
         return status
     request_id = request.get("id")
     status["id"] = (
@@ -173,7 +165,7 @@ def apply(cert_dir: Path = CERT_DIR, run: Any = subprocess.run) -> dict[str, Any
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired, KeyError) as exc:
         status["error"] = str(exc)[:500]
     status["output"] = "\n".join(output)[-OUTPUT_TAIL:]
-    _write_status(cert_dir / "status.json", status, user.pw_gid)
+    write_status(cert_dir / "status.json", status, user.pw_gid)
     return status
 
 

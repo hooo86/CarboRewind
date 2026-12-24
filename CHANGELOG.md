@@ -5,6 +5,22 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-24
+
+### Fixed
+
+- **Purge** : elle ne s'exécute plus en même temps qu'une sauvegarde ou un archivage, et sa liste est recalculée à chaque tentative. Avec plusieurs tâches en parallèle, elle pouvait supprimer un contenu qu'une sauvegarde en cours venait de réutiliser.
+- **Copie 02** :
+  - si le dépôt principal est recréé, l'ancienne copie est mise de côté dans `previous/` au lieu d'être effacée ;
+  - une erreur de lecture du dépôt arrête la réplication au lieu de faire passer les fichiers pour supprimés.
+- **Éléments en erreur** : un élément qu'une sauvegarde n'a pas pu lire est relu à la sauvegarde suivante. Il était ignoré jusqu'à sa prochaine modification ou jusqu'à une sauvegarde complète.
+- **Reprise d'une sauvegarde interrompue** : les éléments modifiés pendant l'interruption sont relus.
+
+### Security
+
+- Les tâches root de l'agent ne suivent plus les liens symboliques placés dans les dossiers de l'agent.
+- L'adresse IP du journal d'audit et de la limite de connexions ne peut plus être choisie par le client (`X-Forwarded-For`).
+
 ## [2.5.0] - 2026-12-21
 
 ### Added

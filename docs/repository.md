@@ -89,8 +89,9 @@ systemctl start carborewind-agent
 
 - Le premier passage de chaque politique fait une sauvegarde **complète** : l'agent (2.3.2 et plus)
   constate que l'instantané précédent n'existe plus et ne tente pas d'incrémentale.
-- La copie 02 reprend la nouvelle clé au passage suivant de la réplication, et les anciens fichiers y
-  sont supprimés.
+- La copie 02 n'est pas écrasée : au passage suivant de la réplication, l'agent (2.5.1 et plus) déplace
+  l'ancienne copie dans `previous/<date>-<id>/`, où elle reste un dépôt complet, lisible avec la même clé,
+  puis copie le nouveau dépôt. Prévoyez la place, et supprimez ce dossier vous-même quand il n'est plus utile.
 - Les anciens points de restauration restent affichés jusqu'à leur expiration, mais ne sont plus
   restaurables.
 - Supprimez `repository-old` depuis l'interface du NAS : c'est plus rapide qu'à travers le partage.

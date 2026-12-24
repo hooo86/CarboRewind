@@ -10,7 +10,7 @@ from typing import Any, ClassVar
 
 import pytest
 
-from carborewind_agent import control_apply
+from carborewind_agent import control_apply, storage_apply
 from carborewind_agent.autostart import AutoStart, core_down, package_manager_running
 from carborewind_agent.mailtest import MailTest
 
@@ -106,6 +106,7 @@ def control(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     me = pwd.getpwuid(os.getuid())
     monkeypatch.setattr(control_apply.pwd, "getpwnam", lambda _name: me)
     monkeypatch.setattr(control_apply.os, "chown", lambda *_a: None)
+    monkeypatch.setattr(storage_apply, "ROOT_UID", os.getuid())
     monkeypatch.setattr(control_apply, "package_manager_running", lambda: None)
     path = tmp_path / "control"
     path.mkdir()
