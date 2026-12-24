@@ -110,6 +110,20 @@ def _stage(live: Path) -> None:
         os.chmod(path, 0o640)
 
 
+def _restore_key(key: bytes | None, crt: bytes | None) -> None:
+    """After a failed deployment: put back the key of the certificate still in place."""
+    if key is None or _read(COMMERCIAL / "commercial.crt") != crt:
+        return  # nothing to put back, or zmcertmgr did install the new certificate
+    (COMMERCIAL / "commercial.key").write_bytes(key)  # same owner and mode
+
+
+def _read(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
 def apply(cert_dir: Path = CERT_DIR, run: Any = subprocess.run) -> dict[str, Any]:
     user = pwd.getpwnam(AGENT_USER)
     status: dict[str, Any] = {"at": datetime.now(UTC).isoformat(), "ok": False, "renewed": False}
@@ -156,9 +170,16 @@ def apply(cert_dir: Path = CERT_DIR, run: Any = subprocess.run) -> dict[str, Any
                 status["ok"] = True
                 status["error"] = "certbot did not produce a newer certificate (not due yet?)"
             else:
-                _stage(live)
-                if step(DEPLOY) != 0:
-                    raise RuntimeError("zmcertmgr deploycrt failed")
+                # zmcertmgr reads the new key at the place of the current one.
+                old_key = _read(COMMERCIAL / "commercial.key")
+                old_crt = _read(COMMERCIAL / "commercial.crt")
+                try:
+                    _stage(live)
+                    if step(DEPLOY) != 0:
+                        raise RuntimeError("zmcertmgr deploycrt failed")
+                except BaseException:
+                    _restore_key(old_key, old_crt)
+                    raise
                 for cmd in RESTART:
                     step(cmd)
                 status["ok"] = status["renewed"] = True

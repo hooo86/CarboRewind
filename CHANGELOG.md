@@ -5,6 +5,23 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-24
+
+### Fixed
+
+- **Active Directory injoignable** : une panne de l'annuaire n'est plus comptée comme un mauvais mot de passe et ne verrouille plus les comptes. L'audit indique `directory_unavailable`.
+- **Compte AD déplacé ou renommé** : l'audit indique `directory_moved`, et *Comptes d'accès → Modifier* permet de le **relier**, même sans mot de passe local.
+- **Compte Carbonio renommé dans un autre domaine** : il est rattaché à son nouveau domaine, et les droits par domaine suivent.
+- **Certificat Carbonio** : si le déploiement échoue, la clé du certificat en place est remise.
+
+### Security
+
+- Interface : `react-router` 7 et `i18next` 27, qui corrigent les alertes de sécurité connues.
+
+### Changed
+
+- La CI GitHub s'exécute aussi sur les branches `feature/**`.
+
 ## [2.5.1] - 2026-12-24
 
 ### Fixed

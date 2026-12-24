@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
@@ -13,7 +14,7 @@ import { NoticeBar, type Notice } from "../components/notices";
 /** One notice for « N added, M already there, K unknown ». */
 export function membersNotice(
   r: ListMembersResult,
-  t: (k: string, o?: Record<string, unknown>) => string,
+  t: TFunction,
 ): Notice {
   const parts = [t("lists.added", { count: r.added })];
   if (r.already) parts.push(t("lists.already", { count: r.already }));

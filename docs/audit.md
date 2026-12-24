@@ -19,7 +19,7 @@ le préfixe `'`.
 
 | Action | Émis par | Détails |
 |---|---|---|
-| `auth.login` | connexion | `reason` en cas d'échec : `bad_credentials`, `locked`, `inactive`, `no_role`, `rate_limited` |
+| `auth.login` | connexion | `reason` en cas d'échec : `bad_credentials`, `locked`, `inactive`, `no_role`, `rate_limited`, `directory_unavailable`, `directory_moved` |
 | `auth.logout` | déconnexion | — |
 | `authz.denied` | refus RBAC | `permission`, `method`, `path` (et `domain` le cas échéant) |
 | `user.create`, `user.update`, `user.role.grant`, `user.role.revoke` | administration | changements, sessions révoquées |

@@ -92,8 +92,8 @@ Chaque tentative est inscrite dans `audit_events`, chaînée par hash, avec acti
 | Action | Résultat | `details.reason` |
 |---|---|---|
 | `auth.login` | `success` | `auth_source` |
-| `auth.login` | `failure` | `bad_credentials` |
-| `auth.login` | `denied` | `locked`, `inactive`, `no_role`, `rate_limited` |
+| `auth.login` | `failure` | `bad_credentials`, `directory_unavailable` |
+| `auth.login` | `denied` | `locked`, `inactive`, `no_role`, `rate_limited`, `directory_moved` |
 | `auth.logout` | `success` | — |
 | `user.create` (CLI) | `success` | `username`, `role` |
 
@@ -176,8 +176,14 @@ nom d'utilisateur, puis compte AD lié, puis adresse e-mail ; deux comptes au m�
 Verrouillage après échecs, double authentification (TOTP) et limites par IP s'appliquent de la même
 façon quel que soit le mot de passe utilisé.
 
+**Annuaire injoignable** : le mot de passe local fonctionne toujours. Les autres connexions sont refusées
+(raison `directory_unavailable` dans l'audit) sans compter comme un échec : une panne ne verrouille personne.
+
 ### Lier ou fusionner (Comptes d'accès → Modifier)
 
+- **Relier** : quand un compte AD est déplacé dans une autre OU ou renommé, son lien ne correspond plus et la
+  connexion est refusée (raison `directory_moved`, avec le nouveau DN). Rechercher le compte et cliquer sur
+  *Lier à la place*. Ce n'est pas automatique : un homonyme recréé ailleurs hériterait sinon des droits.
 - **Lier** : rechercher le compte dans l'annuaire (identifiant, UPN, e-mail ou nom) et cliquer sur
   *Lier* : l'utilisateur local garde son mot de passe et accepte aussi celui d'AD. *Délier* revient au
   seul mot de passe local (sessions fermées).

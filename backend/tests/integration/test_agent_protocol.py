@@ -964,6 +964,21 @@ def _carbonio(engine: Engine, account_id: uuid.UUID) -> str:
         return value
 
 
+def test_inventory_moves_an_account_renamed_into_another_domain(
+    agent: AgentHandle, engine: Engine
+) -> None:
+    entry = {"carbonio_id": uuid.uuid4().hex, "status": "active"}
+    for _ in range(2):
+        domain = f"m{uuid.uuid4().hex[:6]}.test"
+        body = {"accounts": [{**entry, "email": f"Moved@{domain}"}]}
+        assert agent.post("/inventory", body).status_code == 200
+        with Session(engine) as s:
+            account = s.scalar(select(Account).where(Account.carbonio_id == entry["carbonio_id"]))
+            assert account is not None
+            owner = s.get(Domain, account.domain_id)
+            assert owner is not None and owner.name == domain
+
+
 def test_inventory_stores_account_details(agent: AgentHandle, engine: Engine) -> None:
     email = f"det@{uuid.uuid4().hex[:6]}.test"
     cid = uuid.uuid4().hex

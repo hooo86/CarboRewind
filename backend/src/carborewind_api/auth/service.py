@@ -4,6 +4,7 @@ factor (TOTP), account lockout, audit."""
 from __future__ import annotations
 
 import enum
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -18,7 +19,15 @@ from ..db.models import AuthSource, Outcome, User
 from ..security import totp
 from ..security.passwords import hash_password, needs_rehash, verify_password
 from . import directory
-from .ldap import ConnectionFactory, LdapAuthenticator, LdapIdentity, short_login
+from .ldap import (
+    ConnectionFactory,
+    DirectoryError,
+    LdapAuthenticator,
+    LdapIdentity,
+    short_login,
+)
+
+log = logging.getLogger(__name__)
 
 
 class LoginFailure(enum.StrEnum):
@@ -28,6 +37,10 @@ class LoginFailure(enum.StrEnum):
     NO_ROLE = "no_role"
     OTP_REQUIRED = "otp_required"  # password right, second factor missing: ask for it
     BAD_OTP = "bad_otp"
+    DIRECTORY_UNAVAILABLE = "directory_unavailable"  # nobody could check the password
+    # Right directory password, but the account is no longer where the link says (moved to
+    # another OU, renamed, or replaced by a namesake): an administrator links it again.
+    DIRECTORY_MOVED = "directory_moved"
 
 
 @dataclass
@@ -131,17 +144,26 @@ async def authenticate(
     user, ambiguous = await find_login_user(db, login)
     directory_auth = await directory.current(db, settings, ldap, ldap_factory)
 
-    async def fail(reason: LoginFailure, target: User | None) -> LoginResult:
+    async def fail(reason: LoginFailure, target: User | None, **details: str) -> LoginResult:
         await audit.record(
             db,
             action="auth.login",
             outcome=Outcome.FAILURE
-            if reason in (LoginFailure.BAD_CREDENTIALS, LoginFailure.BAD_OTP)
+            if reason
+            in (
+                LoginFailure.BAD_CREDENTIALS,
+                LoginFailure.BAD_OTP,
+                LoginFailure.DIRECTORY_UNAVAILABLE,
+            )
             else Outcome.DENIED,
             actor_id=str(target.id) if target else None,
             actor_name=login,
             source_ip=source_ip,
-            details={"reason": reason.value, **({"ambiguous": True} if ambiguous else {})},
+            details={
+                "reason": reason.value,
+                **details,
+                **({"ambiguous": True} if ambiguous else {}),
+            },
         )
         return LoginResult(None, reason)
 
@@ -165,14 +187,22 @@ async def authenticate(
     )
     if not ok and directory_auth is not None and not ambiguous and (user is None or directory_user):
         term = (user.ldap_login or user.ldap_upn) if user is not None else None
-        identity = await anyio.to_thread.run_sync(
-            directory_auth.authenticate, term or username.strip(), password
-        )
+        try:
+            identity = await anyio.to_thread.run_sync(
+                directory_auth.authenticate, term or username.strip(), password
+            )
+        except DirectoryError as exc:
+            # Not counted as a failure: an outage would lock everybody out, local password
+            # included. The limits per address still apply.
+            log.error("directory unavailable during a login", extra={"error": str(exc)})
+            return await fail(LoginFailure.DIRECTORY_UNAVAILABLE, user)
         if identity is not None and user is not None:
             if user.ldap_dn is None or _same_dn(user.ldap_dn, identity.dn):
                 ok, via = True, "directory"
                 if user.ldap_dn is None:
                     link_identity(user, identity)
+            else:
+                return await fail(LoginFailure.DIRECTORY_MOVED, user, dn=identity.dn)
         elif identity is not None:
             linked = await db.scalar(
                 select(User)

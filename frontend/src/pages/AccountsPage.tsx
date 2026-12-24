@@ -6,6 +6,7 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
@@ -58,7 +59,7 @@ type Column = {
   sort?: string;
   render: (
     a: AccountItem,
-    t: (k: string, o?: Record<string, unknown>) => string,
+    t: TFunction,
   ) => ReactNode;
   num?: boolean;
   /** Free text that may break over several lines (keeps the table within the page). */
@@ -345,7 +346,7 @@ function saveColumns(columns: string[]): void {
 /** Human label of one filter, e.g. "Usage ≥ 80". */
 export function filterLabel(
   raw: string,
-  t: (k: string, o?: Record<string, unknown>) => string,
+  t: TFunction,
 ): string {
   const preset = PRESETS.find(
     (p) => p.filters.length === 1 && p.filters[0] === raw,
@@ -401,7 +402,7 @@ export function groupLabel(
   field: string,
   type: FieldType,
   value: string | null,
-  t: (k: string, o?: Record<string, unknown>) => string,
+  t: TFunction,
 ): string {
   if (value === null) return t("groups.none");
   if (type === "boolean") return value === "true" ? t("yes") : t("no");
@@ -2174,7 +2175,7 @@ export function AccountsPage() {
                 <p className="muted small">
                   {t("groups.summary", {
                     groups: list.length,
-                    count: list.reduce((n, g) => n + g.count, 0),
+                    count: list.reduce<number>((n, g) => n + g.count, 0),
                   })}
                 </p>
                 {list.map((g) => (

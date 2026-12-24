@@ -97,8 +97,11 @@ export function DirectoryLinkSection({
       ) : (
         <p className="muted small">{t("directory.notLinked")}</p>
       )}
-      {local && (
+      {(local || linked) && (
         <>
+          {!local && (
+            <p className="muted small">{t("directory.relinkHelp")}</p>
+          )}
           <form className="row" onSubmit={(e) => void search(e)}>
             <label className="grow">
               {t("directory.search")}
@@ -169,7 +172,8 @@ export function DirectoryLinkSection({
                               : t("directory.link")}
                           </button>
                         )}
-                        {e.linked_user_id &&
+                        {local &&
+                          e.linked_user_id &&
                           e.linked_user_id !== user.id &&
                           e.linked_user && (
                             <button
@@ -192,7 +196,7 @@ export function DirectoryLinkSection({
               </table>
             </div>
           )}
-          {directoryUsers.length > 0 && (
+          {local && directoryUsers.length > 0 && (
             <div className="row">
               <label className="grow">
                 {t("directory.mergeUser")}
@@ -225,7 +229,9 @@ export function DirectoryLinkSection({
               </button>
             </div>
           )}
-          <p className="muted small">{t("directory.mergeHelp")}</p>
+          {local && (
+            <p className="muted small">{t("directory.mergeHelp")}</p>
+          )}
         </>
       )}
     </>

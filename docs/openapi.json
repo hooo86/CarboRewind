@@ -15372,7 +15372,7 @@
   "info": {
     "description": "Hot, point-in-time backup and restore for Carbonio mail servers.",
     "title": "CarboRewind API",
-    "version": "2.5.1"
+    "version": "2.5.2"
   },
   "openapi": "3.1.0",
   "paths": {

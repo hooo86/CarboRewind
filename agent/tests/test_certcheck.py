@@ -266,6 +266,33 @@ def test_cert_apply_renews_and_deploys(root: dict[str, Path]) -> None:
     assert saved["id"] == "a" * 32 and saved["not_after"].startswith("2027-02")
 
 
+@pytest.mark.parametrize("installed", [False, True])
+def test_cert_apply_failed_deployment_keeps_a_matching_key(
+    root: dict[str, Path], installed: bool
+) -> None:
+    old, old_key = make_cert("mail.lnhc.dz", 5)
+    (root["commercial"] / "commercial.crt").write_bytes(old)
+    (root["commercial"] / "commercial.key").write_bytes(old_key)
+
+    def run(cmd: list[str], **_kw: Any) -> subprocess.CompletedProcess[str]:
+        if "renew" in cmd:
+            _live(root, 90)
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        assert cmd == cert_apply.DEPLOY  # nothing is restarted after the failure
+        new_key = (root["live"] / "mail.lnhc.dz" / "privkey.pem").read_bytes()
+        assert (root["commercial"] / "commercial.key").read_bytes() == new_key
+        if installed:  # it failed after installing the certificate
+            new = (root["live"] / "mail.lnhc.dz" / "cert.pem").read_bytes()
+            (root["commercial"] / "commercial.crt").write_bytes(new)
+        raise subprocess.TimeoutExpired(cmd, 1)
+
+    _ask(root["cert"], {"id": "a" * 32, "action": "renew", "name": "mail.lnhc.dz"})
+    status = cert_apply.apply(root["cert"], run=run)
+    assert status["ok"] is False and status["renewed"] is False
+    key = (root["commercial"] / "commercial.key").read_bytes()
+    assert (key == old_key) is not installed
+
+
 def test_cert_apply_dry_run_only_tests(root: dict[str, Path]) -> None:
     """« Tester le renouvellement » : certbot --dry-run, nothing deployed nor restarted."""
     old, _ = make_cert("mail.lnhc.dz", 5)

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from typing import Any
 
 import pytest
 
@@ -27,6 +28,7 @@ from .conftest import (
     AD_SERVICE_DN,
     ALICE_DN,
     HSERIAK_DN,
+    SERVICE_DN,
     Factory,
     SettingsFactory,
 )
@@ -134,7 +136,28 @@ def test_ldap_injection_does_not_match_everyone(
 
 def test_ldap_service_bind_failure(ldap_factory: Factory, ldap_settings: SettingsFactory) -> None:
     auth = LdapAuthenticator(ldap_settings(ldap_bind_password="wrong"), ldap_factory)
-    assert auth.authenticate("alice", "alice-password-123") is None
+    # Not « wrong password »: nobody could check it.
+    with pytest.raises(DirectoryError):
+        auth.authenticate("alice", "alice-password-123")
+
+
+def test_ldap_busy_is_not_a_wrong_password(
+    ldap_factory: Factory, ldap_settings: SettingsFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def busy(user: str | None, password: str | None) -> Any:
+        conn = ldap_factory(user, password)
+        if user == SERVICE_DN:
+            return conn
+
+        def bind() -> bool:
+            conn.result = {"result": 51, "description": "busy"}
+            return False
+
+        monkeypatch.setattr(conn, "bind", bind)
+        return conn
+
+    with pytest.raises(DirectoryError, match="busy"):
+        LdapAuthenticator(ldap_settings(), busy).authenticate("alice", "alice-password-123")
 
 
 def test_ldap_requires_tls(ldap_settings: SettingsFactory) -> None:

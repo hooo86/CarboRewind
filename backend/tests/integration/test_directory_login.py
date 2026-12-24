@@ -8,6 +8,8 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from ldap3 import Connection
+from ldap3.core.exceptions import LDAPSocketOpenError
 from sqlalchemy import Engine, delete, select
 from sqlalchemy.orm import Session
 
@@ -223,3 +225,63 @@ def test_directory_user_gets_a_local_password(api: TestClient, engine: Engine) -
     assert r.status_code == 200 and r.json()["auth_source"] == "local"
     assert _login(api, "hseriak", PASSWORD).status_code == 200
     assert _login(api, "hseriak@corp.test", AD_PASSWORD).status_code == 200
+
+
+def _last_login(engine: Engine, actor: str) -> dict[str, object]:
+    with Session(engine) as s:
+        event = s.scalar(
+            select(AuditEvent)
+            .where(AuditEvent.action == "auth.login", AuditEvent.actor_name == actor)
+            .order_by(AuditEvent.id.desc())
+            .limit(1)
+        )
+        assert event is not None
+        return event.details
+
+
+def test_directory_outage_locks_nobody(
+    api: TestClient, engine: Engine, ad_factory: Factory
+) -> None:
+    h = _admin(api, engine)
+    _configure(api, h)
+    name = f"out{uuid.uuid4().hex[:6]}"
+    local = api.post("/api/users", json={"username": name, "password": PASSWORD}, headers=h).json()
+    api.post(f"/api/users/{local['id']}/roles", json={"role": "viewer"}, headers=h)
+    r = api.post(f"/api/users/{local['id']}/directory", json={"login": "hseriak"}, headers=h)
+    assert r.status_code == 200, r.text
+
+    def down(user: str | None, password: str | None) -> Connection:
+        raise LDAPSocketOpenError("unable to open socket")
+
+    api.app.state.ldap_factory = down  # type: ignore[attr-defined]
+    for _ in range(8):  # more than the lockout threshold
+        assert _login(api, name, AD_PASSWORD).status_code == 401
+    assert _last_login(engine, name)["reason"] == "directory_unavailable"
+    assert _login(api, name, PASSWORD).status_code == 200
+    api.app.state.ldap_factory = ad_factory  # type: ignore[attr-defined]
+    assert _login(api, name, AD_PASSWORD).status_code == 200
+    # A real wrong password is still counted.
+    for _ in range(5):
+        assert _login(api, name, "wrong-password-123").status_code == 401
+    assert _login(api, name, PASSWORD).status_code == 401
+    assert _last_login(engine, name)["reason"] == "locked"
+
+
+def test_moved_directory_account_is_linked_again(api: TestClient, engine: Engine) -> None:
+    h = _admin(api, engine)
+    _configure(api, h)
+    assert _login(api, "hseriak", AD_PASSWORD).status_code == 401  # created, no role
+    with Session(engine) as s, s.begin():
+        user = s.scalar(select(User).where(User.username == "hseriak"))
+        assert user is not None
+        user_id = user.id
+        user.ldap_dn = "cn=Hocine Seriak,ou=old,dc=corp,dc=test"  # moved since
+    h = _admin(api, engine)
+    api.post(f"/api/users/{user_id}/roles", json={"role": "viewer"}, headers=h)
+    for _ in range(6):
+        assert _login(api, "hseriak", AD_PASSWORD).status_code == 401
+    assert _last_login(engine, "hseriak") == {"reason": "directory_moved", "dn": HSERIAK_DN}
+    h = _admin(api, engine)
+    r = api.post(f"/api/users/{user_id}/directory", json={"login": "hseriak"}, headers=h)
+    assert r.status_code == 200 and r.json()["ldap_dn"] == HSERIAK_DN
+    assert _login(api, "hseriak", AD_PASSWORD).status_code == 200

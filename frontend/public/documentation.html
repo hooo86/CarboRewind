@@ -3366,7 +3366,7 @@ le préfixe <code>&#39;</code>.</p>
 <tbody><tr>
 <td><code>auth.login</code></td>
 <td>connexion</td>
-<td><code>reason</code> en cas d&#39;échec : <code>bad_credentials</code>, <code>locked</code>, <code>inactive</code>, <code>no_role</code>, <code>rate_limited</code></td>
+<td><code>reason</code> en cas d&#39;échec : <code>bad_credentials</code>, <code>locked</code>, <code>inactive</code>, <code>no_role</code>, <code>rate_limited</code>, <code>directory_unavailable</code>, <code>directory_moved</code></td>
 </tr>
 <tr>
 <td><code>auth.logout</code></td>
@@ -4967,12 +4967,12 @@ intersite ne peut pas envoyer ce type sans pré-requête CORS, que l&#39;API ref
 <tr>
 <td><code>auth.login</code></td>
 <td><code>failure</code></td>
-<td><code>bad_credentials</code></td>
+<td><code>bad_credentials</code>, <code>directory_unavailable</code></td>
 </tr>
 <tr>
 <td><code>auth.login</code></td>
 <td><code>denied</code></td>
-<td><code>locked</code>, <code>inactive</code>, <code>no_role</code>, <code>rate_limited</code></td>
+<td><code>locked</code>, <code>inactive</code>, <code>no_role</code>, <code>rate_limited</code>, <code>directory_moved</code></td>
 </tr>
 <tr>
 <td><code>auth.logout</code></td>
@@ -5096,8 +5096,13 @@ lui ajoute un mot de passe local (il accepte alors les deux), ou le fusionne ave
 </ul>
 <p>Verrouillage après échecs, double authentification (TOTP) et limites par IP s&#39;appliquent de la même
 façon quel que soit le mot de passe utilisé.</p>
+<p><strong>Annuaire injoignable</strong> : le mot de passe local fonctionne toujours. Les autres connexions sont refusées
+(raison <code>directory_unavailable</code> dans l&#39;audit) sans compter comme un échec : une panne ne verrouille personne.</p>
 <h4 id="authentication--lier-ou-fusionner-comptes-d-39-acces-modifier">Lier ou fusionner (Comptes d&#39;accès → Modifier)</h4>
 <ul>
+<li><strong>Relier</strong> : quand un compte AD est déplacé dans une autre OU ou renommé, son lien ne correspond plus et la
+connexion est refusée (raison <code>directory_moved</code>, avec le nouveau DN). Rechercher le compte et cliquer sur
+<em>Lier à la place</em>. Ce n&#39;est pas automatique : un homonyme recréé ailleurs hériterait sinon des droits.</li>
 <li><strong>Lier</strong> : rechercher le compte dans l&#39;annuaire (identifiant, UPN, e-mail ou nom) et cliquer sur
 <em>Lier</em> : l&#39;utilisateur local garde son mot de passe et accepte aussi celui d&#39;AD. <em>Délier</em> revient au
 seul mot de passe local (sessions fermées).</li>

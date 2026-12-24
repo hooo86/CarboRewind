@@ -397,6 +397,8 @@ async def inventory(body: InventoryIn, agent: CurrentAgent, db: DbSession) -> In
                 now,
                 None,
             )
+            # Renamed into another domain: the rights by domain follow.
+            row.domain_id = existing[a.email.split("@")[1].lower()].id
             for key, value in a.details().items():
                 setattr(row, key, value)
             updated += 1

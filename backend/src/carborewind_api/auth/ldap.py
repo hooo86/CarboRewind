@@ -139,6 +139,17 @@ def _default_factory(params: LdapParams) -> ConnectionFactory:
     return connect
 
 
+# Results of a directory that is there but cannot answer: timeLimitExceeded, busy,
+# unavailable. Never to be taken for « wrong password » or « unknown user ».
+_NO_ANSWER = frozenset({3, 51, 52})
+
+
+def _check_answer(conn: Connection) -> None:
+    result = conn.result or {}
+    if result.get("result") in _NO_ANSWER:
+        raise DirectoryError(f"directory: {result.get('description')}")
+
+
 class DirectoryError(RuntimeError):
     """The directory could not be queried (service bind refused, server unreachable...)."""
 
@@ -179,6 +190,7 @@ class LdapAuthenticator:
             attributes=self._attributes(),
             size_limit=limit,
         )
+        _check_answer(service)
         return list(service.entries)
 
     def _identity(self, entry: Entry, typed: str) -> LdapIdentity:
@@ -252,7 +264,10 @@ class LdapAuthenticator:
             raise DirectoryError(repr(exc)) from exc
 
     def authenticate(self, username: str, password: str) -> LdapIdentity | None:
-        """Return the identity on success, None on bad credentials or unknown user."""
+        """Return the identity on success, None on bad credentials or unknown user.
+
+        Raises :class:`DirectoryError` when the directory cannot tell (unreachable, service
+        account refused): the password may well be right."""
         # An empty password would make an *unauthenticated* simple bind succeed (RFC 4513 §5.1.2).
         if not username or not password:
             return None
@@ -263,12 +278,12 @@ class LdapAuthenticator:
             user = self._connect(identity.dn, password)
             try:
                 if not user.bind():
+                    _check_answer(user)
                     return None
             finally:
                 user.unbind()
-        except (LDAPException, DirectoryError) as exc:
-            log.error("LDAP error during authentication", extra={"error": repr(exc)})
-            return None
+        except LDAPException as exc:
+            raise DirectoryError(repr(exc)) from exc
         return LdapIdentity(
             dn=identity.dn,
             username=username,

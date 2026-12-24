@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
@@ -24,7 +25,7 @@ const hhmm = (d: Date) =>
 function lastSeen(
   value: string,
   exact: boolean,
-  t: (k: string, o?: Record<string, unknown>) => string,
+  t: TFunction,
 ): string {
   const at = new Date(value);
   if (exact)

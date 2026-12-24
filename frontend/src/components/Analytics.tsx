@@ -355,7 +355,7 @@ export function AnalyticsPanel() {
           >
             <option value="">
               {t("analytics.allDirections", {
-                count: directions.reduce((s, e) => s + e.accounts, 0),
+                count: directions.reduce<number>((s, e) => s + e.accounts, 0),
               })}
             </option>
             {directions.map((e) => (

@@ -368,6 +368,66 @@ describe("access accounts", () => {
     });
   });
 
+  it("links a moved AD account again, without any local password", async () => {
+    const moved: User = {
+      id: "u4",
+      username: "kbel",
+      display_name: "Karim Bel",
+      email: null,
+      auth_source: "ldap",
+      roles: [],
+      ldap_dn: "cn=Karim Bel,ou=old,dc=corp",
+      ldap_login: "kbel",
+      ldap_upn: "kbel@corp.test",
+    };
+    const entry = {
+      login: "kbel",
+      upn: "kbel@corp.test",
+      email: null,
+      display_name: "Karim Bel",
+      linked_user: null,
+      linked_user_id: null,
+    };
+    const calls = fakeApi({
+      ...basics,
+      "GET /api/auth/me": user("super_admin"),
+      "GET /api/users": page([user("super_admin"), moved]),
+      "GET /api/users/directory/search": [
+        { ...entry, dn: "cn=Karim Bel,ou=new,dc=corp" },
+        {
+          ...entry,
+          dn: "cn=Other,dc=corp",
+          login: "other",
+          linked_user: "ana",
+          linked_user_id: "u2",
+        },
+      ],
+      "POST /api/users/u4/directory": { body: moved },
+    });
+    at("/users");
+    const row = (await screen.findByText("kbel")).closest("tr") as HTMLElement;
+    fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
+    const editor = await screen.findByRole("region", { name: "Account kbel" });
+    expect(within(editor).getByText(/moved or renamed/)).toBeInTheDocument();
+    fireEvent.change(within(editor).getByLabelText("Search the directory"), {
+      target: { value: "karim" },
+    });
+    fireEvent.click(within(editor).getByRole("button", { name: "Search" }));
+    fireEvent.click(
+      await within(editor).findByRole("button", { name: "Link instead" }),
+    );
+    expect(
+      await within(editor).findByText("Linked to AD account kbel."),
+    ).toBeInTheDocument();
+    expect(
+      calls.find((c) => c.url === "/api/users/u4/directory")?.body,
+    ).toEqual({ login: "kbel@corp.test" });
+    // Merging goes into a local user only.
+    expect(
+      within(editor).queryByRole("button", { name: "Merge here" }),
+    ).toBeNull();
+  });
+
   it("links an AD account, merges a directory user, sets the directory", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     const kbel: User = {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
@@ -22,7 +23,7 @@ export const ORG_KINDS: OrgKind[] = ["dg", "dr", "unit", "antenna", "other"];
 /** One notice for « N assigned, M already there, K unknown ». */
 export function assignNotice(
   r: OrgAssignResult,
-  t: (k: string, o?: Record<string, unknown>) => string,
+  t: TFunction,
 ): Notice {
   const parts = [t("org.assigned", { count: r.assigned })];
   if (r.already) parts.push(t("lists.already", { count: r.already }));

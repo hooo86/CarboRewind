@@ -1942,6 +1942,8 @@ export const resources = {
         linkedUser: "Lié à",
         link: "Lier",
         relink: "Lier à la place",
+        relinkHelp:
+          "Compte AD déplacé ou renommé ? Recherchez-le et liez-le de nouveau : son mot de passe AD sera accepté.",
         linked: "Lié au compte AD {{login}}.",
         mergeHere: "Fusionner ici",
         mergeUser: "Fusionner un utilisateur de l'annuaire",
@@ -5206,6 +5208,8 @@ export const resources = {
         linkedUser: "Linked to",
         link: "Link",
         relink: "Link instead",
+        relinkHelp:
+          "AD account moved or renamed? Search for it and link it again: its AD password will be accepted.",
         linked: "Linked to AD account {{login}}.",
         mergeHere: "Merge here",
         mergeUser: "Merge a directory user",

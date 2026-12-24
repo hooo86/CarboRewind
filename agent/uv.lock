@@ -94,7 +94,7 @@ wheels = [
 
 [[package]]
 name = "carborewind-agent"
-version = "2.5.1"
+version = "2.5.2"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },

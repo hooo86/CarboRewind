@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import type { FormEvent } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/endpoints";
@@ -103,7 +104,7 @@ export function buildFull(
 
 function fullLabel(
   cron: string,
-  t: (k: string, o?: Record<string, unknown>) => string,
+  t: TFunction,
 ): string {
   const f = readFull(cron);
   if (f.mode === "weekly")
@@ -183,7 +184,7 @@ function isPlan(p: {
 
 function planLabel(
   plan: WeekPlan,
-  t: (k: string, o?: Record<string, unknown>) => string,
+  t: TFunction,
 ): string {
   const names = (kind: DayPlan) =>
     DAYS.filter((d) => plan.days[d] === kind)
@@ -211,7 +212,7 @@ const DEFAULT_PLAN: WeekPlan = {
 
 function scheduleLabel(
   p: Policy,
-  t: (k: string, o?: Record<string, unknown>) => string,
+  t: TFunction,
 ): string {
   if (isPlan(p)) {
     const plan = readPlan(p.schedule, p.backup_type, p.full_schedule);
@@ -226,7 +227,7 @@ function scheduleLabel(
 
 function retentionLabel(
   r: RetentionRule,
-  t: (k: string, o?: Record<string, unknown>) => string,
+  t: TFunction,
 ): string {
   const parts = (["last", "daily", "weekly", "monthly"] as const)
     .filter((k) => r[k] > 0)
