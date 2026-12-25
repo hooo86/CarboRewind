@@ -96,6 +96,41 @@ def test_package_manager_running(tmp_path: Path) -> None:
     assert package_manager_running(tmp_path / "none") is None
 
 
+UNATTENDED = "unattended-upgr"  # /proc/<pid>/comm is cut at 15 characters
+WAITING = "/usr/bin/python3\0/usr/share/unattended-upgrades/unattended-upgrade-shutdown\0"
+
+
+def _process(proc: Path, pid: str, comm: str, cmdline: str | None) -> None:
+    (proc / pid).mkdir()
+    (proc / pid / "comm").write_text(comm + "\n")
+    if cmdline is not None:
+        (proc / pid / "cmdline").write_text(cmdline)
+
+
+def test_the_waiting_unattended_upgrades_daemon_is_not_an_upgrade(tmp_path: Path) -> None:
+    # Always there on Ubuntu: it blocked every start, mailbox restart and agent update.
+    _process(tmp_path, "1592", UNATTENDED, WAITING + "--wait-for-signal\0")
+    assert package_manager_running(tmp_path) is None
+    _process(tmp_path, "1593", "dpkg", "/usr/bin/dpkg\0--configure\0-a\0")
+    assert package_manager_running(tmp_path) == "dpkg"
+
+
+@pytest.mark.parametrize(
+    "cmdline",
+    [
+        "/usr/bin/python3\0/usr/bin/unattended-upgrade\0",
+        "/usr/bin/python3\0/usr/bin/unattended-upgrade\0--download-only\0",
+        "/usr/bin/python3\0/usr/bin/unattended-upgrade\0/x/unattended-upgrade-shutdown\0",
+        "",  # exiting process
+        None,  # unreadable: assume an upgrade
+    ],
+)
+def test_a_real_unattended_upgrade_still_counts(tmp_path: Path, cmdline: str | None) -> None:
+    _process(tmp_path, "10", UNATTENDED, WAITING)
+    _process(tmp_path, "4242", UNATTENDED, cmdline)
+    assert package_manager_running(tmp_path) == UNATTENDED
+
+
 # ------------------------------------------------------------------ root helper
 
 

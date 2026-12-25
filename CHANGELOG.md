@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.5.3] - 2026-12-25
+
+### Fixed
+
+- **Démarrage automatique de Carbonio, redémarrage de la boîte aux lettres et mise à jour des agents** : ils étaient toujours refusés sur Ubuntu avec « packages being installed (unattended-upgr) ». L'agent prenait le service permanent `unattended-upgrade-shutdown`, qui attend seulement l'arrêt du serveur, pour une installation en cours. Une vraie exécution de `unattended-upgrade` bloque toujours ces actions.
+
+  Les agents 2.5.2 et antérieurs ont ce défaut : ils refusent aussi cette mise à jour. Il faut l'installer une fois à la main (`dpkg -i`), sur le principal et sur le secours.
+
 ## [2.5.2] - 2026-12-24
 
 ### Fixed

@@ -34,6 +34,20 @@ MAX_STARTS = 3
 CORE_SERVICES = {"mta", "mailbox", "directory-server", "ldap"}
 CORE_PORTS = {"port:mta", "port:lmtp", "port:ldap"}
 PACKAGE_TOOLS = {"apt", "apt-get", "dpkg", "unattended-upgr", "aptitude"}
+# Ubuntu's unattended-upgrades.service: a daemon that runs from boot to shutdown and only
+# waits for the shutdown signal. The kernel cuts process names at 15 characters, so its
+# ``comm`` is the same as that of a real ``unattended-upgrade`` run.
+IDLE_DAEMON = "unattended-upgrade-shutdown"
+
+
+def _is_idle_daemon(process: Path) -> bool:
+    """Whether this process is the waiting daemon; when in doubt, no (a real upgrade)."""
+    try:
+        args = (process / "cmdline").read_text(encoding="utf-8", errors="replace").split("\0")
+    except OSError:
+        return False
+    # Run by its interpreter (python3 /usr/share/.../unattended-upgrade-shutdown) or directly.
+    return any(arg.rsplit("/", 1)[-1] == IDLE_DAEMON for arg in args[:2])
 
 
 def package_manager_running(proc: Path = Path("/proc")) -> str | None:
@@ -49,7 +63,7 @@ def package_manager_running(proc: Path = Path("/proc")) -> str | None:
             name = (entry / "comm").read_text(encoding="utf-8", errors="replace").strip()
         except OSError:
             continue
-        if name in PACKAGE_TOOLS:
+        if name in PACKAGE_TOOLS and not _is_idle_daemon(entry):
             return name
     return None
 
