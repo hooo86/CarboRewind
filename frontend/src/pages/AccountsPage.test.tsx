@@ -832,7 +832,7 @@ it("adds a selection, or every result of the filter, to a list", async () => {
     },
   ];
   const result = { added: 1, already: 0, refused: 0, unknown: [], count: 1 };
-  const { calls } = open(user("super_admin"), [item(), ben], {
+  const { calls, lastQuery } = open(user("super_admin"), [item(), ben], {
     "GET /api/lists": lists,
     "POST /api/lists/l1/members": result,
   });
@@ -853,6 +853,11 @@ it("adds a selection, or every result of the filter, to a list", async () => {
   // With a filter: « Add the 2 results to a list » sends the search, not the ids.
   window.history.pushState({}, "", "/accounts?f=domain%3Aeq%3Alnhc.dz");
   window.dispatchEvent(new PopStateEvent("popstate"));
+  // The button first shows with the previous results, then goes away while the filtered
+  // ones load: a click before that is lost.
+  await waitFor(() =>
+    expect(lastQuery().getAll("f")).toEqual(["domain:eq:lnhc.dz"]),
+  );
   fireEvent.click(
     await screen.findByRole("button", { name: "Add the 2 results to a list" }),
   );
