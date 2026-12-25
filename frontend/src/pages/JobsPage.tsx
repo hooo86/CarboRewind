@@ -22,6 +22,7 @@ const KINDS = [
   "replicate",
   "verify",
   "purge",
+  "standby_sync",
 ];
 const SORTS: JobSort[] = [
   "created_at",
@@ -31,6 +32,8 @@ const SORTS: JobSort[] = [
   "duration",
 ];
 const SIZES = [25, 50, 100, 200];
+/** Periods offered, in hours. */
+const PERIODS = [24, 168, 720];
 
 export function JobsPage() {
   const { t } = useTranslation();
@@ -40,6 +43,8 @@ export function JobsPage() {
   const sort = SORTS.find((s) => s === params.get("sort")) ?? "created_at";
   const order = params.get("order") === "asc" ? "asc" : "desc";
   const limit = SIZES.find((n) => String(n) === params.get("limit")) ?? 50;
+  const hours = PERIODS.find((n) => String(n) === params.get("hours"));
+  const unresolved = status === "failed" && params.get("unresolved") === "1";
   const offset = Math.max(0, Number(params.get("offset")) || 0);
   const q = params.get("q") ?? "";
   const [account, setAccount] = useState(q);
@@ -47,8 +52,18 @@ export function JobsPage() {
 
   const [jobs, reload] = useLoad<Page<Job>>(
     () =>
-      api.jobs({ status, kind, q: q || undefined, sort, order, limit, offset }),
-    [status, kind, q, sort, order, limit, offset],
+      api.jobs({
+        status,
+        kind,
+        q: q || undefined,
+        hours,
+        unresolved: unresolved || undefined,
+        sort,
+        order,
+        limit,
+        offset,
+      }),
+    [status, kind, q, hours, unresolved, sort, order, limit, offset],
     5000,
   );
 
@@ -74,7 +89,12 @@ export function JobsPage() {
           {t("jobs.filter")}
           <select
             value={status ?? ""}
-            onChange={(e) => update({ status: e.target.value || undefined })}
+            onChange={(e) =>
+              update({
+                status: e.target.value || undefined,
+                unresolved: undefined,
+              })
+            }
           >
             <option value="">{t("jobs.all")}</option>
             {STATUSES.map((s) => (
@@ -98,6 +118,32 @@ export function JobsPage() {
             ))}
           </select>
         </label>
+        <label>
+          {t("jobs.period")}
+          <select
+            value={hours ?? ""}
+            onChange={(e) => update({ hours: e.target.value || undefined })}
+          >
+            <option value="">{t("jobs.anyPeriod")}</option>
+            {PERIODS.map((n) => (
+              <option key={n} value={n}>
+                {t(`jobs.lastHours.${n}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {status === "failed" && (
+          <label className="check" title={t("jobs.unresolvedHint")}>
+            <input
+              type="checkbox"
+              checked={unresolved}
+              onChange={(e) =>
+                update({ unresolved: e.target.checked ? "1" : undefined })
+              }
+            />{" "}
+            {t("jobs.unresolved")}
+          </label>
+        )}
         <form
           className="grow"
           onSubmit={(e) => {

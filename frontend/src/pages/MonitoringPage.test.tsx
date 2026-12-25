@@ -525,7 +525,7 @@ describe("monitoring page", () => {
             op: "flush",
             queue: null,
             ids: [],
-            by: "admin2",
+            by: "admin",
             at: iso(now),
             done_at: iso(now),
             error: null,
@@ -776,4 +776,53 @@ describe("monitoring page", () => {
       calls.filter((c) => c.url === "/api/monitoring/cert-renew").at(-1)?.body,
     ).toEqual({ agent_id: "ag-1", dry_run: true });
   });
+
+  it.each([
+    [true, false, /Dry run asked by admin.*in progress/],
+    [true, true, /Dry run asked by admin.*sent no result/],
+    [false, true, /Renewal asked by admin.*sent no result/],
+  ])(
+    "says when a certificate request got no answer (test %s, late %s)",
+    async (dry_run, expired, text) => {
+      open(user("super_admin"), {
+        "GET /api/monitoring/overview": {
+          ...overview,
+          services: [
+            {
+              agent: "mx1",
+              agent_id: "ag-1",
+              checked_at: iso(now),
+              stale: false,
+              services: [],
+              down: [],
+              queue: null,
+              queue_total: null,
+              errors: [],
+              cert_renew_request: {
+                id: "r",
+                by: "admin",
+                at: iso(now - 11 * 86400000),
+                dry_run,
+                expired,
+              },
+              certificate: {
+                name: "mail.lnhc.dz",
+                alert_days: 7,
+                renew_enabled: true,
+                renew_days: 7,
+                checked_at: iso(now),
+                days_left: 89,
+                certificates: [],
+                last_request: null,
+                last_result: null,
+                note: null,
+              },
+            },
+          ],
+        },
+      });
+      const line = await screen.findByText(text);
+      expect(line).toHaveClass(expired ? "warn-text" : "muted");
+    },
+  );
 });

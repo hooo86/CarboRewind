@@ -18,9 +18,18 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import func, select
 
-from .. import agent_tuning, audit, blacklist, mail_queue, monitoring, restore_test, server_cert
+from .. import (
+    agent_tuning,
+    audit,
+    blacklist,
+    job_failures,
+    mail_queue,
+    monitoring,
+    restore_test,
+    server_cert,
+)
 from ..authz import Permission
-from ..db.models import Account, AccountStatus, Agent, AgentStatus, Job, JobStatus, Outcome
+from ..db.models import Account, AccountStatus, Agent, AgentStatus, Job, Outcome
 from ..scheduling import Cron, CronError, zone
 from .deps import AppSettings, CurrentPrincipal, DbSession, Principal, client_ip, require
 
@@ -94,7 +103,7 @@ async def overview(principal: Admin, db: DbSession, settings: AppSettings) -> Ov
         (kind.value, int(count))
         for kind, count in await db.execute(
             select(Job.kind, func.count())
-            .where(Job.status == JobStatus.FAILED, Job.finished_at > now - timedelta(hours=24))
+            .where(job_failures.unresolved(), Job.finished_at > now - timedelta(hours=24))
             .group_by(Job.kind)
         )
     )

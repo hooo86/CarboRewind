@@ -2103,6 +2103,10 @@ export const resources = {
           autoOff: "Renouvellement automatique désactivé (Paramètres → Agent).",
           alertEvery: "Alerte toutes les heures à moins de {{days}} jour(s).",
           pending: "Renouvellement demandé par {{by}} le {{when}}, en cours…",
+          pendingLost:
+            "Renouvellement demandé par {{by}} le {{when}} : l'agent n'a pas renvoyé de résultat. Vérifiez la date d'expiration, puis relancez-le si besoin.",
+          testPendingLost:
+            "Test à blanc demandé par {{by}} le {{when}} : l'agent n'a pas renvoyé de résultat. Relancez le test.",
           renewed: "Renouvelé le {{when}} : valable jusqu'au {{until}}.",
           notDue:
             "Dernier essai le {{when}} : certbot n'a pas produit de nouveau certificat (pas encore dû ?).",
@@ -2610,6 +2614,8 @@ export const resources = {
           protected: "{{pct}} % de couverture",
           failed: "À vérifier dans Jobs",
           noFailure: "Aucun échec",
+          recovered_one: "{{count}} échec déjà rattrapé",
+          recovered_other: "{{count}} échecs déjà rattrapés",
           stored: "Sur {{mail}} de boîtes mail",
         },
         tabs: {
@@ -2622,6 +2628,27 @@ export const resources = {
           analytics: "Analytique",
           services: "Services & file d'attente",
           securityOk: "OK",
+        },
+        standby: {
+          state: {
+            ok: "à jour",
+            late: "en retard",
+            failing: "boîtes en échec",
+            paused: "arrêté",
+            silent: "ne répond plus",
+          },
+          alert: {
+            late: "Le serveur de secours {{agent}} a {{lag}} de retard : en cas de bascule, les messages plus récents manqueraient.",
+            failing_one:
+              "Serveur de secours {{agent}} : {{count}} boîte en échec n'y est pas à jour (retard : {{lag}}).",
+            failing_other:
+              "Serveur de secours {{agent}} : {{count}} boîtes en échec n'y sont pas à jour (retard : {{lag}}).",
+            paused:
+              "La réplication vers le serveur de secours {{agent}} est arrêtée : il ne suit plus les sauvegardes.",
+            silent:
+              "Le serveur de secours {{agent}} ne répond plus : il ne suit plus les sauvegardes.",
+          },
+          see: "Voir le serveur de secours",
         },
         capacity: {
           title: "Capacité des disques",
@@ -2878,6 +2905,16 @@ export const resources = {
         accountFilter: "Compte",
         accountPlaceholder: "adresse ou domaine",
         allKinds: "Tous",
+        period: "Période",
+        anyPeriod: "Toutes",
+        lastHours: {
+          24: "24 dernières heures",
+          168: "7 derniers jours",
+          720: "30 derniers jours",
+        },
+        unresolved: "Masquer les échecs rattrapés",
+        unresolvedHint:
+          "Un échec de sauvegarde ou de rejeu sur le secours est rattrapé quand la même boîte a réussi depuis.",
         perPage: "Par page",
         range: "{{from}}–{{to}} sur {{total}}",
         previous: "Précédent",
@@ -3132,6 +3169,7 @@ export const resources = {
         title: "Mise à jour Carbonio CE disponible",
         count_one: " : {{count}} paquet à mettre à jour",
         count_other: " : {{count}} paquets à mettre à jour",
+        onServers: " sur {{n}} serveurs",
         summary_one: "{{count}} paquet sur {{agent}} ({{role}})",
         summary_other: "{{count}} paquets sur {{agent}} ({{role}})",
         show: "Voir le détail",
@@ -3164,6 +3202,12 @@ export const resources = {
         unprotected_other:
           "{{count}} comptes n'ont pas de sauvegarde réussie depuis 24 h.",
         noPolicy: "Aucune politique de sauvegarde : rien n'est planifié.",
+        no2fa_one:
+          "{{count}} administrateur n'a pas la double authentification : son mot de passe suffit pour entrer.",
+        no2fa_other:
+          "{{count}} administrateurs n'ont pas la double authentification : leur mot de passe suffit pour entrer.",
+        enable2fa: "Activer la mienne",
+        seeUsers: "Voir les comptes d'accès",
         servicesDown: "Service(s) Carbonio arrêté(s) : {{list}}.",
         seeMonitoring: "Voir la supervision",
         carbonioUpdate_one:
@@ -3298,6 +3342,7 @@ export const resources = {
         replicate: "copie 2",
         archive: "archivage",
         fetch: "lecture",
+        standby_sync: "rejeu sur le secours",
       },
     },
   },
@@ -5365,6 +5410,10 @@ export const resources = {
           autoOff: "Automatic renewal off (Settings → Agent).",
           alertEvery: "Alert every hour under {{days}} day(s).",
           pending: "Renewal asked by {{by}} on {{when}}, in progress…",
+          pendingLost:
+            "Renewal asked by {{by}} on {{when}}: the agent sent no result. Check the expiry date, then ask again if needed.",
+          testPendingLost:
+            "Dry run asked by {{by}} on {{when}}: the agent sent no result. Run the test again.",
           renewed: "Renewed on {{when}}: valid until {{until}}.",
           notDue:
             "Last attempt on {{when}}: certbot produced no new certificate (not due yet?).",
@@ -5857,6 +5906,8 @@ export const resources = {
           protected: "{{pct}} % coverage",
           failed: "To check in Jobs",
           noFailure: "No failure",
+          recovered_one: "{{count}} failure already recovered",
+          recovered_other: "{{count}} failures already recovered",
           stored: "Of {{mail}} of mailboxes",
         },
         tabs: {
@@ -5869,6 +5920,27 @@ export const resources = {
           analytics: "Analytics",
           services: "Services & queue",
           securityOk: "OK",
+        },
+        standby: {
+          state: {
+            ok: "up to date",
+            late: "late",
+            failing: "mailboxes failing",
+            paused: "stopped",
+            silent: "no signal",
+          },
+          alert: {
+            late: "The standby server {{agent}} is {{lag}} behind: after a switch, newer messages would be missing.",
+            failing_one:
+              "Standby server {{agent}}: {{count}} failing mailbox is not up to date there (delay: {{lag}}).",
+            failing_other:
+              "Standby server {{agent}}: {{count}} failing mailboxes are not up to date there (delay: {{lag}}).",
+            paused:
+              "Replication to the standby server {{agent}} is stopped: it no longer follows the backups.",
+            silent:
+              "The standby server {{agent}} no longer answers: it no longer follows the backups.",
+          },
+          see: "Open the standby server",
         },
         capacity: {
           title: "Disk capacity",
@@ -6125,6 +6197,16 @@ export const resources = {
         accountFilter: "Account",
         accountPlaceholder: "address or domain",
         allKinds: "All",
+        period: "Period",
+        anyPeriod: "Any",
+        lastHours: {
+          24: "Last 24 hours",
+          168: "Last 7 days",
+          720: "Last 30 days",
+        },
+        unresolved: "Hide recovered failures",
+        unresolvedHint:
+          "A failed backup or standby replay is recovered once the same mailbox succeeded since.",
         perPage: "Per page",
         range: "{{from}}–{{to}} of {{total}}",
         previous: "Previous",
@@ -6378,6 +6460,7 @@ export const resources = {
         title: "Carbonio CE update available",
         count_one: ": {{count}} package to update",
         count_other: ": {{count}} packages to update",
+        onServers: " on {{n}} servers",
         summary_one: "{{count}} package on {{agent}} ({{role}})",
         summary_other: "{{count}} packages on {{agent}} ({{role}})",
         show: "Show details",
@@ -6410,6 +6493,12 @@ export const resources = {
         unprotected_other:
           "{{count}} accounts have no successful backup in the last 24 h.",
         noPolicy: "No backup policy: nothing is scheduled.",
+        no2fa_one:
+          "{{count}} administrator has no two-factor authentication: the password alone is enough to sign in.",
+        no2fa_other:
+          "{{count}} administrators have no two-factor authentication: their password alone is enough to sign in.",
+        enable2fa: "Turn on mine",
+        seeUsers: "See the access accounts",
         servicesDown: "Carbonio service(s) down: {{list}}.",
         seeMonitoring: "Open monitoring",
         carbonioUpdate_one:
@@ -6544,6 +6633,7 @@ export const resources = {
         replicate: "copy 2",
         archive: "archiving",
         fetch: "reading",
+        standby_sync: "standby replay",
       },
     },
   },

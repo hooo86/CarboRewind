@@ -159,6 +159,13 @@ def test_standby_replication_and_promotion(
         assert view["config"] == {"enabled": True, "interval_minutes": 15}
         assert any(p["email"] == e["ben"] and p["status"] == "failed" for p in view["problems"])
         assert any(a["name"] == name and a["role"] == "standby" for a in view["agents"])
+        # The dashboard says it too: a mailbox failing on the standby is not hidden in a menu.
+        board = api.get("/api/dashboard", headers=h).json()["standby"]
+        assert board["agent"] == name
+        assert (board["state"], board["level"]) == ("failing", "bad")
+        for key in ("accounts", "synced", "failed", "behind", "last_applied_at"):
+            assert board[key] == view[key]
+        assert board["lag_seconds"] == pytest.approx(view["lag_seconds"], abs=5)
 
         # Up to date: no new replay; ben failed a moment ago: waits for the interval...
         run_tick(migrated, datetime.now(UTC), retention=False)

@@ -13,17 +13,7 @@ import { useAuth } from "../auth/AuthContext";
 import { LoadView, errorMessage, useLoad } from "../components/common";
 import { NoticeBar, type Notice } from "../components/notices";
 import { formatDate, formatRelative } from "../utils/format";
-
-function useLagText(): (seconds: number) => string {
-  const { t } = useTranslation();
-  return (seconds) => {
-    if (seconds < 60) return t("standby.lagNone");
-    const minutes = Math.round(seconds / 60);
-    return minutes < 120
-      ? t("standby.lagMinutes", { count: minutes })
-      : t("standby.lagHours", { count: Math.round(minutes / 60) });
-  };
-}
+import { useLagText } from "../utils/lag";
 
 /** Standby server: a clone of the Carbonio VM kept in line for a disaster. */
 export function StandbyPage({ embedded = false }: { embedded?: boolean }) {
@@ -601,6 +591,9 @@ function AgentUpdates({
           <tbody>
             {view.agents.map((a) => {
               const upToDate = !!latest && a.version === latest;
+              // An old refusal says nothing once the agent runs the package offered.
+              const last =
+                a.last && !a.last.ok && upToDate ? null : (a.last ?? null);
               return (
                 <tr key={a.id}>
                   <td>
@@ -626,15 +619,15 @@ function AgentUpdates({
                     ) : null}
                   </td>
                   <td className="small">
-                    {a.last
-                      ? a.last.ok
+                    {last
+                      ? last.ok
                         ? t("agentUpdate.lastOk", {
-                            version: a.last.version,
-                            when: formatDate(a.last.at),
+                            version: last.version,
+                            when: formatDate(last.at),
                           })
                         : t("agentUpdate.lastFailed", {
-                            version: a.last.version,
-                            error: a.last.error ?? "?",
+                            version: last.version,
+                            error: last.error ?? "?",
                           })
                       : "—"}
                   </td>

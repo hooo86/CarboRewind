@@ -38,3 +38,57 @@ it("shows the throughput, sorts and pages the jobs", async () => {
     expect(calls.some((c) => c.url.includes("offset=50"))).toBe(true),
   );
 });
+
+it("lists what the dashboard counts: recent failures not recovered", async () => {
+  const calls = fakeApi({
+    "GET /api/auth/me": user("super_admin"),
+    "GET /api/jobs": {
+      items: [job({ kind: "standby_sync", status: "failed" })],
+      total: 1,
+      limit: 50,
+      offset: 0,
+    },
+  });
+  const last = () =>
+    new URLSearchParams(
+      calls
+        .filter((c) => c.url.startsWith("/api/jobs?"))
+        .at(-1)
+        ?.url.split("?")[1],
+    );
+  window.history.pushState(
+    {},
+    "",
+    "/jobs?status=failed&hours=24&unresolved=1",
+  );
+  render(<App />);
+  expect(
+    await screen.findByRole("cell", { name: /standby replay/ }),
+  ).toBeInTheDocument();
+  expect(last().get("hours")).toBe("24");
+  expect(last().get("unresolved")).toBe("true");
+  expect(screen.getByLabelText("Period")).toHaveValue("24");
+
+  const box = screen.getByRole("checkbox", { name: "Hide recovered failures" });
+  expect(box).toBeChecked();
+  fireEvent.click(box);
+  await waitFor(() => expect(last().has("unresolved")).toBe(false));
+  fireEvent.click(box);
+  await waitFor(() => expect(last().get("unresolved")).toBe("true"));
+
+  fireEvent.change(screen.getByLabelText("Period"), {
+    target: { value: "168" },
+  });
+  await waitFor(() => expect(last().get("hours")).toBe("168"));
+  fireEvent.change(screen.getByLabelText("Period"), { target: { value: "" } });
+  await waitFor(() => expect(last().has("hours")).toBe(false));
+
+  // The box only means something for the failures.
+  fireEvent.change(screen.getByLabelText("Filter"), {
+    target: { value: "succeeded" },
+  });
+  await waitFor(() => expect(last().get("status")).toBe("succeeded"));
+  expect(last().has("unresolved")).toBe(false);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(window.location.search).toBe("?status=succeeded");
+});

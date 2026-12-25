@@ -10,11 +10,11 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db.models import AppSetting, Role, User
+from ..db.models import AppSetting, Role, RoleAssignment, User
 
 KEY = "security"
 ADMIN_ROLES = {Role.SUPER_ADMIN, Role.DOMAIN_ADMIN}
@@ -40,6 +40,17 @@ class SecurityPolicy:
 async def load(db: AsyncSession) -> SecurityPolicy:
     row = await db.get(AppSetting, KEY)
     return SecurityPolicy.from_json(row.value if row else None)
+
+
+async def admins_without_2fa(db: AsyncSession) -> int:
+    """Active administrators (of everything or of a domain) with a password only."""
+    admins = select(RoleAssignment.user_id).where(RoleAssignment.role.in_(ADMIN_ROLES))
+    count = await db.scalar(
+        select(func.count())
+        .select_from(User)
+        .where(User.is_active.is_(True), User.totp_enabled.is_(False), User.id.in_(admins))
+    )
+    return int(count or 0)
 
 
 async def save(db: AsyncSession, policy: SecurityPolicy) -> None:

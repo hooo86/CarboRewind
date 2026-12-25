@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, delete, select
+from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.orm import Session
 
 from carborewind_api.config import Settings
@@ -152,6 +153,32 @@ def test_enrol_login_recovery_and_disable(api: TestClient, engine: Engine) -> No
     )
     status, _ = login(api, name)
     assert status == 200
+
+
+def test_dashboard_counts_administrators_without_2fa(api: TestClient, engine: Engine) -> None:
+    admin = make_user(engine)
+    _, session = login(api, admin)
+    h = {"X-CSRF-Token": str(session["csrf_token"])}
+
+    def count() -> Any:
+        return api.get("/api/dashboard").json()["admins_without_2fa"]
+
+    before = count()
+    assert before >= 1  # this one
+    make_user(engine, Role.VIEWER)  # not an administrator
+    assert count() == before
+    other = make_user(engine)
+    assert count() == before + 1
+    with Session(engine) as s, s.begin():
+        s.execute(update(User).where(User.username == other).values(is_active=False))
+    assert count() == before
+    secret = api.post("/api/auth/2fa/setup", headers=h).json()["secret"]
+    api.post("/api/auth/2fa/enable", json={"code": current_code(secret)}, headers=h)
+    assert count() == before - 1
+    # Who cannot manage the users is not told.
+    viewer = make_user(engine, Role.VIEWER)
+    login(api, viewer)
+    assert count() is None
 
 
 def test_policy_forces_enrolment(api: TestClient, engine: Engine) -> None:

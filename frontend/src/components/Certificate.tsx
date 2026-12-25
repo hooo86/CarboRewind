@@ -62,11 +62,11 @@ export function CertificatePanel({
   const status = (
     <>
       {asked && result?.id !== asked.id && (
-        <p className="muted small">
+        <p className={asked.expired ? "warn-text small" : "muted small"}>
           {t(
-            asked.dry_run
-              ? "monitoring.cert.testPending"
-              : "monitoring.cert.pending",
+            `monitoring.cert.${asked.dry_run ? "testPending" : "pending"}${
+              asked.expired ? "Lost" : ""
+            }`,
             {
               by: asked.by,
               when: formatDate(asked.at),

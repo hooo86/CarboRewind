@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,6 +44,9 @@ PRIMARY, STANDBY = "primary", "standby"
 MAX_QUEUED = 200  # jobs queued per tick at most
 PENDING = (JobStatus.QUEUED, JobStatus.RUNNING)
 KEPT = (SnapshotStatus.COMPLETE, SnapshotStatus.PARTIAL)
+SILENT_AFTER = timedelta(minutes=15)  # the agent sends a signal every few seconds
+LATE_AFTER = timedelta(hours=1)  # at least; twice the wanted delay when it is longer
+TOO_LATE_AFTER = timedelta(hours=24)
 
 
 @dataclass
@@ -190,17 +193,15 @@ async def record(
     )
 
 
-async def overview(db: AsyncSession, now: datetime) -> dict[str, Any]:
-    """What the interface shows: the agents, the delay, the accounts behind or failing."""
-    cfg = await load(db)
-    agents = list(
-        await db.scalars(
-            select(Agent).where(Agent.status != AgentStatus.REVOKED).order_by(Agent.name)
-        )
-    )
-    live = select(Account.id).where(
+def _live() -> Select[uuid.UUID]:
+    return select(Account.id).where(
         Account.status.in_([AccountStatus.ACTIVE, AccountStatus.LOCKED])
     )
+
+
+async def _figures(db: AsyncSession, now: datetime) -> dict[str, Any]:
+    """Accounts replicated, failing or behind, and the delay."""
+    live = _live()
     total = await db.scalar(select(func.count()).select_from(live.subquery())) or 0
     counts: dict[str, int] = {
         status_: n
@@ -233,14 +234,71 @@ async def overview(db: AsyncSession, now: datetime) -> dict[str, Any]:
     pending = await db.scalar(
         select(func.count()).where(Job.kind == JobKind.STANDBY_SYNC, Job.status.in_(PENDING))
     )
+    synced = sum(counts.values())
+    return {
+        "accounts": total,
+        "synced": counts.get("ok", 0) + counts.get("partial", 0),
+        "partial": counts.get("partial", 0),
+        "failed": counts.get("failed", 0),
+        "never": max(0, total - synced),
+        "pending_jobs": pending or 0,
+        "behind": behind,
+        "oldest_waiting_at": oldest.isoformat() if oldest else None,
+        "lag_seconds": max(0, int((now - oldest).total_seconds())) if oldest else 0,
+        "last_applied_at": newest.isoformat() if newest else None,
+    }
+
+
+def health(
+    cfg: StandbyConfig, figures: dict[str, Any], last_seen: datetime | None, now: datetime
+) -> tuple[str, str]:
+    """(``state``, ``level``): what is wrong first, and how much it matters (ok, warn, bad)."""
+    lag = timedelta(seconds=figures["lag_seconds"])
+    if not cfg.enabled:
+        return "paused", "bad"
+    if last_seen is None or now - last_seen > SILENT_AFTER:
+        return "silent", "bad"
+    if figures["failed"]:
+        return "failing", "bad"
+    if lag > TOO_LATE_AFTER:
+        return "late", "bad"
+    if lag > max(LATE_AFTER, 2 * timedelta(minutes=cfg.interval_minutes)):
+        return "late", "warn"
+    return "ok", "ok"
+
+
+async def summary(db: AsyncSession, now: datetime) -> dict[str, Any] | None:
+    """The standby server on the dashboard; None when there is none."""
+    agent = await standby_agent(db)
+    if agent is None:
+        return None
+    cfg = await load(db)
+    figures = await _figures(db, now)
+    state, level = health(cfg, figures, agent.last_heartbeat_at, now)
+    return {
+        "agent": agent.name,
+        "state": state,
+        "level": level,
+        "last_seen": agent.last_heartbeat_at.isoformat() if agent.last_heartbeat_at else None,
+        **figures,
+    }
+
+
+async def overview(db: AsyncSession, now: datetime) -> dict[str, Any]:
+    """What the interface shows: the agents, the delay, the accounts behind or failing."""
+    cfg = await load(db)
+    agents = list(
+        await db.scalars(
+            select(Agent).where(Agent.status != AgentStatus.REVOKED).order_by(Agent.name)
+        )
+    )
     rows = await db.execute(
         select(StandbyState, Account.email)
         .join(Account, Account.id == StandbyState.account_id)
-        .where(StandbyState.status != "ok", StandbyState.account_id.in_(live))
+        .where(StandbyState.status != "ok", StandbyState.account_id.in_(_live()))
         .order_by(StandbyState.applied_at.desc())
         .limit(100)
     )
-    synced = sum(counts.values())
     return {
         "config": asdict(cfg),
         "agents": [
@@ -256,16 +314,7 @@ async def overview(db: AsyncSession, now: datetime) -> dict[str, Any]:
             }
             for a in agents
         ],
-        "accounts": total,
-        "synced": counts.get("ok", 0) + counts.get("partial", 0),
-        "partial": counts.get("partial", 0),
-        "failed": counts.get("failed", 0),
-        "never": max(0, total - synced),
-        "pending_jobs": pending or 0,
-        "behind": behind,
-        "oldest_waiting_at": oldest.isoformat() if oldest else None,
-        "lag_seconds": max(0, int((now - oldest).total_seconds())) if oldest else 0,
-        "last_applied_at": newest.isoformat() if newest else None,
+        **await _figures(db, now),
         "problems": [
             {
                 "email": email,

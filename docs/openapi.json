@@ -3723,6 +3723,17 @@
             "title": "Accounts",
             "type": "integer"
           },
+          "admins_without_2fa": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admins Without 2Fa"
+          },
           "agent_package": {
             "anyOf": [
               {
@@ -3806,6 +3817,11 @@
           },
           "jobs_queued": {
             "title": "Jobs Queued",
+            "type": "integer"
+          },
+          "jobs_recovered_24h": {
+            "default": 0,
+            "title": "Jobs Recovered 24H",
             "type": "integer"
           },
           "jobs_running": {
@@ -3915,6 +3931,18 @@
             },
             "title": "Services Down",
             "type": "array"
+          },
+          "standby": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standby"
           },
           "storage": {
             "items": {
@@ -19894,6 +19922,38 @@
               ],
               "description": "Account contains",
               "title": "Q"
+            }
+          },
+          {
+            "description": "Finished in the last N hours",
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 8760,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Finished in the last N hours",
+              "title": "Hours"
+            }
+          },
+          {
+            "description": "Failures only, without those that succeeded since",
+            "in": "query",
+            "name": "unresolved",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Failures only, without those that succeeded since",
+              "title": "Unresolved",
+              "type": "boolean"
             }
           },
           {

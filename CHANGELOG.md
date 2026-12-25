@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+### Added
+
+- **Serveur de secours au tableau de bord** : retard, boîtes répliquées et boîtes en échec sont affichés dans la vue d'ensemble. Un bandeau prévient quand le secours est en retard, a des boîtes en échec, ne répond plus ou ne réplique plus. Avant, il fallait ouvrir *Paramètres* pour le savoir.
+- **Jobs** : filtres *Période* et *Masquer les échecs rattrapés*, et type « rejeu sur le secours ».
+
+### Fixed
+
+- **Échecs < 24 h** : une boîte sauvegardée avec succès depuis n'est plus comptée en échec, et la tuile ouvre exactement les échecs qu'elle compte, au lieu de tous les échecs depuis le début.
+- **Sécurité « OK »** : l'onglet n'affiche plus « OK » quand un administrateur n'a pas la double authentification.
+- **Certificat Carbonio** : une demande de renouvellement ou de test restée sans résultat pendant une heure n'est plus affichée « en cours » ; l'interface dit que l'agent n'a pas répondu.
+- **Mise à jour des agents** : un ancien refus n'est plus affiché à côté d'un agent à jour.
+- **Mise à jour Carbonio** : un paquet en attente sur les deux serveurs n'est plus compté deux fois.
+
 ## [2.5.3] - 2026-12-25
 
 ### Fixed

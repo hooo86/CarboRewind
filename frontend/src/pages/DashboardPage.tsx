@@ -28,6 +28,7 @@ import { CertificatePanel } from "../components/Certificate";
 import { JobTable } from "../components/JobTable";
 import { MailQueuePanel } from "../components/MailQueue";
 import { ServerCertificateCard } from "../components/ServerCertificateCard";
+import { StandbyAlert, StandbyCard } from "../components/StandbyCard";
 import {
   BlockedIpsPanel,
   SpamSourcesPanel,
@@ -91,7 +92,7 @@ export const LINKS = {
   partial: "/accounts?f=last_backup_status:in:partial",
   queued: "/jobs?status=queued",
   running: "/jobs?status=running",
-  failed: "/jobs?status=failed",
+  failed: "/jobs?status=failed&hours=24&unresolved=1",
   stored: "/accounts?sort=stored_bytes&order=desc",
   agents: "/monitoring",
   mail_volume: "/accounts?sort=used_bytes&order=desc",
@@ -695,9 +696,11 @@ function KpiTiles({ d, items }: { d: Dashboard; items: Kpi[] }) {
         tone={d.jobs_failed_24h ? "bad" : undefined}
         hero
         sub={
-          d.jobs_failed_24h
-            ? t("dashboard.sub.failed")
-            : t("dashboard.sub.noFailure")
+          d.jobs_recovered_24h
+            ? t("dashboard.sub.recovered", { count: d.jobs_recovered_24h })
+            : d.jobs_failed_24h
+              ? t("dashboard.sub.failed")
+              : t("dashboard.sub.noFailure")
         }
       />
     ),
@@ -1069,6 +1072,17 @@ function newId(type: WidgetType, taken: Widget[]): string {
   return `${type.replace("_", "-")}-${n}`;
 }
 
+/** Packages to update, each counted once: the two servers wait for the same ones. */
+function distinctPackages(servers: CarbonioServer[]) {
+  const byName = new Map(
+    servers.flatMap((s) => s.packages).map((p) => [p.name, p]),
+  );
+  const packages = [...byName.values()];
+  // An agent may send only the first packages of a long list, with the real total.
+  const total = Math.max(packages.length, ...servers.map((s) => s.available));
+  return { packages, total };
+}
+
 /** « Mise à jour Carbonio CE disponible », with the packages and the procedure. */
 /** Carbonio CE update: a card that opens on click (servers, packages, what is new). */
 export function CarbonioUpdateWidget({
@@ -1083,12 +1097,12 @@ export function CarbonioUpdateWidget({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(defaultOpen);
-  const total = servers.reduce((n, s) => n + s.available, 0);
+  const { packages: pkgs, total } = distinctPackages(servers);
+  const waiting = servers.filter((s) => s.available > 0).length;
   if (total === 0 && !versionsDiffer) return null;
   const roleLabel = (s: CarbonioServer) =>
     t(`carbonioUpdate.role.${s.role}`, { defaultValue: s.role });
   // « carbonio-core 4.6.7-3 → 4.6.7-4 · … (+2) », as in the design
-  const pkgs = servers.flatMap((s) => s.packages);
   const shown = pkgs.slice(0, 3);
   const preview =
     shown.map((p) => `${p.name} ${p.installed} → ${p.candidate}`).join(" · ") +
@@ -1116,6 +1130,7 @@ export function CarbonioUpdateWidget({
             <strong>
               {t("carbonioUpdate.title")}
               {total > 0 && t("carbonioUpdate.count", { count: total })}
+              {waiting > 1 && t("carbonioUpdate.onServers", { n: waiting })}
             </strong>
             {checkedAt && <span className="mono">{formatDate(checkedAt)}</span>}
           </span>
@@ -1344,7 +1359,7 @@ function ServicesPanel() {
 
 export function DashboardPage() {
   const { t } = useTranslation();
-  const { canManageSettings } = useAuth();
+  const { canManageSettings, user } = useAuth();
   const [stats, reloadStats] = useLoad<Dashboard>(
     () => api.dashboard(),
     [],
@@ -1414,10 +1429,8 @@ export function DashboardPage() {
 
   const d = stats.state === "ready" ? stats.data : null;
   const failed = d?.jobs_failed_24h ?? 0;
-  const updatesAvailable = (d?.carbonio_servers ?? []).reduce(
-    (n, s) => n + s.available,
-    0,
-  );
+  const updatesAvailable = distinctPackages(d?.carbonio_servers ?? []).total;
+  const without2fa = d?.admins_without_2fa ?? 0;
   const securityIssues = (d?.blacklisted?.length ?? 0) + blockedNow.length;
   const servicesDown = d?.services_down?.length ?? 0;
   const storageIssues = d?.server_disk_alerts?.length ?? 0;
@@ -1445,9 +1458,11 @@ export function DashboardPage() {
       icon: "shield",
       badge: securityIssues
         ? { text: String(securityIssues), tone: "bad" }
-        : d
-          ? { text: t("dashboard.tabs.securityOk"), tone: "ok" }
-          : undefined,
+        : without2fa
+          ? { text: String(without2fa), tone: "warn" }
+          : d
+            ? { text: t("dashboard.tabs.securityOk"), tone: "ok" }
+            : undefined,
     },
     ...(canManageSettings
       ? [
@@ -1536,6 +1551,9 @@ export function DashboardPage() {
             <Link to="/monitoring">{t("alerts.seeMonitoring")}</Link>
           </p>
         )}
+      {d?.standby && (
+        <StandbyAlert s={d.standby} canManage={canManageSettings} />
+      )}
       {stats.state === "ready" &&
         (stats.data.server_disk_alerts ?? []).map((a) => (
           <p key={a.agent} role="alert" className="alert error">
@@ -1651,6 +1669,17 @@ export function DashboardPage() {
             </button>
           ))}
         </div>
+      )}
+      {!editing && tab === "security" && without2fa > 0 && (
+        <p role="alert" className="alert warn">
+          {t("alerts.no2fa", { count: without2fa })}{" "}
+          {!user?.totp_enabled && (
+            <>
+              <Link to="/me">{t("alerts.enable2fa")}</Link> ·{" "}
+            </>
+          )}
+          <Link to="/users">{t("alerts.seeUsers")}</Link>
+        </p>
       )}
       <div
         id="dash-panel"
@@ -1830,6 +1859,9 @@ export function DashboardPage() {
                   </section>
                 );
               })}
+              {!editing && tab === "overview" && d?.standby && (
+                <StandbyCard s={d.standby} canManage={canManageSettings} />
+              )}
               {!editing &&
                 tab === "overview" &&
                 d &&

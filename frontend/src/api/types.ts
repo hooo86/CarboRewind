@@ -262,6 +262,19 @@ export interface AgentVersion {
   update_error: string | null;
 }
 
+/** Standby server on the dashboard: figures and what is wrong first. */
+export interface StandbySummary {
+  agent: string;
+  state: "ok" | "late" | "failing" | "paused" | "silent";
+  level: "ok" | "warn" | "bad";
+  accounts: number;
+  synced: number;
+  failed: number;
+  behind: number;
+  lag_seconds: number;
+  last_applied_at: string | null;
+}
+
 export interface Dashboard {
   passwords_expiring?: number;
   password_alert_days?: number;
@@ -272,7 +285,12 @@ export interface Dashboard {
   partial_last: number;
   jobs_queued: number;
   jobs_running: number;
+  /** Still to deal with: the backups that succeeded since are in jobs_recovered_24h. */
   jobs_failed_24h: number;
+  jobs_recovered_24h?: number;
+  standby?: StandbySummary | null;
+  /** Active administrators with a password only (null: not told to this user). */
+  admins_without_2fa?: number | null;
   stored_bytes: number;
   agents_active: number | null;
   last_agent_heartbeat: string | null;
@@ -1039,6 +1057,8 @@ export interface ServicesView {
     by: string;
     at: string;
     dry_run?: boolean;
+    /** No result came in time: it will not come any more. */
+    expired?: boolean;
   } | null;
 }
 

@@ -337,6 +337,8 @@ export const api = {
       account_id?: string;
       kind?: string;
       q?: string;
+      hours?: number;
+      unresolved?: boolean;
       sort?: string;
       order?: "asc" | "desc";
       limit?: number;

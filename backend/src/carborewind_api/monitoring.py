@@ -108,6 +108,9 @@ async def save_settings(db: AsyncSession, cfg: MonitoringSettings) -> None:
 # ------------------------------------------------------------------ Carbonio services
 
 SERVICES_STALE = timedelta(minutes=5)
+# A certificate request answered by no result after this time will never be: the agent keeps
+# its last result in memory only, and loses it when it restarts.
+CERT_REQUEST_TIMEOUT = timedelta(hours=1)
 QUEUE_ALERT_EVERY_HOURS = 3
 
 # Readable names, in alerts, for the checks that are not Carbonio services.
@@ -337,6 +340,16 @@ async def _certificate_events(
         )
 
 
+def cert_request(agent: Agent, now: datetime) -> dict[str, Any] | None:
+    """The renewal (or test) asked last; ``expired``: its result will not come any more."""
+    asked = (agent.storage or {}).get("cert_renew_request")
+    if not asked:
+        return None
+    result = ((agent.services or {}).get("certificate") or {}).get("last_result") or {}
+    late = now - datetime.fromisoformat(asked["at"]) > CERT_REQUEST_TIMEOUT
+    return {**asked, "expired": late and result.get("id") != asked["id"]}
+
+
 def services_view(agent: Agent, now: datetime) -> dict[str, Any] | None:
     """What the interface shows: services (down first), queue, freshness."""
     data = agent.services
@@ -364,7 +377,7 @@ def services_view(agent: Agent, now: datetime) -> dict[str, Any] | None:
         "mail_test": data.get("mail_test"),
         "mail_test_request": (agent.storage or {}).get("mail_test_request"),
         "certificate": data.get("certificate"),
-        "cert_renew_request": (agent.storage or {}).get("cert_renew_request"),
+        "cert_renew_request": cert_request(agent, now),
         "carbonio_update": data.get("carbonio_update"),
     }
 

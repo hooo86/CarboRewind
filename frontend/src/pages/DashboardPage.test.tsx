@@ -89,15 +89,15 @@ afterEach(() => {
 describe("dashboard", () => {
   it("links each figure to the list filtered on what it counts", async () => {
     open();
-    const hrefs = async () =>
-      (await screen.findAllByRole("link")).map((a) => a.getAttribute("href"));
-    await waitFor(async () =>
-      expect(await hrefs()).toContain("/accounts?f=protected_24h:is:false"),
+    const hrefs = () =>
+      [...document.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    await waitFor(() =>
+      expect(hrefs()).toContain("/accounts?f=protected_24h:is:false"),
     );
-    const all = await hrefs();
+    const all = hrefs();
     expect(all).toContain("/accounts?f=protected_24h:is:true");
     expect(all).toContain("/accounts?f=last_backup_at:not_set");
-    expect(all).toContain("/jobs?status=failed");
+    expect(all).toContain("/jobs?status=failed&hours=24&unresolved=1");
     expect(all).toContain("/accounts?sort=used_bytes&order=desc");
     expect(all).toContain("/jobs");
   });
@@ -903,6 +903,173 @@ describe("dashboard tabs, analytics and notification centre", () => {
       ).toBe(true),
     );
     expect(window.location.search).toBe("?tab=services");
+  });
+
+  const standby = {
+    agent: "mx2",
+    state: "failing",
+    level: "bad",
+    accounts: 877,
+    synced: 844,
+    failed: 33,
+    behind: 422,
+    lag_seconds: 19 * 3600,
+    last_applied_at: new Date().toISOString(),
+  };
+
+  it("shows the standby server and what is wrong with it", async () => {
+    open(user("super_admin"), {
+      "GET /api/dashboard": { ...dashboard, standby },
+      // A saved layout does not hide it.
+      "GET /api/me/dashboard": { widgets: [] },
+    });
+    const card = await screen.findByRole("region", { name: "Standby server" });
+    expect(within(card).getByText("mailboxes failing")).toHaveClass("bad");
+    expect(within(card).getByText("844 / 877")).toBeInTheDocument();
+    expect(within(card).getByText("19 hours")).toBeInTheDocument();
+    expect(within(card).getByText("33")).toHaveClass("bad-text");
+    expect(within(card).getByRole("link")).toHaveAttribute("href", "/standby");
+    const alert = screen.getByText(/33 failing mailboxes/);
+    expect(alert).toHaveTextContent("Standby server mx2");
+    expect(alert).toHaveTextContent("delay: 19 hours");
+    expect(alert).toHaveClass("error");
+    expect(
+      within(alert).getByRole("link", { name: "Open the standby server" }),
+    ).toHaveAttribute("href", "/standby");
+  });
+
+  it.each([
+    ["late", "warn", /mx2 is 19 hours behind/, "late"],
+    ["paused", "bad", /Replication to the standby server mx2/, "stopped"],
+    ["silent", "bad", /mx2 no longer answers/, "no signal"],
+  ])("says when the standby is %s", async (state, level, text, label) => {
+    open(user("viewer"), {
+      "GET /api/dashboard": {
+        ...dashboard,
+        standby: {
+          ...standby,
+          state,
+          level,
+          failed: 0,
+          last_applied_at: null,
+        },
+      },
+    });
+    const alert = await screen.findByText(text);
+    expect(alert).toHaveClass(level === "bad" ? "error" : "warn");
+    const card = screen.getByRole("region", { name: "Standby server" });
+    expect(within(card).getByText(label)).toHaveClass(level);
+    // Its page is for the super administrators: no link for the others.
+    expect(within(alert).queryByRole("link")).toBeNull();
+    expect(within(card).queryByRole("link")).toBeNull();
+  });
+
+  it("does not raise an alert for a standby up to date", async () => {
+    open(user("super_admin"), {
+      "GET /api/dashboard": {
+        ...dashboard,
+        standby: {
+          ...standby,
+          state: "ok",
+          level: "ok",
+          failed: 0,
+          lag_seconds: 0,
+        },
+      },
+    });
+    const card = await screen.findByRole("region", { name: "Standby server" });
+    expect(within(card).getAllByText("up to date")).toHaveLength(2);
+    expect(
+      screen.queryByRole("link", { name: "Open the standby server" }),
+    ).toBeNull();
+  });
+
+  it("leaves the recovered failures out of the figure and of its link", async () => {
+    open(user("super_admin"), {
+      "GET /api/dashboard": {
+        ...dashboard,
+        jobs_failed_24h: 2,
+        jobs_recovered_24h: 12,
+      },
+    });
+    const tile = await screen.findByRole("link", { name: /Failures < 24 h/ });
+    expect(tile).toHaveTextContent("2");
+    expect(tile).toHaveTextContent("12 failures already recovered");
+    expect(tile).toHaveAttribute(
+      "href",
+      "/jobs?status=failed&hours=24&unresolved=1",
+    );
+  });
+
+  it("does not call the security OK without two-factor authentication", async () => {
+    open(user("super_admin"), {
+      "GET /api/dashboard": { ...dashboard, admins_without_2fa: 2 },
+    });
+    fireEvent.click(
+      await screen.findByRole("tab", { name: "Security & System 2" }),
+    );
+    const alert = await screen.findByText(
+      /2 administrators have no two-factor authentication/,
+    );
+    expect(
+      within(alert).getByRole("link", { name: "Turn on mine" }),
+    ).toHaveAttribute("href", "/me");
+    expect(
+      within(alert).getByRole("link", { name: "See the access accounts" }),
+    ).toHaveAttribute("href", "/users");
+  });
+
+  it("does not offer two-factor authentication to who already has it", async () => {
+    open(
+      { ...user("super_admin"), totp_enabled: true },
+      {
+        "GET /api/dashboard": { ...dashboard, admins_without_2fa: 1 },
+      },
+    );
+    await goTab("Security & System");
+    expect(
+      await screen.findByText(/1 administrator has no two-factor/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Turn on mine" })).toBeNull();
+  });
+
+  it("counts once a package waiting on both Carbonio servers", async () => {
+    const server = (agent: string, role: string, names: string[]) => ({
+      agent,
+      role,
+      core_version: "4.0.18",
+      available: names.length,
+      packages: names.map((name) => ({
+        name,
+        installed: "1",
+        candidate: "2",
+      })),
+      changes: [],
+      lists_at: null,
+      checked_at: null,
+      error: null,
+    });
+    open(user("super_admin"), {
+      "GET /api/dashboard": {
+        ...dashboard,
+        carbonio_servers: [
+          server("mx1", "primary", ["carbonio-core", "carbonio-mta"]),
+          server("mx2", "standby", ["carbonio-core", "carbonio-mta"]),
+        ],
+      },
+    });
+    fireEvent.click(
+      await screen.findByRole("tab", { name: "Carbonio update 2" }),
+    );
+    const widget = await screen.findByRole("region", {
+      name: "Carbonio CE update available",
+    });
+    expect(widget).toHaveTextContent("2 packages to update on 2 servers");
+    expect(
+      within(widget).getByText(
+        "carbonio-core 1 → 2 · carbonio-mta 1 → 2",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("badges the failures and moves a widget to another tab", async () => {

@@ -876,6 +876,33 @@ def test_certificate_expiry_alerts_and_renewal(api: TestClient, engine: Engine) 
     view = api.get("/api/monitoring/overview", headers=h).json()
     mine = [v for v in view["services"] if v.get("agent_id") == agent.id]
     assert mine[0]["cert_renew_request"]["dry_run"] is True
+    assert mine[0]["cert_renew_request"]["expired"] is False
+    # A request whose result was lost (agent restarted) is not "in progress" for ever.
+    r = api.post(
+        "/api/monitoring/cert-renew", json={"agent_id": agent.id, "dry_run": True}, headers=h
+    )
+    lost_id = r.json()["id"]
+
+    def asked_since(hours: float) -> dict[str, Any]:
+        with Session(engine) as s, s.begin():
+            row = s.get(Agent, uuid.UUID(agent.id))
+            assert row is not None and row.storage is not None
+            at = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
+            row.storage = {
+                **row.storage,
+                "cert_renew_request": {**row.storage["cert_renew_request"], "at": at},
+            }
+        overview = api.get("/api/monitoring/overview", headers=h).json()
+        [found] = [v for v in overview["services"] if v.get("agent_id") == agent.id]
+        asked: dict[str, Any] = found["cert_renew_request"]
+        assert asked["id"] == lost_id
+        return asked
+
+    assert asked_since(0.5)["expired"] is False
+    assert asked_since(2)["expired"] is True
+    answered = {"id": lost_id, "ok": True, "renewed": False, "dry_run": True}
+    report(cert(3, last_request={"id": lost_id, "reason": "manual"}, last_result=answered))
+    assert asked_since(48)["expired"] is False
     # An agent older than 1.4.0 would run a real renewal: the test is refused.
     with Session(engine) as s, s.begin():
         row = s.get(Agent, uuid.UUID(agent.id))

@@ -13,7 +13,15 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import Select, and_, func, select
 
-from .. import agent_update, blacklist, maintenance, monitoring, version_info
+from .. import (
+    agent_update,
+    blacklist,
+    job_failures,
+    maintenance,
+    monitoring,
+    standby,
+    version_info,
+)
 from ..authz import Permission
 from ..db.models import (
     Account,
@@ -27,6 +35,7 @@ from ..db.models import (
     Snapshot,
     SnapshotStatus,
 )
+from ..security import policy as security_policy
 from .archives import summary_for
 from .deps import DbSession, Principal, deny, require
 from .schemas import MAX_PAGE, Page
@@ -70,7 +79,10 @@ class Dashboard(BaseModel):
     partial_last: int  # accounts whose latest snapshot is partial
     jobs_queued: int
     jobs_running: int
+    # Failed in the last 24 hours and still to deal with; the backups and standby replays that
+    # succeeded since are counted apart.
     jobs_failed_24h: int
+    jobs_recovered_24h: int = 0
     stored_bytes: int  # sum of new bytes written (after deduplication)
     agents_active: int | None  # global readers only
     last_agent_heartbeat: datetime | None
@@ -112,6 +124,10 @@ class Dashboard(BaseModel):
     # Each agent's version, against the package the server offers (global readers only).
     agent_package: str | None = None
     agent_versions: list[dict[str, Any]] = Field(default_factory=list)
+    # Standby server: delay, failures and an overall level (global readers only; None without one).
+    standby: dict[str, Any] | None = None
+    # Active administrators without two-factor authentication (settings managers only).
+    admins_without_2fa: int | None = None
 
 
 def snapshot_out(s: Snapshot) -> SnapshotOut:
@@ -257,7 +273,10 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
 
     queued = await db.scalar(jobs(Job.status == JobStatus.QUEUED))
     running = await db.scalar(jobs(Job.status == JobStatus.RUNNING))
-    failed = await db.scalar(jobs(Job.status == JobStatus.FAILED, Job.finished_at >= since))
+    failed = await db.scalar(jobs(job_failures.unresolved(), Job.finished_at >= since))
+    recovered = await db.scalar(
+        jobs(Job.status == JobStatus.FAILED, job_failures.recovered(), Job.finished_at >= since)
+    )
     stored = await db.scalar(
         scoped(
             select(func.coalesce(func.sum(Snapshot.new_bytes), 0)).join(
@@ -423,6 +442,11 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
         jobs_queued=queued or 0,
         jobs_running=running or 0,
         jobs_failed_24h=failed or 0,
+        jobs_recovered_24h=recovered or 0,
+        standby=await standby.summary(db, now) if scope is None else None,
+        admins_without_2fa=await security_policy.admins_without_2fa(db)
+        if principal.access.allows(Permission.SETTINGS_MANAGE, None)
+        else None,
         stored_bytes=int(stored or 0),
         agents_active=agents_active,
         last_agent_heartbeat=last_heartbeat,

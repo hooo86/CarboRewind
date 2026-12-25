@@ -94,3 +94,54 @@ def test_logs_from_the_interface(
     assert api.get("/api/logs/server", headers=domain_admin).status_code == 403
     with Session(engine) as s, s.begin():
         s.execute(update(Job).where(Job.id == uuid.UUID(job_id)).values(status=JobStatus.CANCELLED))
+
+
+def test_failures_recovered_since_are_left_out(
+    api: TestClient,  # noqa: F811
+    engine: Engine,
+    world: dict[str, Any],  # noqa: F811
+) -> None:
+    h = world["admin"]
+    now = datetime.now(UTC)
+    before = api.get("/api/dashboard", headers=h).json()
+
+    def job(name: str, kind: JobKind, status: JobStatus, hours: float) -> Job:
+        at = now - timedelta(hours=hours)
+        return Job(
+            kind=kind,
+            status=status,
+            account_id=world["ids"][name],
+            created_at=at,
+            started_at=at,
+            finished_at=at,
+        )
+
+    failed, done = JobStatus.FAILED, JobStatus.SUCCEEDED
+    with Session(engine) as s, s.begin():
+        s.add_all(
+            [
+                job("ana", JobKind.BACKUP, failed, 3),  # recovered below
+                job("ana", JobKind.BACKUP, done, 2),
+                job("ben", JobKind.BACKUP, done, 4),  # before the failure: does not count
+                job("ben", JobKind.BACKUP, failed, 3),
+                job("ana", JobKind.RESTORE, failed, 3),  # never recovered by itself
+                job("ana", JobKind.RESTORE, done, 2),
+                job("ben", JobKind.RESTORE, failed, 120),  # too old for the figure
+            ]
+        )
+    after = api.get("/api/dashboard", headers=h).json()
+    assert after["jobs_failed_24h"] - before["jobs_failed_24h"] == 2
+    assert after["jobs_recovered_24h"] - before["jobs_recovered_24h"] == 1
+
+    def listed(**params: Any) -> list[tuple[str, str]]:
+        r = api.get(
+            "/api/jobs", params={"q": world["domain"], "status": "failed", **params}, headers=h
+        )
+        return sorted((j["account_email"].split("@")[0][:3], j["kind"]) for j in r.json()["items"])
+
+    # The link of the figure lists exactly what it counts.
+    shown = listed(hours=24, unresolved=True)
+    assert shown == [("ana", "restore"), ("ben", "backup")]
+    assert len(listed(hours=24)) == 3
+    assert len(listed(unresolved=True)) == 3
+    assert api.get("/api/jobs", params={"hours": 0}, headers=h).status_code == 422

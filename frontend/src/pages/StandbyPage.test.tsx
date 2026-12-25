@@ -84,7 +84,7 @@ const UPDATE = {
   ],
 };
 
-function open(role = user("super_admin"), view = VIEW) {
+function open(role = user("super_admin"), view = VIEW, updates = UPDATE) {
   const calls = fakeApi({
     "GET /api/auth/me": role,
     "GET /api/standby": view,
@@ -101,7 +101,7 @@ function open(role = user("super_admin"), view = VIEW) {
         enrollment_expires_at: "2026-11-22T11:00:00Z",
       },
     },
-    "GET /api/agents/update": UPDATE,
+    "GET /api/agents/update": updates,
     "POST /api/agents/s1/upgrade": {
       ...UPDATE,
       agents: [UPDATE.agents[0], { ...UPDATE.agents[1], requested: true }],
@@ -262,4 +262,18 @@ it("updates an agent to the signed package of the server", async () => {
       (c) => c.method === "POST" && c.url === "/api/agents/s1/upgrade",
     ),
   ).toBe(true);
+});
+
+it("forgets an old refusal once the agent runs the package offered", async () => {
+  const [mx1, secours] = UPDATE.agents as [
+    (typeof UPDATE.agents)[0],
+    (typeof UPDATE.agents)[0],
+  ];
+  open(user("super_admin"), VIEW, {
+    ...UPDATE,
+    agents: [mx1, { ...secours, version: UPDATE.published.version }],
+  });
+  const card = await screen.findByRole("table", { name: "Agent updates" });
+  expect(within(card).getAllByText("up to date")).toHaveLength(2);
+  expect(within(card).queryByText(/refused/)).toBeNull();
 });

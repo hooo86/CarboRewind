@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from .. import audit, backup_runs
+from .. import audit, backup_runs, job_failures
 from ..authz import Permission
 from ..db.models import Account, AccountStatus, BackupType, Job, JobKind, JobStatus, Outcome
 from .deps import DbSession, Principal, client_ip, deny, require
@@ -286,6 +286,12 @@ async def list_jobs(
     kind: JobKind | None = None,
     account_id: uuid.UUID | None = None,
     q: Annotated[str | None, Query(max_length=255, description="Account contains")] = None,
+    hours: Annotated[
+        int | None, Query(ge=1, le=8760, description="Finished in the last N hours")
+    ] = None,
+    unresolved: Annotated[
+        bool, Query(description="Failures only, without those that succeeded since")
+    ] = False,
     sort: Annotated[str, Query(pattern="^(" + "|".join(JOB_SORTS) + ")$")] = "created_at",
     order: Annotated[str, Query(pattern="^(asc|desc)$")] = "desc",
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 50,
@@ -309,6 +315,10 @@ async def list_jobs(
     if q:
         escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         query = query.where(Account.email.ilike(f"%{escaped}%"))
+    if hours is not None:
+        query = query.where(job_failures.since(datetime.now(UTC) - timedelta(hours=hours)))
+    if unresolved:
+        query = query.where(job_failures.unresolved())
     total = await db.scalar(select(func.count()).select_from(query.subquery()))
     column: Any = {
         "created_at": Job.created_at,

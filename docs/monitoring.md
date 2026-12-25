@@ -9,17 +9,29 @@ exemple `/?tab=analytics`) :
 
 | Onglet | Contenu par défaut |
 |---|---|
-| **Vue d'ensemble** | chiffres clés (4 grandes tuiles : comptes, sauvegardés < 24 h, échecs < 24 h, volume stocké ; puis les autres chiffres), sauvegarde manuelle, capacité des disques (lien « Détails » vers Stockage) |
-| **Sauvegardes & Jobs** | derniers jobs ; pastille rouge = échecs des dernières 24 h |
+| **Vue d'ensemble** | chiffres clés (4 grandes tuiles : comptes, sauvegardés < 24 h, échecs < 24 h, volume stocké ; puis les autres chiffres), sauvegarde manuelle, **serveur de secours** (retard, boîtes répliquées et en échec ; toujours affiché quand il y en a un), capacité des disques (lien « Détails » vers Stockage) |
+| **Sauvegardes & Jobs** | derniers jobs ; pastille rouge = échecs des dernières 24 h qui restent à traiter |
 | **Stockage** | stockage des e-mails, disques des serveurs, NAS, copie 2 ; pastille = alertes disque |
-| **Sécurité & Système** | IP bloquées (cases Adresses / Échecs / Bloquées), origine du spam, certificats HTTPS (CarboRewind sous son nom public et Carbonio sur chaque agent ; bouton « Renouveler maintenant »), versions ; pastille « OK » ou nombre d'alertes (IP en liste noire, IP bloquées) |
+| **Sécurité & Système** | IP bloquées (cases Adresses / Échecs / Bloquées), origine du spam, certificats HTTPS (CarboRewind sous son nom public et Carbonio sur chaque agent ; bouton « Renouveler maintenant »), versions ; pastille rouge = nombre d'alertes (IP en liste noire, IP bloquées) ; orange = nombre d'administrateurs sans double authentification ; sinon « OK » |
 | **Services & file d'attente** (super-administrateurs) | une carte par serveur Carbonio : l'heure du relevé, la file d'attente (total et détail hold/active/deferred…), « N / M actifs », puis les services en liste sur deux colonnes (port, état). En pied de carte, le certificat TLS de Carbonio avec « Tester le renouvellement (à blanc) » et « Renouveler maintenant ». Sous les cartes, les messages bloqués de la file avec leurs actions. Pastille : nombre de services arrêtés, sinon taille de la file, sinon « OK » |
-| **Mise à jour Carbonio** | paquets Carbonio CE à mettre à jour sur chaque serveur (détail ouvert), écart de version entre le principal et le secours, liens « Procédure » et « Lancer la mise à jour » ; sinon « Carbonio CE est à jour » avec la version de chaque serveur. Pastille orange = nombre de paquets en attente (« ≠ » si les versions diffèrent) |
+| **Mise à jour Carbonio** | paquets Carbonio CE à mettre à jour sur chaque serveur (détail ouvert), écart de version entre le principal et le secours, liens « Procédure » et « Lancer la mise à jour » ; sinon « Carbonio CE est à jour » avec la version de chaque serveur. Pastille orange = nombre de paquets en attente, chacun compté une fois même s'il attend sur les deux serveurs (« ≠ » si les versions diffèrent) |
 | **Analytique** | tendances sur 7, 30 ou 90 jours, filtrables par direction : taux de réussite (et écart avec la période précédente), débit moyen, durée moyenne d'une sauvegarde, croissance du dépôt, courbe du volume sauvegardé, réussies / partielles / échecs, et tableau par direction (comptes, volume des boîtes, volume stocké, réussite, dernière sauvegarde) |
 
 « Personnaliser » montre tous les widgets ; le champ **Onglet** de chacun le range dans
 l'onglet voulu. Les bannières d'alerte restent au-dessus des onglets. La mise à jour
 Carbonio CE n'est plus une bannière : elle a son onglet.
+
+**Échecs < 24 h** : un échec de sauvegarde ou de rejeu sur le secours n'est plus compté dès que la
+même boîte a réussi depuis (« N échecs déjà rattrapés »). Les autres échecs
+(restauration, migration…) restent comptés 24 heures. La tuile ouvre exactement la liste qu'elle
+compte ; dans **Jobs**, *Période* et *Masquer les échecs rattrapés* donnent le même filtre
+(`GET /api/jobs?status=failed&hours=24&unresolved=true`). La Supervision compte de la même façon ;
+la métrique Prometheus `carborewind_jobs_failed_24h` compte toujours tous les échecs.
+
+**Serveur de secours** : un bandeau rouge s'affiche quand des boîtes sont en échec, quand le retard
+dépasse 24 heures, quand l'agent ne donne plus signe de vie depuis 15 minutes ou quand la
+réplication est arrêtée ; il est orange quand le retard dépasse une heure et le double du retard
+souhaité.
 
 L'analytique vient de `GET /api/dashboard/analytics?days=7|30|90&org_unit_id=…` (limité aux
 domaines de l'utilisateur). Une direction regroupe la DG ou la DR et toutes les structures en
