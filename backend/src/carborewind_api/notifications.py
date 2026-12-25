@@ -22,7 +22,7 @@ import logging
 import smtplib
 import ssl
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from typing import Any, Literal
@@ -545,6 +545,18 @@ TEXTS: dict[str, dict[str, str]] = {
         "mode.simulate": "simulation",
         "mode.copy": "copie seule",
         "mode.archive": "archivage complet",
+        "kind.backup": "sauvegarde",
+        "kind.restore": "restauration",
+        "kind.config_backup": "sauvegarde de la configuration",
+        "kind.verify": "vérification",
+        "kind.purge": "purge",
+        "kind.migrate": "migration",
+        "kind.replicate": "copie 2",
+        "kind.archive": "archivage",
+        "kind.standby_sync": "rejeu sur le secours",
+        "kind.server_backup": "sauvegarde du serveur",
+        "kind.storage": "stockage",
+        "kind.rebuild": "reconstruction",
         "metric.sent_messages_hour": "messages envoyés dans l'heure",
         "metric.sent_recipients_hour": "destinataires dans l'heure",
         "metric.sent_messages_day": "messages envoyés sur 24 h",
@@ -839,6 +851,13 @@ TEXTS: dict[str, dict[str, str]] = {
         "mode.simulate": "simulation",
         "mode.copy": "copy only",
         "mode.archive": "full archiving",
+        "kind.config_backup": "configuration backup",
+        "kind.verify": "verification",
+        "kind.migrate": "migration",
+        "kind.replicate": "copy 2",
+        "kind.archive": "archiving",
+        "kind.standby_sync": "standby replay",
+        "kind.server_backup": "server backup",
         "metric.sent_messages_hour": "messages sent in the hour",
         "metric.sent_recipients_hour": "recipients in the hour",
         "metric.sent_messages_day": "messages sent in 24 h",
@@ -870,12 +889,30 @@ def _one_line(value: object) -> str:
     return " ".join(str(value).split())[:500]
 
 
+def local_time(cfg: SmtpConfig, moment: datetime) -> str:
+    """``moment`` in the time zone of the notifications, as the reader writes it."""
+    text = moment.astimezone(zone(cfg.timezone))
+    shown = f"{text:%d/%m/%Y %H:%M}" if cfg.language == "fr" else f"{text:%Y-%m-%d %H:%M}"
+    return f"{shown} UTC" if cfg.timezone == "UTC" else shown
+
+
+def moment(value: object) -> datetime | str:
+    """A date kept as ISO text, for :func:`notify`; "?" when there is none."""
+    try:
+        parsed = datetime.fromisoformat(str(value or ""))
+    except ValueError:
+        return str(value or "?")
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
 async def notify(db: AsyncSession, event: str, dedup_key: str | None = None, **values: Any) -> bool:
     """Queue ``event`` if notifications want it; returns True when queued.
 
     Runs in the caller's transaction: the message exists only if the change is committed.
+    A date among ``values`` is written in the time zone of the notifications.
     """
     cfg = await load_config(db)
+    values = {k: local_time(cfg, v) if isinstance(v, datetime) else v for k, v in values.items()}
     telegram = await load_telegram(db)
     channels = [
         (channel, recipients)
@@ -889,7 +926,14 @@ async def notify(db: AsyncSession, event: str, dedup_key: str | None = None, **v
         return False
     texts = TEXTS.get(cfg.language, TEXTS["fr"])
     safe = {k: _one_line(v) if k != "list" else str(v) for k, v in values.items()}
-    for key in ("metric", "action", "target", "mode", "basis"):  # codes with a translated label
+    for key in (
+        "kind",
+        "metric",
+        "action",
+        "target",
+        "mode",
+        "basis",
+    ):  # codes with a translated label
         if f"{key}.{safe.get(key)}" in texts:
             safe[key] = texts[f"{key}.{safe[key]}"]
     if "basis" in values:  # the label quotes the figures it is based on
@@ -1113,7 +1157,7 @@ async def periodic_alerts(db: AsyncSession, now: datetime) -> int:
                 dedup_key=f"agent_offline:{agent.id}:{since:%Y%m%d%H}",
                 agent=agent.name,
                 host=agent.hostname,
-                since=f"{since:%Y-%m-%d %H:%M} UTC",
+                since=since,
             )
     local = now.astimezone(zone(cfg.timezone))
     if cfg.events.get("daily_digest") and local.hour >= cfg.digest_hour:
@@ -1135,7 +1179,7 @@ async def periodic_alerts(db: AsyncSession, now: datetime) -> int:
         ).all()
         if rows:
             lines = [
-                f"- {email} ({texts['never'] if last is None else f'{last:%Y-%m-%d %H:%M} UTC'})"
+                f"- {email} ({texts['never'] if last is None else local_time(cfg, last)})"
                 for email, last in rows[:200]
             ]
             if len(rows) > 200:

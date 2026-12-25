@@ -5,6 +5,7 @@ import type { TFunction } from "i18next";
 import type { Job, RestoreSummary } from "../api/types";
 import { formatBytes, formatDate } from "../utils/format";
 import { StatusBadge } from "./common";
+import { ErrorText } from "./ErrorText";
 
 /** One-line outcome of a finished restore ("4 restored, 2 already present…"). */
 export function RestoreSummaryText({ job }: { job: Job }) {
@@ -195,8 +196,8 @@ export function JobTable({
                 )}
               </td>
               <td className="num">{job.attempts}</td>
-              <td className="error-cell" title={job.error ?? undefined}>
-                {job.error ?? ""}
+              <td className="error-cell">
+                {job.error && <ErrorText error={job.error} />}
               </td>
             </tr>
           ))}

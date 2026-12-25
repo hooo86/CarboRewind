@@ -31,6 +31,8 @@ import { membersNotice } from "./ListsPage";
 import type { Notice } from "../components/notices";
 import { formatBytes, formatDate, formatRelative } from "../utils/format";
 import { TimezoneSelect } from "../components/TimezoneSelect";
+import { CronHint } from "../components/CronText";
+import { describeCron } from "../utils/cron";
 
 type Preset = "plan" | "daily" | "weekly" | "custom";
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
@@ -111,7 +113,7 @@ function fullLabel(
     return t("policies.fullWeekly", { day: t(`days.${f.day}`), time: f.time });
   if (f.mode === "monthly")
     return t("policies.fullMonthly", { dom: f.dom, time: f.time });
-  return t("policies.fullCron", { cron });
+  return t("policies.fullCron", { cron: describeCron(cron, t) ?? cron });
 }
 
 type DayPlan = "full" | "incremental" | "none";
@@ -222,7 +224,7 @@ function scheduleLabel(
   if (s.preset === "daily") return t("policies.everyDay", { time: s.time });
   if (s.preset === "weekly")
     return t("policies.everyWeek", { day: t(`days.${s.day}`), time: s.time });
-  return p.schedule;
+  return describeCron(p.schedule, t) ?? p.schedule;
 }
 
 function retentionLabel(
@@ -627,6 +629,7 @@ function PolicyForm({
                 placeholder="0 1 * * *"
                 onChange={(e) => setCustom(e.target.value)}
               />
+              <CronHint cron={custom} />
               <span className="hint">{t("policies.cronHint")}</span>
             </label>
           )}
@@ -763,6 +766,7 @@ function PolicyForm({
                   placeholder="0 2 * * 0"
                   onChange={(e) => setFullCustom(e.target.value)}
                 />
+                <CronHint cron={fullCustom} />
                 <span className="hint">{t("policies.cronHint")}</span>
               </label>
             )}
@@ -1259,7 +1263,7 @@ export function PoliciesPage() {
                               : (p.target_name ?? "—")}
                       </td>
                       <td className="wrap">
-                        {scheduleLabel(p, t)}
+                        <span title={p.schedule}>{scheduleLabel(p, t)}</span>
                         <br />
                         <span className="muted">
                           {t(`backupType.${p.backup_type}`)} · {p.timezone}

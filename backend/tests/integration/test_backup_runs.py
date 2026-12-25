@@ -80,7 +80,7 @@ def test_one_summary_for_a_run(api: TestClient, engine: Engine, migrated: str) -
     assert one.status_code == 202
     claimed = agent.post("/jobs/claim").json()
     agent.post(f"/jobs/{claimed['job_id']}/fail", {"error": "boom", "retryable": False})
-    assert per_mailbox() == [f"[CarboRewind] Échec : backup de {emails['ana']}"]
+    assert per_mailbox() == [f"[CarboRewind] Échec : sauvegarde de {emails['ana']}"]
     with Session(engine) as s:
         s.execute(update(Agent).values(status=AgentStatus.REVOKED))
         s.commit()

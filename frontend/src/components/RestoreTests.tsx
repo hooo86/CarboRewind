@@ -10,6 +10,8 @@ import { AccountPicker } from "./AccountPicker";
 import { errorMessage, LoadView, StatusBadge, useLoad } from "./common";
 import { NoticeBar, type Notice } from "./notices";
 import { TimezoneSelect } from "./TimezoneSelect";
+import { ErrorText } from "./ErrorText";
+import { CronHint } from "./CronText";
 
 function History({ runs }: { runs: RestoreTestRun[] }) {
   const { t } = useTranslation();
@@ -44,7 +46,11 @@ function History({ runs }: { runs: RestoreTestRun[] }) {
                 ) : (
                   <StatusBadge status={r.status} />
                 )}
-                {r.error && <p className="bad-text small">{r.error}</p>}
+                {r.error && (
+                  <div className="bad-text small">
+                    <ErrorText error={r.error} />
+                  </div>
+                )}
               </td>
               <td className="num">
                 {r.restored ?? "—"} / {r.selected ?? "—"}
@@ -202,6 +208,7 @@ function RestoreTestForm({
             value={form.schedule}
             onChange={(e) => setForm({ ...form, schedule: e.target.value })}
           />
+          <CronHint cron={form.schedule} />
         </label>
         <label>
           {t("monitoring.timezone")}

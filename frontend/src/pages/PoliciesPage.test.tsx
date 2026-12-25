@@ -130,7 +130,10 @@ describe("policies page", () => {
     expect(await screen.findByText("Nightly")).toBeInTheDocument();
     expect(screen.getByText("every day at 01:00")).toBeInTheDocument();
     expect(screen.getByText("every Sunday at 02:30")).toBeInTheDocument();
-    expect(screen.getByText("*/15 * * * *")).toBeInTheDocument();
+    expect(screen.getByText("every 15 minutes")).toHaveAttribute(
+      "title",
+      "*/15 * * * *",
+    );
     expect(screen.getAllByText("14 d, 8 wk, 12 mo").length).toBeGreaterThan(0);
     expect(screen.getByText("keep everything")).toBeInTheDocument();
     expect(screen.getByText("All accounts")).toBeInTheDocument();

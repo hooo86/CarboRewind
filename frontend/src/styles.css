@@ -600,9 +600,24 @@ th {
 
 .error-cell {
   max-width: 28rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--bad);
+  white-space: normal;
+}
+.error-text details {
+  margin-top: 0.2rem;
+}
+.error-text summary {
+  cursor: pointer;
+  width: fit-content;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.error-text code {
+  display: block;
+  max-height: 10rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .actions {

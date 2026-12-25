@@ -27,6 +27,8 @@ import { RestoreTestPanel } from "../components/RestoreTests";
 import { NoticeBar, type Notice } from "../components/notices";
 import { formatBytes, formatDate, formatRelative } from "../utils/format";
 import { TimezoneSelect } from "../components/TimezoneSelect";
+import { ErrorText } from "../components/ErrorText";
+import { CronHint } from "../components/CronText";
 
 const RISKS = [
   "never",
@@ -174,7 +176,10 @@ function Integrity({
         </>
       )}
       {check.status === "failed" && check.error && (
-        <span className="bad-text"> — {check.error}</span>
+        <span className="bad-text">
+          {" "}
+          — <ErrorText error={check.error} />
+        </span>
       )}
     </li>
   );
@@ -249,6 +254,7 @@ export function MonitoringSettingsForm({
             value={form.integrity_cron}
             onChange={(e) => set("integrity_cron", e.target.value)}
           />
+          <CronHint cron={form.integrity_cron} />
         </label>
         <label>
           {t("monitoring.integritySample")}

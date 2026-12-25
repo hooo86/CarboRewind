@@ -8,7 +8,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ### Added
 
 - **Serveur de secours au tableau de bord** : retard, boîtes répliquées et boîtes en échec sont affichés dans la vue d'ensemble. Un bandeau prévient quand le secours est en retard, a des boîtes en échec, ne répond plus ou ne réplique plus. Avant, il fallait ouvrir *Paramètres* pour le savoir.
-- **Jobs** : filtres *Période* et *Masquer les échecs rattrapés*, et type « rejeu sur le secours ».
+- **Jobs** : filtres *Période* et *Masquer les échecs rattrapés*, et types « rejeu sur le secours » et « sauvegarde du serveur ».
+- **Erreurs en clair** : jobs, secours, restaurations, migrations et contrôles affichent une phrase (« Carbonio ne répondait pas… ») ; le message technique s'ouvre avec *Détail technique*.
+- **Volume stocké** : le tableau de bord affiche aussi l'espace occupé sur le NAS, et l'onglet Stockage explique l'écart entre les deux chiffres.
+
+### Changed
+
+- **Centre de notifications** : un redémarrage de Carbonio fait une seule entrée (« 5 services arrêtés puis rétablis »), et les rappels répétés sont regroupés. Les e-mails et Telegram sont toujours envoyés un par un.
+- **Heure des notifications** : les dates sont écrites dans le fuseau réglé dans *Paramètres → Notifications*, au lieu de l'heure UTC. Le type de tâche y est traduit.
+- **Planifications** : « toutes les 15 minutes » au lieu de `*/15 * * * *`. L'expression reste dans l'infobulle, et sa traduction s'affiche sous le champ de saisie.
 
 ### Fixed
 

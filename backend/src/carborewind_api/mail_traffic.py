@@ -603,7 +603,7 @@ async def record_logins(
                     "ip_blocked",
                     dedup_key=f"ip_blocked:{row['ip']}:{last.isoformat()}",
                     ip=row["ip"],
-                    at=last.strftime("%Y-%m-%d %H:%M UTC"),
+                    at=last,
                     failed=row["failed_mailbox"] + row["failed_smtp"],
                     accounts=", ".join(row["accounts"]) or "?",
                 )

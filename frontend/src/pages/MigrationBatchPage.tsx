@@ -25,6 +25,7 @@ import { AutoSyncPanel } from "../components/AutoSync";
 import { NoticeBar, type Notice } from "../components/notices";
 import { formatBytes, formatDate } from "../utils/format";
 import { BatchForm } from "./MigrationsPage";
+import { ErrorText } from "../components/ErrorText";
 
 type Filter = "all" | "unmatched" | "todo" | "failed" | "done";
 
@@ -869,9 +870,9 @@ export function MigrationBatchPage() {
                               </span>
                             )}
                             {m.error && (
-                              <span className="bad-text block" title={m.error}>
-                                {m.error}
-                              </span>
+                              <div className="bad-text">
+                                <ErrorText error={m.error} />
+                              </div>
                             )}
                           </td>
                           <td>

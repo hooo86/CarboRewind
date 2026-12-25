@@ -46,7 +46,7 @@ from .db.models import (
     StorageSample,
     TargetType,
 )
-from .notifications import notify
+from .notifications import moment, notify
 from .scheduling import Cron, CronError, zone
 
 SETTINGS_KEY = "monitoring"
@@ -162,7 +162,7 @@ async def record_services(
                     dedup_key=f"service_down:{agent.id}:{name}:{cur['since']}",
                     service=check_label(name),
                     agent=agent.name,
-                    since=cur["since"],
+                    since=moment(cur["since"]),
                 )
         elif ok is True:
             if cur["alerted"]:
@@ -172,7 +172,7 @@ async def record_services(
                     dedup_key=f"service_up:{agent.id}:{name}:{cur['since']}",
                     service=check_label(name),
                     agent=agent.name,
-                    since=cur["since"],
+                    since=moment(cur["since"]),
                 )
             cur = {
                 "ok": True,
@@ -308,7 +308,7 @@ async def _certificate_events(
             name=name,
             agent=agent.name,
             days=f"{float(days):.1f}",
-            not_after=str(soonest.get("not_after", "?"))[:16].replace("T", " "),
+            not_after=moment(soonest.get("not_after")),
             ports=", ".join(f"{c['service']} {c['port']}" for c in matching),
             mode="cert_auto" if cert.get("renew_enabled") else "cert_manual",
         )
@@ -326,7 +326,7 @@ async def _certificate_events(
             dedup_key=f"certificate_renewed:{result['id']}",
             name=name,
             agent=agent.name,
-            not_after=str(result.get("not_after") or "?")[:16].replace("T", " "),
+            not_after=moment(result.get("not_after")),
         )
     elif not result.get("ok") or reason == "auto":
         output = str(result.get("output") or "")[-1500:]

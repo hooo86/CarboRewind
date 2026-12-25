@@ -138,7 +138,7 @@ async def _summarise(db: AsyncSession, key: str) -> bool:
         "failed": len(failed),
         "partial": len(partial),
         "cancelled": cancelled,
-        "started": started.strftime("%Y-%m-%d %H:%M UTC"),
+        "started": started,
         "list": "\n".join(lines) or "-",
         "partial_list": partial_text or "-",
     }
@@ -183,7 +183,7 @@ async def _summarise_restore(db: AsyncSession, key: str) -> bool:
         "failed": len(failed),
         "partial": len(partial),
         "cancelled": sum(1 for job, _ in jobs if job.status is JobStatus.CANCELLED),
-        "started": min(job.created_at for job, _ in jobs).strftime("%Y-%m-%d %H:%M UTC"),
+        "started": min(job.created_at for job, _ in jobs),
         "list": "\n".join(lines) or "-",
         "partial_list": partial_text or "-",
     }

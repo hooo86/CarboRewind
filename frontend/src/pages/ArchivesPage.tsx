@@ -23,6 +23,7 @@ import { AccountPicker } from "../components/AccountPicker";
 import { NoticeBar, type Notice } from "../components/notices";
 import { formatBytes, formatDate } from "../utils/format";
 import { TimezoneSelect } from "../components/TimezoneSelect";
+import { CronHint, CronText } from "../components/CronText";
 
 const PAGE = 50;
 
@@ -698,6 +699,7 @@ function PolicyForm({
             value={form.schedule}
             onChange={(e) => set("schedule", e.target.value)}
           />
+          <CronHint cron={form.schedule} />
         </label>
         <label>
           {t("monitoring.timezone")}
@@ -829,7 +831,7 @@ function PoliciesTab() {
                         </span>
                       </td>
                       <td>
-                        <code>{p.schedule}</code>
+                        <CronText cron={p.schedule} />
                       </td>
                       <td>
                         {p.archived_count} ({formatBytes(p.archived_bytes)})

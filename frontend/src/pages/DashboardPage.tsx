@@ -145,6 +145,14 @@ function Gauge({
   );
 }
 
+/** Space really used on the backup NAS, as the agents measure it. */
+function nasUsed(d: Dashboard): number | null {
+  const nas = (d.storage ?? []).find(
+    (s) => s.kind === "network" && s.total_bytes && !s.error,
+  );
+  return nas?.total_bytes ? nas.total_bytes - (nas.free_bytes ?? 0) : null;
+}
+
 function StorageOverview({ d }: { d: Dashboard }) {
   const { t, i18n } = useTranslation();
   const mail = d.mail_used_bytes ?? 0;
@@ -153,6 +161,7 @@ function StorageOverview({ d }: { d: Dashboard }) {
       ? (Math.round((mail / total) * 1000) / 10).toLocaleString(i18n.language)
       : null;
   const reports = d.storage ?? [];
+  const onNas = nasUsed(d);
   return (
     <div className="stack">
       <div className="tiles">
@@ -182,6 +191,14 @@ function StorageOverview({ d }: { d: Dashboard }) {
           />
         ) : null}
       </div>
+      {onNas !== null && d.stored_bytes > 0 && (
+        <p className="muted small">
+          {t("dashboard.storedExplained", {
+            written: formatBytes(d.stored_bytes),
+            used: formatBytes(onNas),
+          })}
+        </p>
+      )}
       {(d.mailboxes_nearly_full ?? 0) > 0 && (
         <p role="alert" className="alert warn">
           {t("dashboard.nearlyFull", {
@@ -627,6 +644,7 @@ function widgetLink(w: Widget): string | null {
 
 function KpiTiles({ d, items }: { d: Dashboard; items: Kpi[] }) {
   const { t } = useTranslation();
+  const onNas = nasUsed(d);
   const tiles: Record<Kpi, ReactNode> = {
     accounts: (
       <Tile
@@ -713,11 +731,13 @@ function KpiTiles({ d, items }: { d: Dashboard; items: Kpi[] }) {
         tone="accent"
         hero
         sub={
-          d.mail_used_bytes
-            ? t("dashboard.sub.stored", {
-                mail: formatBytes(d.mail_used_bytes),
-              })
-            : undefined
+          onNas !== null
+            ? t("dashboard.sub.storedNas", { used: formatBytes(onNas) })
+            : d.mail_used_bytes
+              ? t("dashboard.sub.stored", {
+                  mail: formatBytes(d.mail_used_bytes),
+                })
+              : undefined
         }
       />
     ),

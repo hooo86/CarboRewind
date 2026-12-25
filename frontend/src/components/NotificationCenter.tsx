@@ -12,6 +12,10 @@ import type { Dashboard, FeedItem } from "../api/types";
 import { Icon, type IconName } from "./Icon";
 import { useLoad } from "./common";
 import { formatRelative } from "../utils/format";
+import {
+  groupNotifications,
+  type NotificationGroup,
+} from "../utils/notifications";
 
 const SEEN_KEY = "carborewind.notifications.seen";
 const READ_KEY = "carborewind.notifications.read";
@@ -116,6 +120,82 @@ export function AgentSignal() {
   );
 }
 
+/** One entry of the list: a message, or several about the same thing. */
+function NotificationEntry({
+  group,
+  unread,
+  onOpen,
+}: {
+  group: NotificationGroup;
+  unread: boolean;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const { latest: n, items, services } = group;
+  // A restart is over once every service is up again.
+  const severity = services
+    ? services.down.length
+      ? "critical"
+      : "ok"
+    : n.severity;
+  const title = services
+    ? t(
+        services.down.length
+          ? "notifCenter.servicesDown"
+          : "notifCenter.servicesUp",
+        { count: services.down.length || services.all.length },
+      )
+    : n.subject;
+  return (
+    <button
+      type="button"
+      className={`notif ${severity}${unread ? " unread" : ""}`}
+      onClick={onOpen}
+    >
+      <span className={`notif-icon ${severity}`}>
+        <Icon name={iconOf({ ...n, severity })} size={20} />
+      </span>
+      <span className="notif-main">
+        <span className="notif-head">
+          <strong>
+            {title}
+            {unread && (
+              <span
+                className="unread-dot"
+                title={t("notifCenter.unreadMark")}
+              />
+            )}
+          </strong>
+          <time className="mono muted" dateTime={n.created_at}>
+            {timeOf(n.created_at)}
+          </time>
+        </span>
+        <span className="notif-body">
+          {services
+            ? (services.down.length ? services.down : services.all).join(", ")
+            : n.body}
+        </span>
+        {severity !== "ok" && (
+          <span className={`pill ${severity === "critical" ? "bad" : "warn"}`}>
+            {t(`notifCenter.${severity}`)}
+          </span>
+        )}
+        {items.length > 1 && (
+          <span className="pill">
+            {t("notifCenter.grouped", {
+              count: items.length,
+              since: timeOf(items.at(-1)?.created_at ?? n.created_at),
+            })}
+          </span>
+        )}
+      </span>
+      <span className="notif-go" aria-hidden="true">
+        <Icon name="chevronRight" size={18} />
+      </span>
+    </button>
+  );
+}
+
 export function NotificationCenter() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -131,11 +211,16 @@ export function NotificationCenter() {
   );
   const panel = useRef<HTMLDivElement>(null);
   const items = feed.state === "ready" ? feed.data.items : [];
-  const unread = items.filter(isUnread).length;
+  const groups = groupNotifications(items);
+  const unread = groups.filter((g) => g.items.some(isUnread)).length;
   const count = (c: Filter) =>
-    c === "all" ? items.length : items.filter((i) => i.category === c).length;
+    c === "all"
+      ? groups.length
+      : groups.filter((g) => g.latest.category === c).length;
   const shown =
-    filter === "all" ? items : items.filter((i) => i.category === filter);
+    filter === "all"
+      ? groups
+      : groups.filter((g) => g.latest.category === filter);
 
   useEffect(() => {
     if (!open) return;
@@ -155,14 +240,15 @@ export function NotificationCenter() {
     setOpened([]);
   };
 
-  const follow = (n: FeedItem) => {
-    if (isUnread(n)) {
-      const next = [...opened, n.id];
+  const follow = (g: NotificationGroup) => {
+    const fresh = g.items.filter(isUnread).map((n) => n.id);
+    if (fresh.length) {
+      const next = [...opened, ...fresh];
       writeOpened(next);
       setOpened(next);
     }
     setOpen(false);
-    navigate(notificationLink(n.event));
+    navigate(notificationLink(g.latest.event));
   };
 
   return (
@@ -251,47 +337,13 @@ export function NotificationCenter() {
                   </div>
                 )}
                 <ul className="notif-list">
-                  {shown.map((n) => (
-                    <li key={n.id}>
-                      <button
-                        type="button"
-                        className={`notif ${n.severity}${isUnread(n) ? " unread" : ""}`}
-                        onClick={() => follow(n)}
-                      >
-                        <span className={`notif-icon ${n.severity}`}>
-                          <Icon name={iconOf(n)} size={20} />
-                        </span>
-                        <span className="notif-main">
-                          <span className="notif-head">
-                            <strong>
-                              {n.subject}
-                              {isUnread(n) && (
-                                <span
-                                  className="unread-dot"
-                                  title={t("notifCenter.unreadMark")}
-                                />
-                              )}
-                            </strong>
-                            <time
-                              className="mono muted"
-                              dateTime={n.created_at}
-                            >
-                              {timeOf(n.created_at)}
-                            </time>
-                          </span>
-                          <span className="notif-body">{n.body}</span>
-                          {n.severity !== "ok" && (
-                            <span
-                              className={`pill ${n.severity === "critical" ? "bad" : "warn"}`}
-                            >
-                              {t(`notifCenter.${n.severity}`)}
-                            </span>
-                          )}
-                        </span>
-                        <span className="notif-go" aria-hidden="true">
-                          <Icon name="chevronRight" size={18} />
-                        </span>
-                      </button>
+                  {shown.map((g) => (
+                    <li key={g.latest.id}>
+                      <NotificationEntry
+                        group={g}
+                        unread={g.items.some(isUnread)}
+                        onOpen={() => follow(g)}
+                      />
                     </li>
                   ))}
                 </ul>

@@ -92,3 +92,30 @@ it("lists what the dashboard counts: recent failures not recovered", async () =>
   expect(screen.queryByRole("checkbox")).toBeNull();
   expect(window.location.search).toBe("?status=succeeded");
 });
+
+it("says a failure in plain words, the technical message on demand", async () => {
+  const raw = "client.BAD_RESPONSE: non-JSON answer (HTTP 502): '<html>'";
+  fakeApi({
+    "GET /api/auth/me": user("super_admin"),
+    "GET /api/jobs": {
+      items: [
+        job({ status: "failed", error: raw }),
+        job({ id: "j2", status: "failed", error: "mailbox is locked" }),
+      ],
+      total: 2,
+      limit: 50,
+      offset: 0,
+    },
+  });
+  window.history.pushState({}, "", "/jobs");
+  render(<App />);
+  expect(
+    await screen.findByText(/Carbonio did not answer/),
+  ).toBeInTheDocument();
+  expect(screen.getByText(raw)).not.toBeVisible();
+  fireEvent.click(screen.getByText("Technical detail"));
+  expect(screen.getByText(raw)).toBeVisible();
+  // A short message needs no detail.
+  expect(screen.getByText("mailbox is locked")).toBeInTheDocument();
+  expect(screen.getAllByText("Technical detail")).toHaveLength(1);
+});

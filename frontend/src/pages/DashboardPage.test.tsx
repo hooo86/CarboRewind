@@ -984,6 +984,62 @@ describe("dashboard tabs, analytics and notification centre", () => {
     ).toBeNull();
   });
 
+  it("explains the volume written and the space used on the NAS", async () => {
+    open();
+    expect(
+      await screen.findByRole("link", { name: /Stored data/ }),
+    ).toHaveTextContent("500 B used on the NAS");
+    await goTab("Storage");
+    const note = await screen.findByText(/written in all by the backups/);
+    expect(note).toHaveTextContent("Used on the NAS: 500 B");
+  });
+
+  it("groups the notifications of a restart into one entry", async () => {
+    localStorage.removeItem("carborewind.notifications.seen");
+    localStorage.removeItem("carborewind.notifications.read");
+    const item = (id: number, event: string, service: string) => ({
+      id,
+      event,
+      category: "alert",
+      severity: event === "service_up" ? "ok" : "critical",
+      subject: `Carbonio service: ${service}`,
+      body: "x",
+      channels: ["email"],
+      delivered: true,
+      created_at: `2026-12-13T21:${id}:00Z`,
+    });
+    open(user("super_admin"), {
+      "GET /api/notifications/feed": {
+        items: [
+          item(25, "service_up", "port:mta"),
+          item(24, "service_up", "port:lmtp"),
+          item(23, "service_down", "port:mta"),
+          item(22, "service_down", "port:lmtp"),
+          { ...item(10, "service_down", "port:ldap"), created_at: "2026-12-13T09:10:00Z" },
+          { ...item(9, "service_down", "port:imap"), created_at: "2026-12-13T09:09:00Z" },
+        ],
+      },
+    });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Notifications — 2 unread" }),
+    );
+    const drawer = screen.getByRole("dialog", { name: "Notification centre" });
+    const over = within(drawer).getByRole("button", {
+      name: /2 services stopped, now up again/,
+    });
+    expect(over).toHaveTextContent("port:mta, port:lmtp");
+    expect(over).toHaveTextContent("4 messages since");
+    expect(over).not.toHaveTextContent("Critical");
+    expect(
+      within(drawer).getByRole("button", { name: /2 services down/ }),
+    ).toHaveTextContent("Critical");
+    fireEvent.click(over);
+    // The whole group is read.
+    expect(
+      await screen.findByRole("button", { name: "Notifications — 1 unread" }),
+    ).toBeInTheDocument();
+  });
+
   it("leaves the recovered failures out of the figure and of its link", async () => {
     open(user("super_admin"), {
       "GET /api/dashboard": {

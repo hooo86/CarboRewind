@@ -28,6 +28,14 @@ compte ; dans **Jobs**, *Période* et *Masquer les échecs rattrapés* donnent l
 (`GET /api/jobs?status=failed&hours=24&unresolved=true`). La Supervision compte de la même façon ;
 la métrique Prometheus `carborewind_jobs_failed_24h` compte toujours tous les échecs.
 
+**Volume stocké** : c'est la somme de ce qu'ont écrit les sauvegardes listées, après compression et
+déduplication. Il peut dépasser l'espace occupé sur le NAS, affiché à côté : les données purgées
+depuis, ou celles d'un ancien dépôt recréé, restent dans la somme. L'espace du NAS est mesuré sur
+tout le partage, autres fichiers compris.
+
+**Erreurs** : les listes affichent une phrase en clair. *Détail technique* ouvre le message d'origine,
+à joindre à une demande d'aide.
+
 **Serveur de secours** : un bandeau rouge s'affiche quand des boîtes sont en échec, quand le retard
 dépasse 24 heures, quand l'agent ne donne plus signe de vie depuis 15 minutes ou quand la
 réplication est arrêtée ; il est orange quand le retard dépasse une heure et le double du retard
@@ -39,7 +47,9 @@ dessous ; les comptes sans structure forment la ligne « Sans structure ».
 
 **Barre du haut** (super-administrateurs) : pastille « Signal agent » (dernier contact d'un
 agent, rouge au-delà de 10 minutes) et cloche du **centre de notifications**. Le centre liste les
-40 derniers messages envoyés par e-mail ou Telegram (`GET /api/notifications/feed`). Un
+100 derniers messages envoyés par e-mail ou Telegram (`GET /api/notifications/feed`). Les arrêts et
+retours de services à moins de 15 minutes d'écart forment une seule entrée, comme les rappels
+répétés d'une même alerte. Un
 message envoyé sur les deux canaux n'apparaît qu'une fois. Les filtres sont Toutes, Alertes,
 Jobs et Système. **Un clic sur un message ouvre la page concernée** (jobs en échec,
 Supervision, Mise à jour Carbonio, IP bloquées, Trafic mail, Archives, Migrations, onglet

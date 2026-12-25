@@ -10,6 +10,7 @@ import { useAuth } from "../auth/AuthContext";
 import { LoadView, errorMessage, useLoad } from "../components/common";
 import { MembersEditor } from "../components/MembersEditor";
 import { NoticeBar, type Notice } from "../components/notices";
+import { CronText } from "../components/CronText";
 
 /** One notice for « N added, M already there, K unknown ». */
 export function membersNotice(
@@ -314,7 +315,11 @@ export function ListsPage() {
                                 {p.name}{" "}
                                 <span className="muted">
                                   (
-                                  {p.enabled ? p.schedule : t("lists.disabled")}
+                                  {p.enabled ? (
+                                    <CronText cron={p.schedule} />
+                                  ) : (
+                                    t("lists.disabled")
+                                  )}
                                   )
                                 </span>
                               </div>

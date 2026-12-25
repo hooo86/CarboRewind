@@ -8,6 +8,8 @@ import { formatBytes, formatDate } from "../utils/format";
 import { LoadView, StatusBadge, errorMessage, useLoad } from "./common";
 import { NoticeBar, type Notice } from "./notices";
 import { TimezoneSelect } from "./TimezoneSelect";
+import { ErrorText } from "./ErrorText";
+import { CronHint } from "./CronText";
 
 const PRESETS = [
   { cron: "20 2 * * *", key: "daily" },
@@ -234,6 +236,7 @@ export function ServerBackupTab() {
                       setForm({ ...form, schedule: e.target.value })
                     }
                   />
+                  <CronHint cron={form.schedule} />
                 </label>
                 <label>
                   {t("monitoring.timezone")}
@@ -335,7 +338,9 @@ export function ServerBackupTab() {
                         <td>
                           <StatusBadge status={r.status} />
                           {r.error && (
-                            <p className="bad-text small">{r.error}</p>
+                            <div className="bad-text small">
+                              <ErrorText error={r.error} />
+                            </div>
                           )}
                         </td>
                         <td className="wrap small">

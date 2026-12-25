@@ -35,7 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import Settings, get_settings
 from .db.models import Agent, AgentStatus, AppSetting
-from .notifications import notify
+from .notifications import moment, notify
 from .version_info import split_package_version
 
 STATE_KEY = "server_certificate"
@@ -308,7 +308,7 @@ async def supervise(
             dedup_key=f"server_certificate:{cert['serial']}:{now:%Y%m%d}",
             name=entry["name"],
             days=f"{days:.1f}",
-            not_after=cert["not_after"][:16].replace("T", " "),
+            not_after=moment(cert["not_after"]),
             mode=f"tls_{entry['kind']}",
         )
     name = managed.get("name") or settings.server_name or settings.tls_probe_host
@@ -323,7 +323,7 @@ async def supervise(
                 dedup_key=f"server_certificate_renewed:{attempt['id']}",
                 name=name,
                 mode=f"renewed_{view['mode']}",
-                not_after=not_after[:16].replace("T", " "),
+                not_after=moment(not_after),
             )
         elif attempt.get("ok") is False:
             output = str((view.get("acme") or {}).get("output") or "")

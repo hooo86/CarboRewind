@@ -23,6 +23,7 @@ const KINDS = [
   "verify",
   "purge",
   "standby_sync",
+  "server_backup",
 ];
 const SORTS: JobSort[] = [
   "created_at",

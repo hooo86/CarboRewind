@@ -225,7 +225,12 @@ export const api = {
       ...(orgUnitId ? { org_unit_id: orgUnitId } : {}),
     }),
   notificationFeed: () =>
-    request<{ items: FeedItem[] }>("GET", "/api/notifications/feed"),
+    request<{ items: FeedItem[] }>(
+      "GET",
+      "/api/notifications/feed",
+      undefined,
+      { limit: 100 }, // grouped on screen
+    ),
   domains: () =>
     request<Page<Domain>>("GET", "/api/domains", undefined, { limit: 200 }),
   accounts: (domainId: string, q?: string, offset = 0) =>

@@ -40,6 +40,7 @@ from carborewind_api.notifications import (
     decrypt,
     deliver_pending,
     encrypt,
+    moment,
     notify,
     periodic_alerts,
 )
@@ -300,7 +301,7 @@ def test_outbox_delivery_and_retries(
     assert queued is True
     assert _run(migrated, lambda db: deliver_pending(db, settings, now)) == 1
     msg = fake_smtp.sent[-1]
-    assert msg["Subject"] == "[CarboRewind] Échec : backup de a@x.test"
+    assert msg["Subject"] == "[CarboRewind] Échec : sauvegarde de a@x.test"
     assert "Bcc" not in msg and "boom Bcc: x" in msg.get_content()  # no header injection
     # Failure: retried with backoff, then given up.
     _run(migrated, lambda db: notify(db, "backup_partial", account="b@x.test", seq=3, errors=2))
@@ -325,6 +326,32 @@ def test_outbox_delivery_and_retries(
         login(api, engine, Role.SUPER_ADMIN)
         events = [n["event"] for n in api.get("/api/settings/notifications/outbox").json()]
         assert events[:3] == ["restore_failed", "backup_partial", "job_failed"]
+
+
+def test_times_are_written_in_the_chosen_zone(migrated: str, engine: Engine, clean: None) -> None:
+    at = datetime(2026, 12, 25, 23, 30, tzinfo=UTC)
+
+    def body(**settings: Any) -> str:
+        _enable(engine, **settings)
+        with Session(engine) as s, s.begin():
+            s.execute(delete(Notification))
+        _run(
+            migrated,
+            lambda db: notify(db, "agent_offline", agent="mx", host="mx.example.test", since=at),
+        )
+        with Session(engine) as s:
+            return s.scalars(select(Notification.body)).one()
+
+    assert "depuis 26/12/2026 00:30." in body(timezone="Africa/Algiers")
+    assert "since 2026-12-26 00:30." in body(timezone="Africa/Algiers", language="en")
+    assert "depuis 25/12/2026 23:30 UTC." in body(timezone="UTC")
+
+
+def test_a_date_kept_as_text_is_read_back() -> None:
+    assert moment("2026-12-25T23:30:00+00:00") == datetime(2026, 12, 25, 23, 30, tzinfo=UTC)
+    assert moment("2026-12-25T23:30:00") == datetime(2026, 12, 25, 23, 30, tzinfo=UTC)
+    assert moment(None) == "?"
+    assert moment("") == "?"
 
 
 def test_periodic_alerts(migrated: str, engine: Engine, clean: None) -> None:

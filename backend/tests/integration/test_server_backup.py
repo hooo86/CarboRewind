@@ -213,7 +213,7 @@ def test_backup_through_the_agent_and_restore(
     assert out["last"]["status"] == "failed" and out["last"]["error"] == "NAS full"
     with Session(engine) as s:
         sent = s.scalars(select(Notification).where(Notification.event == "job_failed")).all()
-        assert any("server_backup" in n.subject + n.body for n in sent)
+        assert any("sauvegarde du serveur" in n.subject for n in sent)
 
     viewer = login(api, engine, Role.VIEWER)
     assert api.get("/api/server-backup", headers=viewer).status_code == 403

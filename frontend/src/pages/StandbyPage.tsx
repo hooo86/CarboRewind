@@ -14,6 +14,7 @@ import { LoadView, errorMessage, useLoad } from "../components/common";
 import { NoticeBar, type Notice } from "../components/notices";
 import { formatDate, formatRelative } from "../utils/format";
 import { useLagText } from "../utils/lag";
+import { ErrorText } from "../components/ErrorText";
 
 /** Standby server: a clone of the Carbonio VM kept in line for a disaster. */
 export function StandbyPage({ embedded = false }: { embedded?: boolean }) {
@@ -161,7 +162,9 @@ function Content({
                   <tr key={p.email}>
                     <td>{p.email}</td>
                     <td>{t(`standby.statusValue.${p.status}`)}</td>
-                    <td className="small">{p.error ?? "—"}</td>
+                    <td className="small">
+                      {p.error ? <ErrorText error={p.error} /> : "—"}
+                    </td>
                     <td>{formatDate(p.applied_at)}</td>
                   </tr>
                 ))}
