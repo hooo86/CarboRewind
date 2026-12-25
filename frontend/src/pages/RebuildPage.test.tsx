@@ -131,3 +131,112 @@ it("refuses without backups on a NAS", async () => {
     await screen.findByText(/The backups are not on a NAS/),
   ).toBeInTheDocument();
 });
+
+/** The page of a rebuild already started, in the given state. */
+function openStarted(state: Record<string, unknown>, extra = {}) {
+  const calls = fakeApi({
+    "GET /api/auth/me": user("super_admin"),
+    "GET /api/rebuild": {
+      state: {
+        target: { ip: "192.168.8.50", hostname: "mail.lnhc.dz" },
+        created_by: "admin",
+        created_at: "2026-12-01T10:00:00Z",
+        ...state,
+      },
+      defaults,
+      steps,
+    },
+    ...extra,
+  });
+  window.history.pushState({}, "", "/rebuild");
+  render(<App />);
+  return calls;
+}
+
+it("resumes a failed rebuild with the password and the repository key", async () => {
+  const calls = openStarted(
+    {
+      status: "failed",
+      error: "no space left",
+      steps: {
+        check: { status: "done", log: ["Ubuntu 22.04"], error: null },
+        packages: { status: "failed", log: ["E: dpkg"], error: "exit 1" },
+      },
+    },
+    { "POST /api/rebuild/resume": { state: { status: "queued" } } },
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("no space left");
+  expect(screen.getByText("E: dpkg")).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Vérification du serveur" }),
+  );
+  expect(screen.getByText("Ubuntu 22.04")).toBeInTheDocument();
+
+  const resume = screen.getByRole("button", { name: "Resume" });
+  expect(resume).toBeDisabled();
+  const form = screen.getByRole("form", { name: "Resume" });
+  const [password, key] = Array.from(form.querySelectorAll("input"));
+  fireEvent.change(password as HTMLElement, { target: { value: "test-pass" } });
+  fireEvent.change(key as HTMLElement, { target: { value: " a2V5 " } });
+  fireEvent.click(resume);
+  expect(await screen.findByText(/Rebuild queued again/)).toBeInTheDocument();
+  expect(calls.find((c) => c.url === "/api/rebuild/resume")?.body).toEqual({
+    password: "test-pass",
+    repository_key: "a2V5",
+  });
+});
+
+it("tells why a rebuild could not be resumed", async () => {
+  openStarted(
+    { status: "cancelled" },
+    {
+      "POST /api/rebuild/resume": {
+        status: 409,
+        body: { detail: "key needed" },
+      },
+    },
+  );
+  const form = await screen.findByRole("form", { name: "Resume" });
+  fireEvent.change(form.querySelector("input") as HTMLElement, {
+    target: { value: "test-pass" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  expect(await screen.findByText("Error: key needed")).toBeInTheDocument();
+});
+
+it("follows the replay, and cancels only once confirmed", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const calls = openStarted(
+    {
+      status: "running",
+      current: "replicate",
+      progress: { done: 40, total: 120, failed: 1, pending_jobs: 79 },
+    },
+    { "POST /api/rebuild/cancel": { state: { status: "cancelled" } } },
+  );
+  const sent = () =>
+    calls.filter((c) => c.url === "/api/rebuild/cancel").length;
+  const cancel = await screen.findByRole("button", { name: "Cancel" });
+  expect(screen.getByText(/40.*120/)).toBeInTheDocument();
+  fireEvent.click(cancel);
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(sent()).toBe(0);
+  confirm.mockReturnValue(true);
+  fireEvent.click(cancel);
+  await waitFor(() => expect(sent()).toBe(1));
+});
+
+it("leads to the switch-over when ready, and shows a refusal to finish", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  openStarted(
+    { status: "ready" },
+    {
+      "POST /api/rebuild/finish": { status: 409, body: { detail: "not yet" } },
+    },
+  );
+  expect(
+    await screen.findByRole("link", { name: /Switch over/ }),
+  ).toHaveAttribute("href", "/standby");
+  fireEvent.click(screen.getByRole("button", { name: "Finish" }));
+  expect(await screen.findByText("Error: not yet")).toBeInTheDocument();
+});

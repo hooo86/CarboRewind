@@ -322,3 +322,82 @@ it("edits the code, name and type of a structure; the Accounts menu folds", asyn
     screen.getByRole("list", { name: "Accounts by direction" }),
   ).toBeInTheDocument();
 });
+
+it("assigns pasted addresses to a structure and names the unknown ones", async () => {
+  const calls = fakeApi({
+    "GET /api/auth/me": user("super_admin"),
+    "GET /api/org-units": tree,
+    "POST /api/org-units/u31/accounts": {
+      assigned: 2,
+      already: 1,
+      refused: 1,
+      unknown: ["zed@lnhc.dz"],
+    },
+  });
+  window.history.pushState({}, "", "/structures");
+  render(<App />);
+  const row = within(await screen.findByRole("table"))
+    .getByText("Unité Koléa")
+    .closest("tr") as HTMLElement;
+  const paste = within(row).getByRole("button", { name: "Paste addresses" });
+  fireEvent.click(paste);
+  expect(paste).toHaveAttribute("aria-expanded", "true");
+  const assign = within(row).getByRole("button", { name: "Assign" });
+  expect(assign).toBeDisabled();
+  fireEvent.change(within(row).getByRole("textbox"), {
+    target: { value: "ana@lnhc.dz\nben@lnhc.dz\nzed@lnhc.dz" },
+  });
+  expect(within(row).getByText("3 addresses")).toBeInTheDocument();
+  fireEvent.click(assign);
+  const notice = await screen.findByText(/2 accounts assigned/);
+  expect(notice).toHaveTextContent("1 already in the list");
+  expect(notice).toHaveTextContent("1 refused (domain not managed)");
+  expect(notice).toHaveTextContent("1 unknown address: zed@lnhc.dz");
+  expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+    emails: ["ana@lnhc.dz", "ben@lnhc.dz", "zed@lnhc.dz"],
+  });
+  fireEvent.click(paste);
+  expect(within(row).queryByRole("textbox")).toBeNull();
+});
+
+it("adds a structure, and deletes one only once confirmed", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const calls = fakeApi({
+    "GET /api/auth/me": user("super_admin"),
+    "GET /api/org-units": tree,
+    "POST /api/org-units": unit({ id: "u40", code: "40" }),
+    "DELETE /api/org-units/u36": { status: 409, body: { detail: "in use" } },
+  });
+  window.history.pushState({}, "", "/structures");
+  render(<App />);
+  const table = await screen.findByRole("table");
+  const add = screen.getByRole("button", { name: "Add" });
+  expect(add).toBeDisabled();
+  for (const [label, value] of [
+    ["Code", " 40 "],
+    ["Name", " Unité Médéa "],
+    ["Type", "unit"],
+    ["Under", "dr4"],
+  ] as const)
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(add);
+  expect(
+    await screen.findByText('Structure "Unité Médéa" added.'),
+  ).toBeInTheDocument();
+  expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+    code: "40",
+    name: "Unité Médéa",
+    kind: "unit",
+    parent_id: "dr4",
+  });
+
+  const remove = within(
+    within(table).getByText("Antenne Blida").closest("tr") as HTMLElement,
+  ).getByRole("button", { name: "Delete" });
+  fireEvent.click(remove);
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  confirm.mockReturnValue(true);
+  fireEvent.click(remove);
+  expect(await screen.findByText("Error: in use")).toBeInTheDocument();
+});

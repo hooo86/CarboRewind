@@ -158,3 +158,117 @@ it("checks the server, confirms its key and the snapshot, then starts", async ()
   ).toBeInTheDocument();
   expect(screen.getByText("Unpacking carbonio-appserver")).toBeInTheDocument();
 });
+
+/** The page of an update already started, in the given state. */
+function openStarted(state: Record<string, unknown>, extra = {}) {
+  const calls = fakeApi({
+    "GET /api/auth/me": user("super_admin"),
+    "GET /api/carbonio-upgrade": {
+      state: {
+        target: { ip: "192.168.8.42", username: "hb86" },
+        created_by: "admin",
+        created_at: "2026-12-09T20:00:00Z",
+        ...state,
+      },
+      steps,
+      agents: [],
+      ssh_public_key: null,
+    },
+    ...extra,
+  });
+  window.history.pushState({}, "", "/carbonio-upgrade");
+  render(<App />);
+  return calls;
+}
+
+it("resumes a failed update with the password typed again", async () => {
+  const calls = openStarted(
+    {
+      status: "failed",
+      error: "apt failed",
+      replication_paused: true,
+      version_before: "26.9.2",
+      version_after: "26.12.0",
+      steps: {
+        check: { status: "done", log: ["connected"], error: null },
+        upgrade: { status: "failed", log: ["E: broken"], error: "exit 100" },
+      },
+    },
+    { "POST /api/carbonio-upgrade/resume": { state: { status: "queued" } } },
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Update of 192.168.8.42" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("apt failed");
+  expect(screen.getByText(/26\.9\.2 → 26\.12\.0/)).toBeInTheDocument();
+  // The log of the failed step shows first; another step opens on a click.
+  expect(screen.getByText("E: broken")).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Connexion et vérification du serveur" }),
+  );
+  expect(screen.getByText("connected")).toBeInTheDocument();
+
+  const resume = screen.getByRole("button", { name: "Resume" });
+  expect(resume).toBeDisabled(); // no key for this account: the password is needed
+  fireEvent.change(screen.getByLabelText(/^Root password/), {
+    target: { value: "test-pass" },
+  });
+  fireEvent.click(resume);
+  expect(await screen.findByText("Resume queued.")).toBeInTheDocument();
+  expect(
+    calls.find((c) => c.url === "/api/carbonio-upgrade/resume")?.body,
+  ).toEqual({ password: "test-pass" });
+});
+
+it("tells why an update could not be resumed", async () => {
+  openStarted(
+    { status: "interrupted" },
+    {
+      "POST /api/carbonio-upgrade/resume": {
+        status: 409,
+        body: { detail: "wrong password" },
+      },
+    },
+  );
+  fireEvent.change(await screen.findByLabelText(/^Root password/), {
+    target: { value: "test-pass" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  expect(await screen.findByText("Error: wrong password")).toBeInTheDocument();
+});
+
+it("cancels a running update only once confirmed", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const calls = openStarted(
+    { status: "running", current: "upgrade" },
+    { "POST /api/carbonio-upgrade/cancel": { state: { status: "cancelled" } } },
+  );
+  const sent = () =>
+    calls.filter((c) => c.url === "/api/carbonio-upgrade/cancel").length;
+  const cancel = await screen.findByRole("button", { name: "Cancel" });
+  expect(screen.queryByRole("button", { name: "Finish" })).toBeNull();
+  fireEvent.click(cancel);
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(sent()).toBe(0);
+  confirm.mockReturnValue(true);
+  fireEvent.click(cancel);
+  await waitFor(() => expect(sent()).toBe(1));
+});
+
+it("closes a finished update, and shows a refusal of the server", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  const calls = openStarted(
+    { status: "done" },
+    {
+      "POST /api/carbonio-upgrade/finish": {
+        status: 409,
+        body: { detail: "still running" },
+      },
+    },
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Finish" }));
+  expect(await screen.findByText("Error: still running")).toBeInTheDocument();
+  expect(calls.some((c) => c.url === "/api/carbonio-upgrade/finish")).toBe(
+    true,
+  );
+});

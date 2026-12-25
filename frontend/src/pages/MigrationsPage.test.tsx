@@ -476,3 +476,127 @@ describe("migrations pages", () => {
     expect(await screen.findByText("Choose a file.")).toBeInTheDocument();
   });
 });
+
+describe("migration servers and batches already there", () => {
+  it("edits a server, keeping its password, and deletes an unused one", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const master: MigrationSource = {
+      ...source,
+      auth_mode: "master_login",
+      master_username: "cyrus",
+      master_password_set: true,
+      batches: 0,
+    };
+    const calls = open("/migrations", user("super_admin"), {
+      "GET /api/migrations/sources": [master],
+      "PUT /api/migrations/sources/s1": master,
+      "DELETE /api/migrations/sources/s1": {
+        status: 409,
+        body: { detail: "in use" },
+      },
+    });
+    const row = must(
+      (await screen.findByText("imap.old.test:993")).closest("tr"),
+    );
+    fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
+    expect(
+      screen.getByRole("heading", { name: "Edit server" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Its password")).toHaveAttribute(
+      "placeholder",
+      "unchanged (stored, encrypted)",
+    );
+    fireEvent.change(screen.getByLabelText("Port"), {
+      target: { value: "1993" },
+    });
+    fireEvent.change(screen.getByLabelText("Separator"), {
+      target: { value: "%" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+        port: 1993,
+        master_username: "cyrus",
+        master_password: null, // empty: the stored one is kept
+        master_separator: "%",
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: "Edit server" })).toBeNull(),
+    );
+
+    const remove = await screen.findByRole("button", { name: "Delete" });
+    fireEvent.click(remove);
+    expect(confirm).toHaveBeenCalledWith("Delete server Ancien serveur?");
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    confirm.mockReturnValue(true);
+    fireEvent.click(remove);
+    expect(await screen.findByText("Error: in use")).toBeInTheDocument();
+  });
+
+  it("changes the options of a batch", async () => {
+    const calls = open("/migrations/b1", user("super_admin"), {
+      "PUT /api/migrations/batches/b1": batch,
+    });
+    const options = await screen.findByRole("button", { name: "Options" });
+    fireEvent.click(options);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("heading", { name: "Batch options" })).toBeNull();
+    fireEvent.click(options);
+    for (const [label, value] of [
+      ["Copy into folder", " "],
+      ["Excluded folders (comma separated)", "Trash, Junk,"],
+      ["Messages since", "2026-01-01"],
+      ["Messages before", "2026-12-01"],
+    ] as const)
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const form = must(screen.getByLabelText("Copy into folder").closest("form"));
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(
+        calls.find(
+          (c) =>
+            c.method === "PUT" && c.url === "/api/migrations/batches/b1",
+        )?.body,
+      ).toEqual({
+        name: "Lot 1",
+        source_id: "s1",
+        options: {
+          root: null,
+          exclude_folders: ["Trash", "Junk"],
+          since: "2026-01-01",
+          before: "2026-12-01",
+          purge_source: false,
+        },
+      }),
+    );
+  });
+
+  it("forgets the passwords and deletes the batch only once confirmed", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const idle = { ...batch, counts: { mailboxes: 3 } };
+    const calls = open("/migrations/b1", user("super_admin"), {
+      "GET /api/migrations/batches/b1": idle,
+      "POST /api/migrations/batches/b1/forget-passwords": {},
+      "DELETE /api/migrations/batches/b1": { status: 204, body: undefined },
+    });
+    const forget = await screen.findByRole("button", {
+      name: "Forget passwords",
+    });
+    const remove = screen.getByRole("button", { name: "Delete" });
+    const writes = () => calls.filter((c) => c.method !== "GET").length;
+    fireEvent.click(forget);
+    fireEvent.click(remove);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(writes()).toBe(0);
+    confirm.mockReturnValue(true);
+    fireEvent.click(forget);
+    await waitFor(() => expect(writes()).toBe(1));
+    await waitFor(() => expect(remove).toBeEnabled());
+    fireEvent.click(remove);
+    await waitFor(() =>
+      expect(calls.some((c) => c.method === "DELETE")).toBe(true),
+    );
+    await waitFor(() => expect(window.location.pathname).toBe("/migrations"));
+  });
+});
