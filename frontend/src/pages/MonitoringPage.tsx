@@ -155,6 +155,7 @@ function Integrity({
     );
   const p = check.progress ?? {};
   const bad = (p.corrupted_count ?? 0) + (p.manifests_corrupted?.length ?? 0);
+  const missing = p.missing ?? 0;
   return (
     <li>
       <strong>{label}</strong> : <StatusBadge status={check.status} />{" "}
@@ -166,11 +167,20 @@ function Integrity({
             n: (p.checked ?? 0) + (p.manifests_checked ?? 0),
             pct: Math.round((check.sample ?? 1) * 100),
           })}{" "}
-          {bad ? (
+          {bad > 0 && (
             <span className="badge bad">
               {t("monitoring.corrupted", { n: bad })}
             </span>
-          ) : (
+          )}{" "}
+          {missing > 0 && (
+            <span
+              className="badge bad"
+              title={t("monitoring.missingBackupsTitle")}
+            >
+              {t("monitoring.missingBackups", { count: missing })}
+            </span>
+          )}
+          {!bad && !missing && (
             <span className="badge ok">{t("monitoring.intact")}</span>
           )}
         </>

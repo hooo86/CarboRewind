@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from .. import audit
 from ..authz import Permission
 from ..db.models import (
+    UNUSABLE,
     Account,
     AccountList,
     AccountListMember,
@@ -31,7 +32,6 @@ from ..db.models import (
     Policy,
     PolicyAccount,
     Snapshot,
-    SnapshotStatus,
     TargetType,
 )
 from ..scheduler import _accounts_of
@@ -257,7 +257,7 @@ async def _stats(db: DbSession, p: Policy) -> dict[str, int]:
         await db.execute(
             select(func.coalesce(func.sum(Snapshot.new_bytes), 0), func.count()).where(
                 Snapshot.account_id.in_(select(covered.c.id)),
-                Snapshot.status != SnapshotStatus.EXPIRED,
+                Snapshot.status.not_in(UNUSABLE),
             )
         )
     ).one()

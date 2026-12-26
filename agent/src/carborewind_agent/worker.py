@@ -707,11 +707,17 @@ class Worker:
             repo = Repository.open(self._replica, self._kek)
         else:
             repo = self._repo
+        # Sent by servers that mark lost backups; the others refuse the answer's extra field.
+        expected = params.get("expected_manifests") if target == "primary" else None
+        found: dict[str, Any] = {}
         with repo.lock():
+            if expected is not None:
+                found["manifests_missing"] = repo.missing_manifests(expected)
             report = repo.verify(sample=sample)
         self._api.verify_complete(
             job["job_id"],
             {
+                **found,
                 "target": target,
                 "sample": sample,
                 "checked": report.checked,
@@ -722,12 +728,14 @@ class Worker:
             },
         )
         log.info(
-            "job %s done: verify %s (%s of the blobs), %s checked, %s corrupted",
+            "job %s done: verify %s (%s of the blobs), %s checked, %s corrupted, "
+            "%s backup(s) missing",
             job["job_id"],
             target,
             sample,
             report.checked,
             len(report.corrupted) + len(report.manifests_corrupted),
+            len(found.get("manifests_missing", [])),
         )
 
     def _run_archive(

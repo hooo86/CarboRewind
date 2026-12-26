@@ -5,7 +5,7 @@ export type Role =
   | "viewer"
   | "entity_admin";
 export type BackupType = "full" | "incremental";
-export type SnapshotStatus = "complete" | "partial" | "expired";
+export type SnapshotStatus = "complete" | "partial" | "expired" | "lost";
 export type JobStatus =
   | "queued"
   | "running"
@@ -1192,6 +1192,8 @@ export interface IntegrityCheck {
     corrupted_count?: number;
     manifests_checked?: number;
     manifests_corrupted?: string[];
+    /** Backups no longer in the repository; absent from agents before 2.7.0. */
+    missing?: number;
   } | null;
   error: string | null;
 }

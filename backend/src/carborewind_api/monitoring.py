@@ -30,6 +30,7 @@ from sqlalchemy.orm import aliased
 
 from . import storage_settings
 from .db.models import (
+    UNUSABLE,
     Account,
     AccountListMember,
     AccountStatus,
@@ -738,7 +739,7 @@ async def accounts_at_risk(
     )
     last_status = (
         select(snap.status)
-        .where(snap.account_id == Account.id, snap.status != SnapshotStatus.EXPIRED)
+        .where(snap.account_id == Account.id, snap.status.not_in(UNUSABLE))
         .order_by(snap.seq.desc())
         .limit(1)
         .correlate(Account)

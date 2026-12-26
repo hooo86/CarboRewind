@@ -48,14 +48,18 @@ function SnapshotTable({
               <td>{formatDate(s.taken_at)}</td>
               <td>{t(`backupType.${s.backup_type}`)}</td>
               <td>
-                <StatusBadge status={s.status} />
+                <span
+                  title={s.status === "lost" ? t("account.lostTitle") : undefined}
+                >
+                  <StatusBadge status={s.status} />
+                </span>
               </td>
               <td className="num">{s.item_count.toLocaleString()}</td>
               <td className="num">{formatBytes(s.size_bytes)}</td>
               <td className="num">{formatBytes(s.new_bytes)}</td>
               {restorable && (
                 <td>
-                  {s.status !== "expired" && (
+                  {s.status !== "expired" && s.status !== "lost" && (
                     <Link
                       className="button-link"
                       to={`/accounts/${accountId}/snapshots/${s.id}/restore`}

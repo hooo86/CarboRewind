@@ -219,6 +219,7 @@ async def analytics(
                 Snapshot.taken_at,
                 Snapshot.size_bytes,
                 Snapshot.new_bytes,
+                Snapshot.status,
             ).where(Snapshot.account_id.in_(ids), Snapshot.taken_at >= since)
         )
     ).all()
@@ -226,6 +227,8 @@ async def analytics(
     growth = sum(int(s.new_bytes or 0) for s in snaps)
     per_day: dict[date, int] = defaultdict(int)
     for s in snaps:
+        if s.status == SnapshotStatus.LOST:  # not in the repository's size below either
+            continue
         per_day[s.taken_at.astimezone(UTC).date()] += int(s.new_bytes or 0)
 
     stored_rows = (
@@ -235,7 +238,9 @@ async def analytics(
                     Snapshot.account_id,
                     func.coalesce(func.sum(Snapshot.new_bytes), 0),
                     func.max(Snapshot.taken_at),
-                ).group_by(Snapshot.account_id),
+                )
+                .where(Snapshot.status != SnapshotStatus.LOST)
+                .group_by(Snapshot.account_id),
                 Snapshot.account_id,
             )
         )
@@ -310,6 +315,7 @@ JOB_EVENTS = {
     "restore_test_failed",
     "daily_digest",
     "integrity_failed",
+    "integrity_lost",
 }
 OK_EVENTS = {
     "service_up",

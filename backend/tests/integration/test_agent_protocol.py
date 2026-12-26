@@ -409,6 +409,41 @@ def test_full_then_incremental_backup_updates_catalogue(
         ]
 
 
+def test_full_backup_without_base_replaces_the_catalogue(
+    api: TestClient, admin: dict[str, str], agent: AgentHandle, engine: Engine
+) -> None:
+    """The previous manifest is gone: the agent cannot tell what was deleted since."""
+    _drain(agent)
+    email = f"base@{uuid.uuid4().hex[:6]}.test"
+    _inventory(agent, email)
+    account_id = _account_id(engine, email)
+    listed = (
+        {"257": _item("a", "Gardé"), "258": _item("b", "Supprimé depuis")},
+        {"257": _item("a", "Gardé"), "260": _item("e", "Nouveau")},
+    )
+    for added in listed:
+        api.post("/api/backups", json={"account_id": str(account_id)}, headers=admin)
+        claimed = agent.post("/jobs/claim").json()
+        body = {
+            "backup_type": "full",
+            "manifest_ref": "m/x",
+            "token": "1",
+            "item_count": 2,
+            "size_bytes": 200,
+            "new_bytes": 0,
+            "folders": FOLDERS,
+            "added": added,
+        }
+        assert agent.post(f"/jobs/{claimed['job_id']}/complete", body).status_code == 204
+    with Session(engine) as s:
+        open_items = s.scalars(
+            select(ItemVersion.carbonio_item_id).where(
+                ItemVersion.account_id == account_id, ItemVersion.to_seq.is_(None)
+            )
+        ).all()
+        assert sorted(open_items) == [257, 260]
+
+
 def test_abandoned_job_is_resumed_with_its_checkpoint(
     api: TestClient, admin: dict[str, str], agent: AgentHandle, engine: Engine
 ) -> None:

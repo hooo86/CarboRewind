@@ -17,6 +17,7 @@ from carborewind_agent.backup import AccountBackup
 from carborewind_agent.carbonio.factory import build_client
 from carborewind_agent.replicate import ReplicaError, replicate
 from carborewind_agent.repository import Repository, SpaceError, generate_key
+from carborewind_agent.repository.store import UnreachableError
 from carborewind_agent.worker import Worker
 
 from .fake_carbonio import FakeCarbonio
@@ -156,6 +157,36 @@ def test_verify_jobs_find_corruption(tmp_path: Path) -> None:
     bare, _ = make(tmp_path / "other", api, fake)
     assert bare.run_once()
     assert "not configured" in [b for p, b in api.calls if p.endswith("/fail")][-1]["error"]
+
+
+def test_verify_job_reports_the_backups_that_are_gone(tmp_path: Path) -> None:
+    expected = {"acc": ["s1", "s2"], "gone": ["s3"]}
+    params = {"target": "primary", "sample": 1.0}
+    api = Api([job("verify", params={**params, "expected_manifests": expected})])
+    w, repo = make(tmp_path, api, FakeCarbonio())
+    repo.put_manifest("acc", "s1", {"items": {}})
+    assert w.run_once()
+    body = api.calls[-1][1]
+    assert body["manifests_missing"] == ["s2", "s3"] and body["manifests_corrupted"] == []
+    # A server that does not ask does not know the field.
+    api.jobs.append(job("verify", params=params))
+    assert w.run_once()
+    assert "manifests_missing" not in api.calls[-1][1]
+
+
+def test_unreadable_share_is_not_a_lost_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = Repository.init(tmp_path / "repo", generate_key())
+    repo.put_manifest("acc", "s1", {"items": {}})
+    assert repo.missing_manifests({"acc": ["s1"]}) == []
+    with monkeypatch.context() as m:  # the share goes away during the listing
+        m.setattr(repo, "reachable", lambda: False)
+        with pytest.raises(UnreachableError):
+            repo.missing_manifests({"acc": ["s1"]})
+    (repo.root / "manifests").rename(tmp_path / "elsewhere")
+    with pytest.raises(UnreachableError):
+        repo.missing_manifests({"acc": ["s1"]})
 
 
 def test_replica_stops_before_filling_copy02(tmp_path: Path) -> None:

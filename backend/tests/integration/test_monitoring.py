@@ -243,6 +243,7 @@ def test_integrity_checks(api: TestClient, engine: Engine, migrated: str) -> Non
     assert r.status_code == 202 and r.json()["queued"] is True
     assert api.post("/api/monitoring/verify", json={}, headers=h).json()["queued"] is False
     claimed = agent.post("/jobs/claim").json()
+    claimed["params"].pop("expected_manifests")
     assert claimed["kind"] == "verify" and claimed["params"] == {"target": "primary", "sample": 0.5}
     result = {
         "target": "primary",
@@ -280,6 +281,98 @@ def test_integrity_checks(api: TestClient, engine: Engine, migrated: str) -> Non
         assert api.put("/api/monitoring/settings", json=bad, headers=h).status_code == 422
     api.put("/api/monitoring/settings", json={"integrity_enabled": False}, headers=h)
     assert run_tick(migrated, now + timedelta(minutes=5), retention=False).verify_jobs == []
+
+
+def test_lost_backups_are_marked_and_found_again(
+    api: TestClient, engine: Engine, migrated: str
+) -> None:
+    h = login(api, engine)
+    agent = enroll(api, h)
+    email = f"lost-{uuid.uuid4().hex[:6]}@example.test"
+    directory = uuid.uuid4().hex
+    entry = {"carbonio_id": directory, "email": email, "status": "active"}
+    agent.post("/inventory", {"accounts": [entry]})
+    now = datetime.now(UTC)
+    ids = [uuid.uuid4() for _ in range(3)]
+    with Session(engine) as s, s.begin():
+        s.execute(
+            update(Job)
+            .where(Job.status.in_([JobStatus.QUEUED, JobStatus.RUNNING]))
+            .values(status=JobStatus.CANCELLED, agent_id=None, lease_expires_at=None)
+        )
+        account = s.scalar(select(Account).where(Account.email == email))
+        assert account is not None
+        account_id = account.id
+        for i, sid in enumerate(ids):
+            s.add(
+                Snapshot(
+                    id=sid,
+                    account_id=account_id,
+                    seq=i + 1,
+                    backup_type=BackupType.FULL,
+                    status=SnapshotStatus.PARTIAL if i == 1 else SnapshotStatus.COMPLETE,
+                    taken_at=now - timedelta(days=3 - i),
+                    # Written before the account was created again under another id.
+                    manifest_ref=f"manifests/{'old-id' if i == 0 else directory}/{sid}.json",
+                    sync_token=str(i),
+                    item_count=1,
+                    size_bytes=10,
+                    new_bytes=5,
+                )
+            )
+
+    def verify(missing: list[uuid.UUID] | None) -> dict[str, Any]:
+        assert api.post("/api/monitoring/verify", json={}, headers=h).json()["queued"] is True
+        claimed = agent.post("/jobs/claim").json()
+        assert claimed["kind"] == "verify"
+        body: dict[str, Any] = {"target": "primary", "sample": 1.0, "checked": 1}
+        if missing is not None:
+            body["manifests_missing"] = [str(m) for m in missing]
+        r = agent.post(f"/jobs/{claimed['job_id']}/verify-complete", body)
+        assert r.status_code == 204, r.text
+        with Session(engine) as s:  # the list is sent, not stored
+            job = s.get(Job, uuid.UUID(claimed["job_id"]))
+            assert job is not None and "expected_manifests" not in job.params
+            assert "manifests_missing" not in (job.progress or {})
+        return dict(claimed["params"]["expected_manifests"])
+
+    def status() -> list[str]:
+        with Session(engine) as s:
+            query = select(Snapshot).where(Snapshot.account_id == account_id)
+            return [x.status.value for x in s.scalars(query.order_by(Snapshot.seq))]
+
+    expected = verify(None)  # an agent before 2.7.0: nothing is concluded
+    assert expected["old-id"] == [str(ids[0])]
+    assert sorted(expected[directory]) == sorted(str(i) for i in ids[1:])
+    assert status() == ["complete", "partial", "complete"]
+
+    verify([ids[0], ids[1], uuid.uuid4()])
+    assert status() == ["lost", "lost", "complete"]
+    progress = api.get("/api/monitoring/overview").json()["integrity"]["primary"]
+    assert progress["progress"]["missing"] == 3 and progress["progress"]["lost"] == 2
+    assert progress["error"] == "2 backup(s) no longer in the repository"
+    with Session(engine) as s:
+        note = s.scalar(select(Notification).where(Notification.event == "integrity_lost"))
+        assert note is not None and "2 sauvegarde(s)" in note.subject
+        assert "sans aucune autre sauvegarde : 0" in note.body
+    r = api.get(f"/api/accounts/{account_id}/snapshots/{ids[0]}/folders")
+    assert r.status_code == 410 and "repository" in r.json()["detail"]
+
+    # The latest one lost too: no usable backup left, the next backup is a full one.
+    verify([*ids])
+    assert status() == ["lost"] * 3
+    assert api.get(f"/api/accounts/{account_id}").json()["last_snapshot"] is None
+    api.post("/api/backups", json={"account_id": str(account_id)}, headers=h)
+    claimed = agent.post("/jobs/claim").json()
+    assert claimed["kind"] == "backup" and claimed["seq"] == 4 and claimed["previous"] is None
+    agent.post(f"/jobs/{claimed['job_id']}/fail", {"error": "x", "retryable": False})
+
+    # The files are back: each one gets its former status again.
+    verify([ids[2]])
+    assert status() == ["complete", "partial", "lost"]
+    with Session(engine) as s:
+        left = s.scalars(select(Snapshot.lost_from).where(Snapshot.account_id == account_id)).all()
+        assert sorted(x.value for x in left if x) == ["complete"]
 
 
 def test_metrics(api: TestClient, engine: Engine, migrated: str, tmp_path: Path) -> None:

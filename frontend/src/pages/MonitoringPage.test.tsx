@@ -109,6 +109,7 @@ const overview: MonitoringOverview = {
         corrupted_count: 1,
         manifests_checked: 10,
         manifests_corrupted: [],
+        missing: 12,
       },
       error: null,
     },
@@ -171,6 +172,8 @@ describe("monitoring page", () => {
     expect(within(tiles).getByText("3 d")).toBeInTheDocument(); // copy 2 lag
     expect(screen.getByText(/full in about 8 days/)).toBeInTheDocument();
     expect(screen.getByText(/no growth measured/)).toBeInTheDocument();
+    expect(screen.getByText("1 corrupted")).toBeInTheDocument();
+    expect(screen.getByText("12 lost backups")).toBeInTheDocument();
     expect(screen.getByText(/of mail per day/)).toBeInTheDocument();
     expect(screen.getByText(/disk: \+40 GB per day/)).toBeInTheDocument();
     expect(

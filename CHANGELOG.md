@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+### Added
+
+- **Sauvegardes perdues** : la vérification d'intégrité cherche le fichier de chaque sauvegarde et marque *perdu* celles qui ont disparu du dépôt (nettoyage du NAS, dépôt recréé). Elles ne sont plus proposées à la restauration ni comptées, une notification donne leur nombre et les comptes sans autre sauvegarde. Si les fichiers reviennent, la vérification suivante leur rend leur statut. Demande un agent 2.7.0.
+
 ### Changed
 
 - **Menu** : les pages sont rangées en quatre rubriques (*Organisation*, *Sauvegarde*, *Surveillance*, *Configuration*) qui se replient, et le menu tient sur un écran de 768 px. Les directions sous *Comptes* sont repliées hors de cette page, sauf choix contraire. *Mise à jour Carbonio* n'est plus que dans *Paramètres*.
@@ -15,6 +19,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ### Fixed
 
+- **Catalogue** : après une sauvegarde complète, les éléments supprimés de la boîte entre-temps restaient affichés dans les sauvegardes suivantes. La prochaine sauvegarde complète d'un compte corrige les siens.
 - **Serveur de secours** : *Rendre principal* et *Rendre secours* demandent une confirmation. Un clic suffisait, à côté de *Supprimer*, qui est maintenant dans le menu « ⋮ ».
 - **Téléphone** : la page des comptes ne déborde plus en largeur.
 

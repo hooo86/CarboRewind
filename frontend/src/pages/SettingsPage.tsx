@@ -38,6 +38,7 @@ export const EVENTS = [
   "migration_done",
   "mail_limit",
   "integrity_failed",
+  "integrity_lost",
   "replica_lag",
   "storage_full",
   "server_disk",

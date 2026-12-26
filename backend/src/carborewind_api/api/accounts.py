@@ -24,6 +24,7 @@ from .. import (
 )
 from ..authz import Permission
 from ..db.models import (
+    UNUSABLE,
     Account,
     AccountStatus,
     Agent,
@@ -147,7 +148,7 @@ def latest_snapshots() -> Select[uuid.UUID, int]:
     """(account_id, seq) of each account's latest usable snapshot."""
     return (
         select(Snapshot.account_id, func.max(Snapshot.seq).label("seq"))
-        .where(Snapshot.status != SnapshotStatus.EXPIRED)
+        .where(Snapshot.status.not_in(UNUSABLE))
         .group_by(Snapshot.account_id)
     )
 
@@ -173,7 +174,7 @@ async def get_account(
     )
     last = await db.scalar(
         select(Snapshot)
-        .where(Snapshot.account_id == account.id, Snapshot.status != SnapshotStatus.EXPIRED)
+        .where(Snapshot.account_id == account.id, Snapshot.status.not_in(UNUSABLE))
         .order_by(Snapshot.seq.desc())
         .limit(1)
     )
@@ -240,7 +241,9 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
             Account.domain_id,
         )
     )
-    with_snapshot = select(Snapshot.account_id).distinct()
+    with_snapshot = (
+        select(Snapshot.account_id).where(Snapshot.status != SnapshotStatus.LOST).distinct()
+    )
     never = await db.scalar(
         scoped(
             select(func.count()).select_from(Account).where(live, Account.id.not_in(with_snapshot)),
@@ -279,9 +282,9 @@ async def dashboard(principal: Reader, db: DbSession) -> Dashboard:
     )
     stored = await db.scalar(
         scoped(
-            select(func.coalesce(func.sum(Snapshot.new_bytes), 0)).join(
-                Account, Account.id == Snapshot.account_id
-            ),
+            select(func.coalesce(func.sum(Snapshot.new_bytes), 0))
+            .join(Account, Account.id == Snapshot.account_id)
+            .where(Snapshot.status != SnapshotStatus.LOST),
             Account.domain_id,
         )
     )

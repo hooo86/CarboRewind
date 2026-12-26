@@ -79,6 +79,8 @@ async def _snapshot(
         )
     if snapshot.status is SnapshotStatus.EXPIRED:
         raise HTTPException(status.HTTP_410_GONE, "snapshot expired by retention")
+    if snapshot.status is SnapshotStatus.LOST:
+        raise HTTPException(status.HTTP_410_GONE, "backup no longer in the repository")
     return account, snapshot
 
 

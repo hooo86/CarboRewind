@@ -22,6 +22,7 @@ const KNOWN: [RegExp, string][] = [
   [/^(?<count>\d+) item\(s\) not replicated/, "notReplicated"],
   [/^(?<count>\d+) item\(s\) could not be restored/, "notRestored"],
   [/^(?<count>\d+) file\(s\) not copied/, "filesNotCopied"],
+  [/(?<count>\d+) backup\(s\) no longer in the repository/, "backupsLost"],
   [/^(?<count>\d+) corrupted file\(s\)/, "corrupted"],
   [/Connection refused|ConnectError/i, "refused"],
   [/timed? ?out|Timeout/i, "timeout"],

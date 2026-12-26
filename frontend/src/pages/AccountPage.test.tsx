@@ -23,7 +23,11 @@ const snapshot = {
   new_bytes: 10,
 } as const;
 
-function open(over: Partial<AccountDetail> = {}, role = user("super_admin")) {
+function open(
+  over: Partial<AccountDetail> = {},
+  role = user("super_admin"),
+  snapshots: object[] = [snapshot],
+) {
   const posted: Record<string, unknown> = {};
   const calls = fakeApi({
     "GET /api/auth/me": role,
@@ -38,7 +42,7 @@ function open(over: Partial<AccountDetail> = {}, role = user("super_admin")) {
       last_snapshot: snapshot,
       ...over,
     },
-    [`GET /api/accounts/${ACCOUNT_ID}/snapshots`]: page([snapshot]),
+    [`GET /api/accounts/${ACCOUNT_ID}/snapshots`]: page(snapshots),
     "GET /api/jobs": page([]),
     [`POST /api/mail/accounts/${ACCOUNT_ID}/unlock`]: (c: {
       body: unknown;
@@ -215,4 +219,18 @@ it("shows the password expiry and resets the password", async () => {
     ),
   ).toBeInTheDocument();
   expect(posted.password).toEqual({ password: generated, must_change: true });
+});
+
+it("does not offer to restore a backup gone from the repository", async () => {
+  open({}, user("super_admin"), [
+    snapshot,
+    { ...snapshot, id: "s0", seq: 2, status: "lost" },
+  ]);
+  const lost = (await screen.findByText("lost")).closest("tr") as HTMLElement;
+  expect(
+    within(lost).getByTitle(/no longer in the repository/),
+  ).toBeInTheDocument();
+  expect(within(lost).queryByRole("link")).toBeNull();
+  const kept = screen.getByText("complete").closest("tr") as HTMLElement;
+  expect(within(kept).getByRole("link")).toBeInTheDocument();
 });

@@ -331,6 +331,30 @@ class Repository:
         with contextlib.suppress(FileNotFoundError):
             path.unlink()
 
+    def missing_manifests(self, expected: dict[str, list[str]]) -> list[str]:
+        """Snapshots of ``expected`` (by account) whose manifest is not there.
+
+        An unreadable share is an error, never an empty repository: a caller marks what is
+        missing as lost.
+        """
+        base = self.root / "manifests"
+        missing: list[str] = []
+        try:
+            accounts = {entry.name for entry in os.scandir(base)}
+            for account, snapshots in expected.items():
+                _segment(account, "account")
+                present = (
+                    {entry.name for entry in os.scandir(base / account)}
+                    if account in accounts
+                    else set()
+                )
+                missing += [s for s in snapshots if f"{s}.json" not in present]
+        except OSError as exc:
+            raise UnreachableError(f"cannot list the manifests of {self.root}: {exc}") from exc
+        if not self.reachable():  # the share went away meanwhile
+            raise UnreachableError(f"backup repository {self.root} not reachable")
+        return missing
+
     # ------------------------------------------------------------------ archive manifests
 
     def _archive_path(self, account: str, archive: str) -> tuple[Path, bytes]:

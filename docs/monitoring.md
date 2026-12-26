@@ -30,7 +30,7 @@ la métrique Prometheus `carborewind_jobs_failed_24h` compte toujours tous les �
 
 **Volume stocké** : c'est la somme de ce qu'ont écrit les sauvegardes listées, après compression et
 déduplication. Il peut dépasser l'espace occupé sur le NAS, affiché à côté : les données purgées
-depuis, ou celles d'un ancien dépôt recréé, restent dans la somme. L'espace du NAS est mesuré sur
+depuis restent dans la somme, pas les [sauvegardes perdues](#sauvegardes-perdues). L'espace du NAS est mesuré sur
 tout le partage, autres fichiers compris.
 
 **Erreurs** : les listes affichent une phrase en clair. *Détail technique* ouvre le message d'origine,
@@ -63,7 +63,7 @@ navigateur ; « Tout lire » les remet à zéro. Sans canal de notification conf
 | **Stockage** (copie 1, copie 2, disque du serveur Carbonio) | espace utilisé sur 30 jours (une mesure par heure, envoyée par l'agent), consommation par jour, **prévision de saturation** (voir [ci-dessous](#prévision-de-saturation)) | « Stockage plein dans moins de 14 jours », une fois par jour |
 | **Comptes à risque** | jamais sauvegardés ; sans sauvegarde réussie depuis N heures (24 par défaut) ; dernière sauvegarde en échec ; dernière sauvegarde partielle ; couverts par aucune politique active. Chaque chiffre ouvre la liste des comptes filtrée | (résumé quotidien existant) |
 | **Retard de la copie 2** | dernière mise à jour réussie, retard quand des sauvegardes ou purges ont eu lieu depuis | « Copie 2 en retard » au-delà de N heures (24 par défaut), une fois par jour |
-| **Intégrité** | job `verify` planifié (par défaut le dimanche à 3 h 30) qui déchiffre et authentifie un échantillon des fichiers (10 % par défaut, un échantillon différent à chaque fois) de la copie 1 puis de la copie 2 ; vérification complète à la demande | « Corruption détectée » |
+| **Intégrité** | job `verify` planifié (par défaut le dimanche à 3 h 30) qui déchiffre et authentifie un échantillon des fichiers (10 % par défaut, un échantillon différent à chaque fois) de la copie 1 puis de la copie 2 ; vérification complète à la demande. Pour la copie 1, le fichier de chaque sauvegarde est aussi recherché, quel que soit l'échantillon ([sauvegardes perdues](#sauvegardes-perdues)) | « Corruption détectée », « Sauvegardes disparues du dépôt » |
 | **Boîtes presque pleines** | boîtes dont l'espace utilisé atteint le seuil (90 % du quota par défaut) ou dépasse une taille fixe en Go (0 = désactivé) ; liste dans « Comptes à risque » et nombre sur le tableau de bord | « Boîtes mail proches du quota », résumé une fois par jour |
 | **Stockage des e-mails** (tableau de bord) | volume total des boîtes, quotas attribués, occupation du disque du serveur Carbonio (`/opt/zextras`, mesuré par l'agent) et du NAS de sauvegarde (copie 1 et 2), part des e-mails sur chacun | — |
 | **Agents** | version, dernier contact, expiration du certificat, dernières statistiques mail | « Agent silencieux » (existant) |
@@ -71,6 +71,26 @@ navigateur ; « Tout lire » les remet à zéro. Sans canal de notification conf
 Réglages : **Supervision → Réglages de la supervision** (seuils, seuil des boîtes presque pleines, planification cron, part des fichiers
 vérifiés, fuseau). Une vérification complète relit tout le dépôt : à réserver à une plage creuse.
 
+
+## Sauvegardes perdues
+
+Un fichier peut disparaître du dépôt sans que CarboRewind l'ait supprimé : règle de nettoyage du NAS, dépôt
+recréé, effacement à la main. À chaque vérification de la copie 1, l'agent cherche le fichier de toutes les
+sauvegardes listées. Celles qui n'en ont plus :
+
+- passent au statut **perdu** et ne sont plus proposées à la restauration ;
+- ne comptent plus dans les sauvegardes gardées, les volumes et les comptes protégés. Un compte qui n'en a pas
+  d'autre apparaît dans « Comptes à risque » ;
+- restent dans la liste du compte le temps que la rétention les aurait gardées ;
+- sont annoncées par la notification « Sauvegardes disparues du dépôt » : nombre, dates, comptes sans autre
+  sauvegarde.
+
+Si la dernière sauvegarde d'un compte est perdue, la suivante est complète.
+
+Rien n'est effacé : si les fichiers reviennent (instantané du NAS remis en place), la vérification suivante rend
+leur statut aux sauvegardes. Un partage injoignable ou illisible fait échouer la vérification et ne marque rien.
+
+Seul le fichier qui décrit chaque sauvegarde est cherché, pas chacun des messages qu'il cite.
 
 ## Prévision de saturation
 

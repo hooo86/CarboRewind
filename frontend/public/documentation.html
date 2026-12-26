@@ -1640,6 +1640,9 @@ la plus généreuse s&#39;applique (et « tout conserver » l&#39;emporte). Ne s
 récent (base de l&#39;incrémentale suivante) et un snapshot qu&#39;une restauration en attente va lire.</p>
 <p>Expirer un snapshot le marque <code>expired</code> (il n&#39;est plus restaurable) et supprime du catalogue les versions
 d&#39;éléments et de dossiers dont aucun snapshot restant n&#39;a besoin.</p>
+<p>Une sauvegarde <code>lost</code> (fichier disparu du dépôt, voir <a href="#monitoring">supervision</a>) ne prend
+jamais la place d&#39;une sauvegarde utilisable : elle reste dans la liste le temps qu&#39;elle aurait été gardée, puis
+expire.</p>
 <h3 id="scheduling--purge-du-depot">Purge du dépôt</h3>
 <p>L&#39;ordonnanceur crée un job <code>purge</code> (un seul à la fois) s&#39;il reste des manifestes expirés ou des blobs orphelins.
 La liste de ce qui peut être supprimé est calculée <strong>au moment où l&#39;agent prend le job</strong>, à chaque tentative.
@@ -2640,7 +2643,7 @@ compte ; dans <strong>Jobs</strong>, <em>Période</em> et <em>Masquer les échec
 la métrique Prometheus <code>carborewind_jobs_failed_24h</code> compte toujours tous les échecs.</p>
 <p><strong>Volume stocké</strong> : c&#39;est la somme de ce qu&#39;ont écrit les sauvegardes listées, après compression et
 déduplication. Il peut dépasser l&#39;espace occupé sur le NAS, affiché à côté : les données purgées
-depuis, ou celles d&#39;un ancien dépôt recréé, restent dans la somme. L&#39;espace du NAS est mesuré sur
+depuis restent dans la somme, pas les <a href="#monitoring--sauvegardes-perdues">sauvegardes perdues</a>. L&#39;espace du NAS est mesuré sur
 tout le partage, autres fichiers compris.</p>
 <p><strong>Erreurs</strong> : les listes affichent une phrase en clair. <em>Détail technique</em> ouvre le message d&#39;origine,
 à joindre à une demande d&#39;aide.</p>
@@ -2687,8 +2690,8 @@ navigateur ; « Tout lire » les remet à zéro. Sans canal de notification conf
 </tr>
 <tr>
 <td><strong>Intégrité</strong></td>
-<td>job <code>verify</code> planifié (par défaut le dimanche à 3 h 30) qui déchiffre et authentifie un échantillon des fichiers (10 % par défaut, un échantillon différent à chaque fois) de la copie 1 puis de la copie 2 ; vérification complète à la demande</td>
-<td>« Corruption détectée »</td>
+<td>job <code>verify</code> planifié (par défaut le dimanche à 3 h 30) qui déchiffre et authentifie un échantillon des fichiers (10 % par défaut, un échantillon différent à chaque fois) de la copie 1 puis de la copie 2 ; vérification complète à la demande. Pour la copie 1, le fichier de chaque sauvegarde est aussi recherché, quel que soit l&#39;échantillon (<a href="#monitoring--sauvegardes-perdues">sauvegardes perdues</a>)</td>
+<td>« Corruption détectée », « Sauvegardes disparues du dépôt »</td>
 </tr>
 <tr>
 <td><strong>Boîtes presque pleines</strong></td>
@@ -2708,6 +2711,22 @@ navigateur ; « Tout lire » les remet à zéro. Sans canal de notification conf
 </tbody></table>
 <p>Réglages : <strong>Supervision → Réglages de la supervision</strong> (seuils, seuil des boîtes presque pleines, planification cron, part des fichiers
 vérifiés, fuseau). Une vérification complète relit tout le dépôt : à réserver à une plage creuse.</p>
+<h3 id="monitoring--sauvegardes-perdues">Sauvegardes perdues</h3>
+<p>Un fichier peut disparaître du dépôt sans que CarboRewind l&#39;ait supprimé : règle de nettoyage du NAS, dépôt
+recréé, effacement à la main. À chaque vérification de la copie 1, l&#39;agent cherche le fichier de toutes les
+sauvegardes listées. Celles qui n&#39;en ont plus :</p>
+<ul>
+<li>passent au statut <strong>perdu</strong> et ne sont plus proposées à la restauration ;</li>
+<li>ne comptent plus dans les sauvegardes gardées, les volumes et les comptes protégés. Un compte qui n&#39;en a pas
+d&#39;autre apparaît dans « Comptes à risque » ;</li>
+<li>restent dans la liste du compte le temps que la rétention les aurait gardées ;</li>
+<li>sont annoncées par la notification « Sauvegardes disparues du dépôt » : nombre, dates, comptes sans autre
+sauvegarde.</li>
+</ul>
+<p>Si la dernière sauvegarde d&#39;un compte est perdue, la suivante est complète.</p>
+<p>Rien n&#39;est effacé : si les fichiers reviennent (instantané du NAS remis en place), la vérification suivante rend
+leur statut aux sauvegardes. Un partage injoignable ou illisible fait échouer la vérification et ne marque rien.</p>
+<p>Seul le fichier qui décrit chaque sauvegarde est cherché, pas chacun des messages qu&#39;il cite.</p>
 <h3 id="monitoring--prevision-de-saturation">Prévision de saturation</h3>
 <p>Une réplication vers la VM de secours, une migration IMAP ou une première sauvegarde complète remplissent le disque en quelques heures. Ce n&#39;est pas la consommation normale : la prévision ne doit pas en conclure que le disque sera plein dans deux jours.</p>
 <p>La consommation est donc calculée sur <strong>le courrier reçu et envoyé par les boîtes sur 30 jours</strong> :</p>
@@ -5745,6 +5764,8 @@ les jobs, la configuration et l&#39;audit.</p>
     uuid id PK
     uuid account_id FK
     int seq &quot;monotone par compte&quot;
+    enum status &quot;complete|partial|expired|lost&quot;
+    enum lost_from &quot;statut avant la perte&quot;
     string manifest_ref
     string sync_token &quot;SyncRequest&quot;
     jsonb account_attrs &quot;pour recréer un compte supprimé&quot;

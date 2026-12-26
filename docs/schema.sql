@@ -1029,4 +1029,16 @@ ALTER TABLE users ADD CONSTRAINT uq_users_ldap_dn UNIQUE (ldap_dn);
 
 UPDATE alembic_version SET version_num='0040' WHERE alembic_version.version_num = '0039';
 
+-- Running upgrade 0040 -> 0041
+
+ALTER TABLE snapshots DROP CONSTRAINT ck_snapshots_snapshot_status;
+
+ALTER TABLE snapshots ADD CONSTRAINT ck_snapshots_snapshot_status CHECK (status IN ('complete', 'partial', 'expired', 'lost'));
+
+ALTER TABLE snapshots ADD COLUMN lost_from VARCHAR(32);
+
+ALTER TABLE snapshots ADD CONSTRAINT ck_snapshots_snapshot_lost_from CHECK (lost_from IN ('complete', 'partial', 'expired', 'lost'));
+
+UPDATE alembic_version SET version_num='0041' WHERE alembic_version.version_num = '0040';
+
 COMMIT;

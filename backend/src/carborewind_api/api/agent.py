@@ -30,6 +30,7 @@ from .. import (
     archiving,
     audit,
     blocklist,
+    lost_backups,
     mail_queue,
     mail_traffic,
     maintenance,
@@ -1037,12 +1038,16 @@ async def claim(agent: CurrentAgent, db: DbSession, settings: AppSettings) -> Cl
             select(Snapshot)
             .where(
                 Snapshot.account_id == account.id,
-                Snapshot.status.in_([SnapshotStatus.COMPLETE, SnapshotStatus.PARTIAL]),
+                Snapshot.status != SnapshotStatus.EXPIRED,
                 Snapshot.seq < params["seq"],
             )
             .order_by(Snapshot.seq.desc())
             .limit(1)
         )
+        # The catalogue follows the latest snapshot: when that one is lost, an older one
+        # cannot be the base, the backup is a full one.
+        if prev is not None and prev.status is SnapshotStatus.LOST:
+            prev = None
         if prev is not None and params.get("backup_type") != BackupType.FULL.value:
             previous = PreviousSnapshot(snapshot_id=prev.id, token=prev.sync_token)
     migration = None
@@ -1064,6 +1069,9 @@ async def claim(agent: CurrentAgent, db: DbSession, settings: AppSettings) -> Cl
         # At every claim: backups may have run since an earlier, interrupted attempt.
         params.update(await purge_plan(db))
         job.params = params
+    if job.kind is JobKind.VERIFY and params.get("target") == "primary":
+        # Sent, not stored: what the repository should hold.
+        params["expected_manifests"] = await lost_backups.expected(db)
     await db.flush()
     await _audit(
         db,
@@ -1238,6 +1246,14 @@ async def complete(
             insert(Blob)
             .values(rows[start : start + _BATCH])
             .on_conflict_do_nothing(index_elements=["id"])
+        )
+    if body.backup_type is BackupType.FULL and len(body.added) >= body.item_count:
+        # Nothing to compare with (first backup, or the previous manifest is gone): the agent
+        # lists the whole mailbox, and what it does not list no longer exists.
+        await db.execute(
+            update(ItemVersion)
+            .where(ItemVersion.account_id == account.id, ItemVersion.to_seq.is_(None))
+            .values(to_seq=seq)
         )
     # Close superseded / deleted versions, open the new ones.
     closing = sorted(set(body.removed) | set(body.added))
@@ -1651,6 +1667,9 @@ class VerifyResultIn(BaseModel):
     corrupted_count: int = Field(default=0, ge=0)
     manifests_checked: int = Field(default=0, ge=0)
     manifests_corrupted: list[str] = Field(default_factory=list, max_length=100)
+    # Snapshots of ``expected_manifests`` whose manifest is not in the repository; None from
+    # an agent that did not look (before 2.7.0).
+    manifests_missing: list[uuid.UUID] | None = Field(default=None, max_length=1_000_000)
 
 
 @router.post("/jobs/{job_id}/verify-complete", status_code=status.HTTP_204_NO_CONTENT)
@@ -1665,8 +1684,16 @@ async def verify_complete(
     if job.kind is not JobKind.VERIFY:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "not a verify job")
     bad = body.corrupted_count + len(body.manifests_corrupted)
-    job.progress = body.model_dump()
-    job.error = f"{bad} corrupted file(s)" if bad else None
+    result = body.model_dump(exclude={"manifests_missing"})
+    lost = found = 0
+    if body.manifests_missing is not None and body.target == "primary":
+        lost, found = await lost_backups.record(db, set(body.manifests_missing))
+        result |= {"missing": len(body.manifests_missing), "lost": lost, "found": found}
+    job.progress = result
+    problems = [f"{bad} corrupted file(s)"] if bad else []
+    if lost:
+        problems.append(f"{lost} backup(s) no longer in the repository")
+    job.error = ", ".join(problems) or None
     job.status, job.finished_at, job.lease_expires_at = JobStatus.SUCCEEDED, datetime.now(UTC), None
     if bad:
         await notify(
@@ -1681,10 +1708,10 @@ async def verify_complete(
         db,
         agent,
         "integrity.verify",
-        Outcome.FAILURE if bad else Outcome.SUCCESS,
+        Outcome.FAILURE if bad or lost else Outcome.SUCCESS,
         target_type="job",
         target_id=str(job.id),
-        details={k: v for k, v in body.model_dump().items() if k not in ("corrupted",)},
+        details={k: v for k, v in result.items() if k != "corrupted"},
     )
 
 

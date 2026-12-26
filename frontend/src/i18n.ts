@@ -1633,6 +1633,7 @@ export const resources = {
           mail_limit: "Limite d'envoi atteinte par une boîte",
           integrity_failed:
             "Corruption détectée par la vérification d'intégrité",
+          integrity_lost: "Sauvegardes disparues du dépôt",
           replica_lag: "Copie 2 en retard",
           storage_full: "Stockage plein dans moins de 14 jours (prévision)",
           carbonio_upgrade_done: "Mise à jour de Carbonio terminée",
@@ -2250,6 +2251,10 @@ export const resources = {
         neverChecked: "jamais vérifiée",
         checked: "{{n}} fichier(s) vérifié(s) ({{pct}} %)",
         corrupted: "{{n}} corrompu(s)",
+        missingBackups_one: "{{count}} sauvegarde perdue",
+        missingBackups_other: "{{count}} sauvegardes perdues",
+        missingBackupsTitle:
+          "Leur fichier n'est plus dans le dépôt. Elles ne sont plus proposées à la restauration.",
         intact: "intact",
         nextCheck:
           "Prochaine vérification planifiée : {{when}} ({{pct}} % des fichiers).",
@@ -2887,6 +2892,8 @@ export const resources = {
         next: "Suivant",
       },
       account: {
+        lostTitle:
+          "Le fichier de cette sauvegarde n'est plus dans le dépôt : elle ne peut pas être restaurée.",
         back: "← Comptes",
         domain: "Domaine",
         status: "État",
@@ -3117,6 +3124,8 @@ export const resources = {
         filesNotCopied_other: "{{count}} fichiers n'ont pas été copiés.",
         corrupted_one: "{{count}} fichier abîmé dans le dépôt.",
         corrupted_other: "{{count}} fichiers abîmés dans le dépôt.",
+        backupsLost_one: "{{count}} sauvegarde a disparu du dépôt.",
+        backupsLost_other: "{{count}} sauvegardes ont disparu du dépôt.",
       },
       days: {
         "0": "dimanche",
@@ -3385,6 +3394,7 @@ export const resources = {
         complete: "complet",
         partial: "partiel",
         expired: "expiré",
+        lost: "perdu",
         queued: "en attente",
         running: "en cours",
         succeeded: "réussi",
@@ -5021,6 +5031,7 @@ export const resources = {
           migration_done: "Migration batch finished",
           mail_limit: "A mailbox reached its sending limit",
           integrity_failed: "Corruption found by the integrity check",
+          integrity_lost: "Backups gone from the repository",
           replica_lag: "Copy 2 is late",
           storage_full: "Storage full in less than 14 days (forecast)",
           carbonio_upgrade_done: "Carbonio update finished",
@@ -5617,6 +5628,10 @@ export const resources = {
         neverChecked: "never checked",
         checked: "{{n}} file(s) checked ({{pct}} %)",
         corrupted: "{{n}} corrupted",
+        missingBackups_one: "{{count}} lost backup",
+        missingBackups_other: "{{count}} lost backups",
+        missingBackupsTitle:
+          "Their file is no longer in the repository. They are no longer offered for restore.",
         intact: "intact",
         nextCheck: "Next scheduled check: {{when}} ({{pct}} % of the files).",
         noSchedule: "No scheduled check.",
@@ -6247,6 +6262,8 @@ export const resources = {
         next: "Next",
       },
       account: {
+        lostTitle:
+          "The file of this backup is no longer in the repository: it cannot be restored.",
         back: "← Accounts",
         domain: "Domain",
         status: "Status",
@@ -6475,6 +6492,8 @@ export const resources = {
         filesNotCopied_other: "{{count}} files were not copied.",
         corrupted_one: "{{count}} damaged file in the repository.",
         corrupted_other: "{{count}} damaged files in the repository.",
+        backupsLost_one: "{{count}} backup is gone from the repository.",
+        backupsLost_other: "{{count}} backups are gone from the repository.",
       },
       days: {
         "0": "Sunday",
@@ -6742,6 +6761,7 @@ export const resources = {
         complete: "complete",
         partial: "partial",
         expired: "expired",
+        lost: "lost",
         queued: "queued",
         running: "running",
         succeeded: "succeeded",

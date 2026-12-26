@@ -61,6 +61,7 @@ EVENTS = (
     "migration_done",
     "mail_limit",
     "integrity_failed",
+    "integrity_lost",
     "replica_lag",
     "storage_full",
     "server_disk",
@@ -99,6 +100,7 @@ URGENT_EVENTS = {
     "restore_run",
     "agent_offline",
     "integrity_failed",
+    "integrity_lost",
     "storage_full",
     "server_disk",
     "server_logs",
@@ -336,6 +338,16 @@ TEXTS: dict[str, dict[str, str]] = {
             "sur {checked} vérifié(s).\nJob : {job}\n\nLes sauvegardes concernées ne sont "
             "plus restaurables depuis cette copie : utilisez l'autre copie et vérifiez le "
             "stockage (disque, NAS).\n"
+        ),
+        "integrity_lost": "[CarboRewind] {count} sauvegarde(s) disparue(s) du dépôt",
+        "integrity_lost_body": (
+            "La vérification d'intégrité n'a plus trouvé dans le dépôt {count} sauvegarde(s) de "
+            "{accounts} compte(s), prises entre le {first} et le {last}.\n\nElles sont marquées "
+            "« perdu » et ne sont plus proposées à la restauration.\n"
+            "Comptes sans aucune autre sauvegarde : {without}, et {without_deleted} compte(s) "
+            "déjà supprimé(s).\n\nCarboRewind ne les a pas supprimées : cherchez une règle de "
+            "nettoyage sur le NAS ou un dépôt recréé. Si vous remettez les fichiers en place, "
+            "la prochaine vérification les rendra de nouveau restaurables.\n"
         ),
         "replica_lag": "[CarboRewind] La copie 2 a {hours} h de retard",
         "replica_lag_body": (
@@ -650,6 +662,16 @@ TEXTS: dict[str, dict[str, str]] = {
             "The integrity check of {target} found {count} corrupted file(s) out of {checked} "
             "checked.\nJob: {job}\n\nThe affected backups can no longer be restored from this "
             "copy: use the other copy and check the storage (disk, NAS).\n"
+        ),
+        "integrity_lost": "[CarboRewind] {count} backup(s) gone from the repository",
+        "integrity_lost_body": (
+            "The integrity check no longer found {count} backup(s) of {accounts} account(s) in "
+            "the repository, taken between {first} and {last}.\n\nThey are marked “lost” and no "
+            "longer offered for restore.\n"
+            "Accounts without any other backup: {without}, and {without_deleted} account(s) "
+            "already deleted.\n\nCarboRewind did not delete them: look for a clean-up rule on "
+            "the NAS or a repository created again. If you put the files back, the next check "
+            "makes them restorable again.\n"
         ),
         "replica_lag": "[CarboRewind] Copy 2 is {hours} h behind",
         "replica_lag_body": (

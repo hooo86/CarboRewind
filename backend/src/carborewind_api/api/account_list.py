@@ -52,6 +52,7 @@ from sqlalchemy.orm import aliased
 from .. import audit
 from ..authz import Permission
 from ..db.models import (
+    UNUSABLE,
     Account,
     AccountList,
     AccountListMember,
@@ -136,7 +137,7 @@ def _snapshot_count() -> ColumnElement[Any]:
     return (
         select(func.count())
         .select_from(snap)
-        .where(snap.account_id == Account.id, snap.status != SnapshotStatus.EXPIRED)
+        .where(snap.account_id == Account.id, snap.status.not_in(UNUSABLE))
         .correlate(Account)
         .scalar_subquery()
     )

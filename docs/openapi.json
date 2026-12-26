@@ -11140,7 +11140,8 @@
         "enum": [
           "complete",
           "partial",
-          "expired"
+          "expired",
+          "lost"
         ],
         "title": "SnapshotStatus",
         "type": "string"
@@ -12746,6 +12747,22 @@
             "maxItems": 100,
             "title": "Manifests Corrupted",
             "type": "array"
+          },
+          "manifests_missing": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 1000000,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifests Missing"
           },
           "sample": {
             "exclusiveMinimum": 0.0,

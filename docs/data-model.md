@@ -80,6 +80,8 @@ erDiagram
     uuid id PK
     uuid account_id FK
     int seq "monotone par compte"
+    enum status "complete|partial|expired|lost"
+    enum lost_from "statut avant la perte"
     string manifest_ref
     string sync_token "SyncRequest"
     jsonb account_attrs "pour recréer un compte supprimé"

@@ -51,6 +51,10 @@ récent (base de l'incrémentale suivante) et un snapshot qu'une restauration en
 Expirer un snapshot le marque `expired` (il n'est plus restaurable) et supprime du catalogue les versions
 d'éléments et de dossiers dont aucun snapshot restant n'a besoin.
 
+Une sauvegarde `lost` (fichier disparu du dépôt, voir [supervision](monitoring.md#sauvegardes-perdues)) ne prend
+jamais la place d'une sauvegarde utilisable : elle reste dans la liste le temps qu'elle aurait été gardée, puis
+expire.
+
 ## Purge du dépôt
 
 L'ordonnanceur crée un job `purge` (un seul à la fois) s'il reste des manifestes expirés ou des blobs orphelins.

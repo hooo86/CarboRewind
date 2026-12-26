@@ -264,12 +264,18 @@ async def apply_retention(db: AsyncSession, report: TickReport) -> None:
         retention, tz = rule
         snaps = (
             await db.execute(
-                select(Snapshot.id, Snapshot.seq, Snapshot.taken_at).where(
-                    Snapshot.account_id == account_id, Snapshot.status.in_(KEPT)
+                select(Snapshot.id, Snapshot.seq, Snapshot.taken_at, Snapshot.status).where(
+                    Snapshot.account_id == account_id,
+                    Snapshot.status.in_((*KEPT, SnapshotStatus.LOST)),
                 )
             )
         ).all()
-        keep = snapshots_to_keep([(s.seq, s.taken_at) for s in snaps], retention, zone(tz))
+        usable = [(s.seq, s.taken_at) for s in snaps if s.status in KEPT]
+        # A lost snapshot never takes the place of a usable one, and stays listed as long as
+        # it would have been kept.
+        keep = snapshots_to_keep(usable, retention, zone(tz)) | snapshots_to_keep(
+            [(s.seq, s.taken_at) for s in snaps], retention, zone(tz)
+        )
         expire = [s.id for s in snaps if s.seq not in keep and s.id not in protected]
         if not expire:
             continue
@@ -291,12 +297,15 @@ async def apply_retention(db: AsyncSession, report: TickReport) -> None:
 
 
 async def _prune_catalogue(db: AsyncSession, account_id: uuid.UUID) -> int:
-    """Delete catalogue rows that no remaining snapshot of the account needs."""
+    """Delete catalogue rows that no remaining snapshot of the account needs.
+
+    Lost snapshots count: they are usable again if their manifest comes back.
+    """
     pruned = 0
     for model in (ItemVersion, FolderVersion):
         needed = exists().where(
             Snapshot.account_id == model.account_id,
-            Snapshot.status.in_(KEPT),
+            Snapshot.status.in_((*KEPT, SnapshotStatus.LOST)),
             Snapshot.seq >= model.from_seq,
             or_(model.to_seq.is_(None), Snapshot.seq < model.to_seq),
         )

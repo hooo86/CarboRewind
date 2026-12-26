@@ -152,6 +152,11 @@ class SnapshotStatus(enum.StrEnum):
     COMPLETE = "complete"
     PARTIAL = "partial"  # finished with per-item errors, still restorable
     EXPIRED = "expired"  # retention elapsed, manifest purged
+    LOST = "lost"  # manifest gone from the repository without being purged
+
+
+# Nothing to restore from these.
+UNUSABLE = (SnapshotStatus.EXPIRED, SnapshotStatus.LOST)
 
 
 class ItemKind(enum.StrEnum):
@@ -595,6 +600,10 @@ class Snapshot(Base):
     new_bytes: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
     # Account attributes (COS, quota, aliases…) needed to recreate a deleted account.
     account_attrs: Mapped[dict[str, Any] | None]
+    # Status before the manifest disappeared, given back if it is found again.
+    lost_from: Mapped[SnapshotStatus | None] = mapped_column(
+        _enum(SnapshotStatus, "snapshot_lost_from")
+    )
     # Set once the agent has deleted the manifest of an expired snapshot.
     purged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created_at()

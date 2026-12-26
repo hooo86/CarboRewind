@@ -96,6 +96,7 @@ const TONE: Record<string, string> = {
   failed: "bad",
   cancelled: "muted",
   expired: "muted",
+  lost: "bad",
   closed: "muted",
   deleted: "bad",
   disabled: "muted",
