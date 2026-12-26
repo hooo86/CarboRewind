@@ -806,7 +806,7 @@ describe("monitoring page", () => {
                 expired,
               },
               certificate: {
-                name: "mail.lnhc.dz",
+                name: "mail.example.test",
                 alert_days: 7,
                 renew_enabled: true,
                 renew_days: 7,
