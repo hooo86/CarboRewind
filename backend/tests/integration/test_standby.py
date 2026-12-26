@@ -232,3 +232,103 @@ def test_standby_replication_and_promotion(
                 )
                 .values(status=JobStatus.CANCELLED, lease_expires_at=None)
             )
+
+
+def test_a_replay_that_waited_takes_the_newest_backup(
+    api: TestClient,  # noqa: F811 - fixture
+    engine: Engine,
+    migrated: str,
+) -> None:
+    """The retention may remove, while a replay waits, the backup it was queued for."""
+    h = login(api, engine)
+    primary = enroll(api, h)
+    e = accounts(primary, uuid.uuid4().hex[:6])
+    standby, _ = enroll_standby(api, h)
+
+    def snapshot(account_id: uuid.UUID, seq: int, status: SnapshotStatus) -> Snapshot:
+        return Snapshot(
+            account_id=account_id,
+            seq=seq,
+            backup_type=BackupType.FULL,
+            status=status,
+            taken_at=datetime.now(UTC),
+            manifest_ref="m",
+        )
+
+    try:
+        with Session(engine) as s, s.begin():
+            ids = {
+                k: s.scalars(select(Account.id).where(Account.email == e[k])).one()
+                for k in ("ana", "ben")
+            }
+            firsts = {k: snapshot(i, 1, SnapshotStatus.COMPLETE) for k, i in ids.items()}
+            s.add_all(firsts.values())
+        r = api.put(
+            "/api/standby/settings", json={"enabled": True, "interval_minutes": 15}, headers=h
+        )
+        assert r.status_code == 200, r.text
+        run_tick(migrated, datetime.now(UTC), retention=False)
+
+        # While both replays wait: ana gets newer backups, the last one lost; ben has none left.
+        with Session(engine) as s, s.begin():
+            queued = {
+                j.account_id: j.id
+                for j in s.scalars(
+                    select(Job).where(
+                        Job.kind == JobKind.STANDBY_SYNC, Job.account_id.in_(ids.values())
+                    )
+                )
+            }
+            assert set(queued) == set(ids.values())
+            s.execute(
+                update(Snapshot)
+                .where(Snapshot.account_id.in_(ids.values()))
+                .values(status=SnapshotStatus.EXPIRED)
+            )
+            newer = snapshot(ids["ana"], 2, SnapshotStatus.PARTIAL)
+            s.add_all([newer, snapshot(ids["ana"], 3, SnapshotStatus.LOST)])
+            s.flush()
+            newest = newer.id
+            # Only these two: the replays of the other tests would come first.
+            s.execute(
+                update(Job)
+                .where(
+                    Job.kind == JobKind.STANDBY_SYNC,
+                    Job.status == JobStatus.QUEUED,
+                    Job.id.not_in(queued.values()),
+                )
+                .values(status=JobStatus.CANCELLED)
+            )
+
+        claims = [standby.post("/jobs/claim") for _ in range(2)]
+        assert sorted(c.status_code for c in claims) == [200, 204]
+        job = next(c.json() for c in claims if c.status_code == 200)
+        assert job["account_id"] == str(ids["ana"])
+        assert job["params"]["snapshot_id"] == job["snapshot_id"] == str(newest)
+        with Session(engine) as s:
+            ben = s.get(Job, queued[ids["ben"]])
+            assert ben is not None and ben.status is JobStatus.CANCELLED
+            assert s.get(StandbyState, ids["ben"]) is None  # not shown as failing
+
+        done = {"snapshot_id": str(newest), "items": 1}
+        r = standby.post(f"/jobs/{job['job_id']}/standby-complete", done)
+        assert r.status_code == 204, r.text
+        with Session(engine) as s:
+            state = s.get(StandbyState, ids["ana"])
+            assert state is not None and state.status == "ok" and state.snapshot_id == newest
+    finally:
+        api.put("/api/standby/settings", json={"enabled": False, "interval_minutes": 15}, headers=h)
+        with Session(engine) as s, s.begin():
+            s.execute(
+                update(Agent)
+                .where(Agent.id.in_([uuid.UUID(primary.id), uuid.UUID(standby.id)]))
+                .values(role="primary", status=AgentStatus.REVOKED)
+            )
+            s.execute(
+                update(Job)
+                .where(
+                    Job.kind == JobKind.STANDBY_SYNC,
+                    Job.status.in_([JobStatus.QUEUED, JobStatus.RUNNING]),
+                )
+                .values(status=JobStatus.CANCELLED, lease_expires_at=None)
+            )

@@ -1999,7 +1999,9 @@ Cet agent ne sauvegarde rien, son inventaire n&#39;est pas fusionné aux comptes
 mail est ignoré. Il ne prend que des jobs <code>standby_sync</code>.</li>
 <li>Le planificateur met en file, pour chaque boîte dont le dernier instantané n&#39;est pas
 encore sur la VM de secours, un rejeu de cet instantané. Une boîte est rejouée <strong>au plus
-toutes les N minutes</strong> (réglable de 5 à 1440).</li>
+toutes les N minutes</strong> (réglable de 5 à 1440).
+Un rejeu qui a attendu en file applique le dernier instantané utilisable au moment où il
+démarre, pas celui de sa mise en file.</li>
 <li>L&#39;agent de secours lit le <strong>même dépôt</strong> que le serveur principal (même partage SMB,
 même <code>repository.key</code>). Pour chaque boîte :<ul>
 <li>le compte est créé s&#39;il manque (même zimbraId si Carbonio l&#39;accepte, mot de passe

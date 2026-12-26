@@ -20,6 +20,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 ### Fixed
 
 - **Catalogue** : après une sauvegarde complète, les éléments supprimés de la boîte entre-temps restaient affichés dans les sauvegardes suivantes. La prochaine sauvegarde complète d'un compte corrige les siens.
+- **Rejeu sur le secours** : un rejeu resté longtemps en file échouait avec « manifest … not found », parce que la sauvegarde choisie à sa mise en file avait été supprimée entre-temps par la conservation. Il prend maintenant la dernière sauvegarde utilisable du compte au moment où il démarre.
 - **Serveur de secours** : *Rendre principal* et *Rendre secours* demandent une confirmation. Un clic suffisait, à côté de *Supprimer*, qui est maintenant dans le menu « ⋮ ».
 - **Téléphone** : la page des comptes ne déborde plus en largeur.
 

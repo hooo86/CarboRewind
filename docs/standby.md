@@ -13,6 +13,8 @@ utilisateurs retrouvent leurs boîtes telles qu'au dernier rejeu.
 - Le planificateur met en file, pour chaque boîte dont le dernier instantané n'est pas
   encore sur la VM de secours, un rejeu de cet instantané. Une boîte est rejouée **au plus
   toutes les N minutes** (réglable de 5 à 1440).
+  Un rejeu qui a attendu en file applique le dernier instantané utilisable au moment où il
+  démarre, pas celui de sa mise en file.
 - L'agent de secours lit le **même dépôt** que le serveur principal (même partage SMB,
   même `repository.key`). Pour chaque boîte :
   - le compte est créé s'il manque (même zimbraId si Carbonio l'accepte, mot de passe

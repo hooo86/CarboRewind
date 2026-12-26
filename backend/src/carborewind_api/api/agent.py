@@ -1062,6 +1062,16 @@ async def claim(agent: CurrentAgent, db: DbSession, settings: AppSettings) -> Cl
             await db.flush()
             await db.commit()
             return Response(status_code=status.HTTP_204_NO_CONTENT)
+    if job.kind is JobKind.STANDBY_SYNC and account is not None:
+        newest = await standby.newest_snapshot(db, account.id)
+        if newest is None:  # nothing left to replay: not a failure of the standby
+            job.status, job.finished_at, job.lease_expires_at = JobStatus.CANCELLED, now, None
+            job.error = "no usable backup of this account"
+            await db.flush()
+            await db.commit()
+            return Response(status_code=status.HTTP_204_NO_CONTENT)
+        params["snapshot_id"] = str(newest)
+        job.params = params
     if job.kind is JobKind.ARCHIVE and account is not None and params.get("mode") == "copy":
         # Sent, not stored: messages already copied are not read again.
         params["skip_ids"] = await archiving.skip_ids(db, account.id)

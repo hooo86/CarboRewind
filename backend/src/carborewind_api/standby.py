@@ -152,6 +152,20 @@ async def enqueue_due(db: AsyncSession, now: datetime, *, force: bool = False) -
     return queued
 
 
+async def newest_snapshot(db: AsyncSession, account_id: uuid.UUID) -> uuid.UUID | None:
+    """The snapshot a replay starting now applies.
+
+    A replay can wait for hours behind large mailboxes, and the retention may have removed
+    the snapshot that was the newest when it was queued.
+    """
+    return await db.scalar(
+        select(Snapshot.id)
+        .where(Snapshot.account_id == account_id, Snapshot.status.in_(KEPT))
+        .order_by(Snapshot.seq.desc())
+        .limit(1)
+    )
+
+
 async def record(
     db: AsyncSession,
     job: Job,
