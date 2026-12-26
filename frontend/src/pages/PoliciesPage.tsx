@@ -33,6 +33,7 @@ import { formatBytes, formatDate, formatRelative } from "../utils/format";
 import { TimezoneSelect } from "../components/TimezoneSelect";
 import { CronHint } from "../components/CronText";
 import { describeCron } from "../utils/cron";
+import { RowMenu } from "../components/RowMenu";
 
 type Preset = "plan" | "daily" | "weekly" | "custom";
 const DAYS = [1, 2, 3, 4, 5, 6, 0];
@@ -1337,24 +1338,6 @@ export function PoliciesPage() {
                       </td>
                       <td>
                         <span className="actions icon-actions">
-                          <IconButton
-                            icon="history"
-                            label={t("policies.history")}
-                            title={t("policies.historyOf", { name: p.name })}
-                            pressed={history?.id === p.id}
-                            onClick={() =>
-                              setHistory(history?.id === p.id ? null : p)
-                            }
-                          />
-                          <IconButton
-                            icon="users"
-                            label={t("policies.accounts")}
-                            title={t("policies.accountsOf", { name: p.name })}
-                            pressed={members?.id === p.id}
-                            onClick={() =>
-                              setMembers(members?.id === p.id ? null : p)
-                            }
-                          />
                           {owns(p, domainList) && (
                             <>
                               <IconButton
@@ -1372,32 +1355,61 @@ export function PoliciesPage() {
                                 })}
                                 onClick={() => setEditing(p)}
                               />
-                              <IconButton
-                                icon={p.enabled ? "pause" : "resume"}
-                                label={
-                                  p.enabled
-                                    ? t("policies.disable")
-                                    : t("policies.enable")
-                                }
-                                title={t(
-                                  p.enabled
-                                    ? "policies.disableTitle"
-                                    : "policies.enableTitle",
-                                  { name: p.name },
-                                )}
-                                onClick={() => void toggle(p)}
-                              />
-                              <IconButton
-                                icon="trash"
-                                tone="danger"
-                                label={t("policies.delete")}
-                                title={t("policies.deleteTitle", {
-                                  name: p.name,
-                                })}
-                                onClick={() => void remove(p)}
-                              />
                             </>
                           )}
+                          <RowMenu
+                            name={p.name}
+                            actions={[
+                              {
+                                icon: "history",
+                                label: t("policies.history"),
+                                title: t("policies.historyOf", {
+                                  name: p.name,
+                                }),
+                                onClick: () =>
+                                  setHistory(history?.id === p.id ? null : p),
+                              },
+                              {
+                                icon: "users",
+                                label: t("policies.accounts"),
+                                title: t("policies.accountsOf", {
+                                  name: p.name,
+                                }),
+                                onClick: () =>
+                                  setMembers(members?.id === p.id ? null : p),
+                              },
+                              ...(owns(p, domainList)
+                                ? [
+                                    {
+                                      icon: p.enabled
+                                        ? ("pause" as const)
+                                        : ("resume" as const),
+                                      label: t(
+                                        p.enabled
+                                          ? "policies.disable"
+                                          : "policies.enable",
+                                      ),
+                                      title: t(
+                                        p.enabled
+                                          ? "policies.disableTitle"
+                                          : "policies.enableTitle",
+                                        { name: p.name },
+                                      ),
+                                      onClick: () => void toggle(p),
+                                    },
+                                    {
+                                      icon: "trash" as const,
+                                      label: t("policies.delete"),
+                                      title: t("policies.deleteTitle", {
+                                        name: p.name,
+                                      }),
+                                      danger: true,
+                                      onClick: () => void remove(p),
+                                    },
+                                  ]
+                                : []),
+                            ]}
+                          />
                         </span>
                       </td>
                     </tr>

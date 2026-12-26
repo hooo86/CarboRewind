@@ -15,6 +15,7 @@ import { NoticeBar, type Notice } from "../components/notices";
 import { formatDate, formatRelative } from "../utils/format";
 import { useLagText } from "../utils/lag";
 import { ErrorText } from "../components/ErrorText";
+import { RowMenu } from "../components/RowMenu";
 
 /** Standby server: a clone of the Carbonio VM kept in line for a disaster. */
 export function StandbyPage({ embedded = false }: { embedded?: boolean }) {
@@ -221,6 +222,7 @@ function Content({
               <th>{t("standby.role")}</th>
               <th>{t("standby.heartbeat")}</th>
               <th />
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -270,6 +272,9 @@ function AgentRow({
 }) {
   const { t } = useTranslation();
   const next = agent.role === "standby" ? "primary" : "standby";
+  const removable =
+    agent.status === "pending" ||
+    (agent.status === "active" && agent.role === "standby");
   return (
     <tr>
       <td>{agent.name}</td>
@@ -300,32 +305,15 @@ function AgentRow({
         >
           {t("standby.newToken")}
         </button>{" "}
-        {(agent.status === "pending" ||
-          (agent.status === "active" && agent.role === "standby")) && (
-          <button
-            type="button"
-            className="small secondary danger"
-            disabled={busy}
-            onClick={() =>
-              (agent.status === "pending" ||
-                window.confirm(
-                  t("standby.removeConfirm", { agent: agent.name }),
-                )) &&
-              run(async () => {
-                await api.revokeAgent(agent.id);
-                return t("standby.agentRemoved", { agent: agent.name });
-              })
-            }
-          >
-            {t("standby.removeAgent")}
-          </button>
-        )}
         {agent.status === "active" && !lastPrimary && (
           <button
             type="button"
             className="small secondary"
             disabled={busy}
             onClick={() =>
+              window.confirm(
+                t(`standby.roleConfirm.${next}`, { agent: agent.name }),
+              ) &&
               run(async () => {
                 await api.setAgentRole(agent.id, next);
                 return t("standby.roleChanged", {
@@ -337,6 +325,30 @@ function AgentRow({
           >
             {t(`standby.makeRole.${next}`)}
           </button>
+        )}
+      </td>
+      <td className="row-actions">
+        {removable && (
+          <RowMenu
+            name={agent.name}
+            actions={[
+              {
+                icon: "trash",
+                label: t("standby.removeAgent"),
+                title: t("standby.removeTitle", { agent: agent.name }),
+                danger: true,
+                disabled: busy,
+                onClick: () =>
+                  window.confirm(
+                    t("standby.removeConfirm", { agent: agent.name }),
+                  ) &&
+                  run(async () => {
+                    await api.revokeAgent(agent.id);
+                    return t("standby.agentRemoved", { agent: agent.name });
+                  }),
+              },
+            ]}
+          />
         )}
       </td>
     </tr>

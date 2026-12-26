@@ -135,7 +135,8 @@ fichier.xlsx`.
   `org:under:<id>`, `org:not_under:<id>`, `org:in:<id>[,<id>]` (la structure seule),
   `org:set`, `org:not_set`.
 - Colonne **Structure** (chemin complet en infobulle), regroupement par structure.
-- Le groupe **Comptes** du menu se replie et se déplie avec la flèche. Son état est mémorisé.
+- Le groupe **Comptes** du menu se replie et se déplie avec la flèche. Son état est mémorisé ;
+  au départ, il n'est ouvert que sur la page des comptes.
 
 ## API
 

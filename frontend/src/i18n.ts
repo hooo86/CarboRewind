@@ -833,7 +833,10 @@ export const resources = {
       },
       nav: {
         accountPage: "Fiche du compte",
-        administration: "Administration",
+        home: "Accueil",
+        organisation: "Organisation",
+        backup: "Sauvegarde",
+        watch: "Surveillance",
         configuration: "Configuration",
         breadcrumb: "Fil d'Ariane",
         openMenu: "Ouvrir le menu de navigation",
@@ -1507,8 +1510,15 @@ export const resources = {
         roleValue: { primary: "principal", standby: "secours" },
         makeRole: { primary: "Rendre principal", standby: "Rendre secours" },
         roleChanged: "{{agent}} : rôle {{role}}.",
+        roleConfirm: {
+          primary:
+            "Donner le rôle principal à {{agent}} ? Ce n'est pas une bascule : l'agent principal actuel garde son rôle. Pour basculer, utilisez « Basculer sur {{agent}} », en bas de la page.",
+          standby:
+            "Donner le rôle de secours à {{agent}} ? Il ne fera plus les sauvegardes : il rejouera celles du serveur principal.",
+        },
         pendingAgent: "jamais enrôlé",
         removeAgent: "Supprimer",
+        removeTitle: "Supprimer l'agent {{agent}}",
         newToken: "Nouveau jeton",
         tokenConfirm:
           "Donner un nouveau jeton d'enrôlement à {{agent}} ? Il sert à réenrôler la VM (certificat perdu ou VM réinstallée) ; l'agent actuel continue de fonctionner jusqu'à ce que le jeton soit utilisé.",
@@ -3060,6 +3070,10 @@ export const resources = {
         written: "Écrit",
         size: "Taille",
       },
+      rowMenu: {
+        label: "Autres actions",
+        title: "Autres actions : {{name}}",
+      },
       cron: {
         minutes_one: "toutes les minutes",
         minutes_other: "toutes les {{count}} minutes",
@@ -4227,7 +4241,10 @@ export const resources = {
         security: "Password and two-factor authentication",
         twoFactorOn: "On",
         twoFactorOff: "Off",
-        administration: "Administration",
+        home: "Home",
+        organisation: "Organisation",
+        backup: "Backup",
+        watch: "Watch",
         configuration: "Configuration",
         dashboard: "Dashboard",
         accounts: "Accounts",
@@ -4886,8 +4903,15 @@ export const resources = {
         roleValue: { primary: "primary", standby: "standby" },
         makeRole: { primary: "Make primary", standby: "Make standby" },
         roleChanged: "{{agent}}: role {{role}}.",
+        roleConfirm: {
+          primary:
+            "Give {{agent}} the primary role? This is not a switch-over: the current primary agent keeps its role. To switch over, use “Switch to {{agent}}” at the bottom of the page.",
+          standby:
+            "Give {{agent}} the standby role? It will no longer make the backups: it will replay those of the primary server.",
+        },
         pendingAgent: "never enrolled",
         removeAgent: "Remove",
+        removeTitle: "Remove agent {{agent}}",
         newToken: "New token",
         tokenConfirm:
           "Give {{agent}} a new enrolment token? It is used to enrol the VM again (lost certificate, reinstalled VM); the current agent keeps working until the token is used.",
@@ -6406,6 +6430,7 @@ export const resources = {
         size: "Size",
       },
 
+      rowMenu: { label: "More actions", title: "More actions: {{name}}" },
       cron: {
         minutes_one: "every minute",
         minutes_other: "every {{count}} minutes",

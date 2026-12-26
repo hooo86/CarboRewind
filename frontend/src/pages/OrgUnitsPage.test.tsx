@@ -115,7 +115,8 @@ it("shows the tree, imports a file and moves an antenna under a unit", async () 
     screen.getByRole("link", { name: "5 accounts without a structure" }),
   ).toHaveAttribute("href", "/accounts?f=org%3Anot_set");
 
-  // The Accounts menu has one entry per direction.
+  // The Accounts menu has one entry per direction, once opened.
+  fireEvent.click(screen.getByRole("button", { name: "Expand Accounts" }));
   const nav = screen.getByRole("list", { name: "Accounts by direction" });
   expect(
     within(nav).getByRole("link", { name: "Direction Régionale Centre" }),
@@ -310,6 +311,7 @@ it("edits the code, name and type of a structure; the Accounts menu folds", asyn
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
   // The Accounts group of the menu closes and opens, and stays as left.
+  fireEvent.click(screen.getByRole("button", { name: "Expand Accounts" }));
   const toggle = screen.getByRole("button", { name: "Collapse Accounts" });
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   fireEvent.click(toggle);

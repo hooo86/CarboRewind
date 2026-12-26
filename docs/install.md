@@ -269,7 +269,7 @@ Cette pré-version installe le **socle de sauvegarde** (jalons M0 à M2) :
   sélection multiple pour lancer une sauvegarde ou créer une politique.
 - ✅ **Notifications par e-mail** (SMTP) : voir `docs/notifications.md`.
 - ✅ **Dépôt sur un partage réseau SMB/CIFS** (NAS) avec identifiant et mot de passe : voir `docs/storage.md`.
-- ✅ **Planification et rétention** : menu **Politiques** (sauvegarde quotidienne / hebdomadaire / cron, fuseau
+- ✅ **Planification et rétention** : menu **Sauvegardes** (sauvegarde quotidienne / hebdomadaire / cron, fuseau
   horaire, rétention jours / semaines / mois), service `scheduler`, purge automatique du dépôt
   (voir `docs/scheduling.md`). **Créez au moins une politique** : sans elle, rien n'est planifié.
 - 🔎 Exécutez `carbonio probe` (§ 4.3) avant toute sauvegarde de données de production.

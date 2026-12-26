@@ -48,6 +48,7 @@ import { IconButton } from "../components/IconButton";
 import { Modal } from "../components/Modal";
 import { assignNotice } from "./OrgUnitsPage";
 import { orderTree, orgOption } from "../utils/org";
+import { RowMenu } from "../components/RowMenu";
 
 export { NoticeBar, useBackupNotices } from "../components/notices";
 
@@ -685,11 +686,17 @@ function AccountTable({
                   onChange={() => onToggle(a)}
                 />
               </td>
-              {visible.map((c) => (
+              {visible.map((c, i) => (
                 <td
                   key={c.key}
+                  // The heading, shown in the cards of a phone.
+                  data-label={t(`columns.${c.key}`)}
                   className={
-                    [c.num && "num", c.wrap && "wrap-text"]
+                    [
+                      i === 0 && "card-title",
+                      c.num && "num",
+                      c.wrap && "wrap-text",
+                    ]
                       .filter(Boolean)
                       .join(" ") || undefined
                   }
@@ -1509,28 +1516,6 @@ export function AccountsPage() {
                   }}
                 />
               )}
-              {canManageSettings && a.status === "active" && (
-                <>
-                  <IconButton
-                    icon="person_off"
-                    label={t("accounts.statusAction.close")}
-                    title={t("accounts.statusAction.closeTitle", {
-                      email: a.email,
-                    })}
-                    disabled={busy}
-                    onClick={() => void setStatus([a], "close")}
-                  />
-                  <IconButton
-                    icon="lock"
-                    label={t("accounts.statusAction.lock")}
-                    title={t("accounts.statusAction.lockTitle", {
-                      email: a.email,
-                    })}
-                    disabled={busy}
-                    onClick={() => void setStatus([a], "lock")}
-                  />
-                </>
-              )}
               {canManageSettings &&
                 (a.status === "locked" || a.status === "closed") && (
                   <IconButton
@@ -1545,16 +1530,42 @@ export function AccountsPage() {
                   />
                 )}
               {canManageSettings && (
-                <IconButton
-                  icon="trash"
-                  tone="danger"
-                  label={t("mailboxes.delete")}
-                  title={t("mailboxes.deleteTitle", { email: a.email })}
-                  pressed={deleting?.id === a.id}
-                  onClick={() => {
-                    setEditing(null);
-                    setDeleting(deleting?.id === a.id ? null : a);
-                  }}
+                <RowMenu
+                  name={a.email}
+                  actions={[
+                    ...(a.status === "active"
+                      ? [
+                          {
+                            icon: "person_off" as const,
+                            label: t("accounts.statusAction.close"),
+                            title: t("accounts.statusAction.closeTitle", {
+                              email: a.email,
+                            }),
+                            disabled: busy,
+                            onClick: () => void setStatus([a], "close"),
+                          },
+                          {
+                            icon: "lock" as const,
+                            label: t("accounts.statusAction.lock"),
+                            title: t("accounts.statusAction.lockTitle", {
+                              email: a.email,
+                            }),
+                            disabled: busy,
+                            onClick: () => void setStatus([a], "lock"),
+                          },
+                        ]
+                      : []),
+                    {
+                      icon: "trash",
+                      label: t("mailboxes.delete"),
+                      title: t("mailboxes.deleteTitle", { email: a.email }),
+                      danger: true,
+                      onClick: () => {
+                        setEditing(null);
+                        setDeleting(deleting?.id === a.id ? null : a);
+                      },
+                    },
+                  ]}
                 />
               )}
             </>

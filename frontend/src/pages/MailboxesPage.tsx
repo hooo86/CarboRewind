@@ -19,6 +19,7 @@ import { NoticeBar, type Notice } from "../components/notices";
 import { PasswordForm, generatePassword } from "../components/PasswordForm";
 import { QuotaForm } from "../components/QuotaForm";
 import { formatBytes, formatDate, formatRelative } from "../utils/format";
+import { RowMenu } from "../components/RowMenu";
 
 const GB = 1024 ** 3;
 const PAGE = 50;
@@ -1263,32 +1264,31 @@ function MailboxRow({
               pressed={panel === "edit"}
               onClick={() => open("edit")}
             />
-            <button
-              type="button"
-              className="secondary small"
-              disabled={m.creating}
-              aria-expanded={panel === "password"}
-              onClick={() => open("password")}
-            >
-              {t("mailboxes.password")}
-            </button>
-            <button
-              type="button"
-              className="secondary small"
-              disabled={m.creating}
-              aria-expanded={panel === "quota"}
-              onClick={() => open("quota")}
-            >
-              {t("mailboxes.quota")}
-            </button>
-            <button
-              type="button"
-              className="secondary small"
-              aria-expanded={panel === "archiving"}
-              onClick={() => open("archiving")}
-            >
-              {t("mailboxes.archiving")}
-            </button>
+            <RowMenu
+              name={m.email}
+              actions={[
+                {
+                  icon: "lock",
+                  label: t("mailboxes.password"),
+                  title: `${t("mailboxes.password")} — ${m.email}`,
+                  disabled: m.creating,
+                  onClick: () => open("password"),
+                },
+                {
+                  icon: "gauge",
+                  label: t("mailboxes.quota"),
+                  title: `${t("mailboxes.quota")} — ${m.email}`,
+                  disabled: m.creating,
+                  onClick: () => open("quota"),
+                },
+                {
+                  icon: "archive",
+                  label: t("mailboxes.archiving"),
+                  title: `${t("mailboxes.archiving")} — ${m.email}`,
+                  onClick: () => open("archiving"),
+                },
+              ]}
+            />
           </div>
         </td>
       </tr>

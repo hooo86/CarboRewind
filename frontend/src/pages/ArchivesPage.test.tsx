@@ -11,6 +11,7 @@ import { App } from "../App";
 import type { ArchivedMessage, ArchivePolicy, ArchiveRun } from "../api/types";
 import i18n from "../i18n";
 import { DOMAIN_ID, fakeApi, page, user } from "../test/fakeApi";
+import { chooseInRow } from "../test/rowMenu";
 
 const message = (over: Partial<ArchivedMessage> = {}): ArchivedMessage => ({
   id: 7,
@@ -267,6 +268,24 @@ describe("archives page", () => {
     expect(
       calls.find((c) => c.url.endsWith("/api/archives/policies/p1/run"))?.body,
     ).toEqual({ simulate: true });
+
+    // Edit, history and delete are in the menu of the row.
+    const row = screen
+      .getByRole("button", { name: /^More actions: / })
+      .closest("tr") as HTMLElement;
+    chooseInRow(/^History/, row);
+    chooseInRow(/^Edit/, row);
+    expect(
+      within(
+        await screen.findByRole("form", { name: "Archive policy" }),
+      ).getByLabelText("Name"),
+    ).toHaveValue("Plus d'un an");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    await screen.findByRole("button", { name: /^More actions: / });
+    chooseInRow(/^Delete/);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "New policy" }));
     const form = await screen.findByRole("form", { name: "Archive policy" });

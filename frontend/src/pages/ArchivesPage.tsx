@@ -24,6 +24,7 @@ import { NoticeBar, type Notice } from "../components/notices";
 import { formatBytes, formatDate } from "../utils/format";
 import { TimezoneSelect } from "../components/TimezoneSelect";
 import { CronHint, CronText } from "../components/CronText";
+import { RowMenu } from "../components/RowMenu";
 
 const PAGE = 50;
 
@@ -859,27 +860,30 @@ function PoliciesTab() {
                             {t("archives.runNow")}
                           </button>
                         )}
-                        <button
-                          type="button"
-                          className="secondary small"
-                          onClick={() => setEditing(p)}
-                        >
-                          {t("edit")}
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary small"
-                          onClick={() => setRunsOf(p.id)}
-                        >
-                          {t("archives.history")}
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary small danger"
-                          onClick={() => void act(p, "delete")}
-                        >
-                          {t("delete")}
-                        </button>
+                        <RowMenu
+                          name={p.name}
+                          actions={[
+                            {
+                              icon: "edit",
+                              label: t("edit"),
+                              title: `${t("edit")} — ${p.name}`,
+                              onClick: () => setEditing(p),
+                            },
+                            {
+                              icon: "history",
+                              label: t("archives.history"),
+                              title: `${t("archives.history")} — ${p.name}`,
+                              onClick: () => setRunsOf(p.id),
+                            },
+                            {
+                              icon: "trash",
+                              label: t("delete"),
+                              title: `${t("delete")} — ${p.name}`,
+                              danger: true,
+                              onClick: () => void act(p, "delete"),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}

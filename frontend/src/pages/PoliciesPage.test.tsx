@@ -24,6 +24,7 @@ import {
   readPlan,
   readSchedule,
 } from "./PoliciesPage";
+import { chooseInRow } from "../test/rowMenu";
 
 const OTHER_DOMAIN = "d0000000-0000-0000-0000-000000000002";
 const domains = page([
@@ -250,13 +251,9 @@ describe("policies page", () => {
     await waitFor(() => expect(patched()?.schedule).toBe("0 3 * * *"));
     expect(patched()).not.toHaveProperty("target_type");
 
-    fireEvent.click(
-      within(row).getByRole("button", { name: /^Pause policy / }),
-    );
+    chooseInRow(/^Pause policy /, row);
     await waitFor(() => expect(patched()).toEqual({ enabled: false }));
-    fireEvent.click(
-      within(row).getByRole("button", { name: "Delete policy Nightly" }),
-    );
+    chooseInRow("Delete policy Nightly", row);
     await waitFor(() =>
       expect(calls.some((c) => c.method === "DELETE")).toBe(true),
     );
@@ -342,7 +339,7 @@ describe("policies page", () => {
     const row = (await screen.findByText("Nightly")).closest(
       "tr",
     ) as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: /^Accounts/ }));
+    chooseInRow(/^Accounts/, row);
     const panel = await screen.findByRole("region", {
       name: 'Accounts of "Nightly"',
     });
@@ -377,14 +374,10 @@ describe("policies page", () => {
     const row = (await screen.findByText("Nightly")).closest(
       "tr",
     ) as HTMLElement;
-    fireEvent.click(
-      within(row).getByRole("button", { name: /^Pause policy / }),
-    );
+    chooseInRow(/^Pause policy /, row);
     expect(await screen.findByRole("alert")).toHaveTextContent("forbidden");
     vi.mocked(window.confirm).mockReturnValue(false);
-    fireEvent.click(
-      within(row).getByRole("button", { name: "Delete policy Nightly" }),
-    );
+    chooseInRow("Delete policy Nightly", row);
   });
 
   it("plans full and incremental backups day by day", async () => {
@@ -524,9 +517,7 @@ describe("policies page", () => {
     expect(within(row).getByText(/^300(\.0)? GB$/)).toBeInTheDocument();
     expect(within(row).getByText("40 accounts")).toBeInTheDocument();
     expect(within(row).getByText("39/40 succeeded")).toBeInTheDocument();
-    fireEvent.click(
-      within(row).getByRole("button", { name: /History of Nightly/ }),
-    );
+    chooseInRow(/History of Nightly/, row);
     const panel = await screen.findByRole("region", {
       name: "History of Nightly",
     });
@@ -559,12 +550,15 @@ describe("policies page", () => {
     ).toBeInTheDocument();
     const other = screen.getByText("Other").closest("tr") as HTMLElement;
     // Only the history and the accounts: no run, edit, suspend or delete.
-    expect(within(other).getAllByRole("button")).toHaveLength(2);
-    expect(
-      within(other).getByRole("button", { name: /History/ }),
-    ).toBeInTheDocument();
+    const actions = (row: HTMLElement) => {
+      fireEvent.click(within(row).getByRole("button")); // the only one
+      return within(row)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent);
+    };
+    expect(actions(other)).toEqual(["History", "Accounts"]);
     const glob = screen.getByText("Global").closest("tr") as HTMLElement;
-    expect(within(glob).getAllByRole("button")).toHaveLength(2);
+    expect(actions(glob)).toEqual(["History", "Accounts"]);
     fireEvent.click(screen.getByRole("button", { name: "New policy" }));
     const scope = screen.getByLabelText("Scope");
     expect(within(scope).queryByText("All accounts")).not.toBeInTheDocument();

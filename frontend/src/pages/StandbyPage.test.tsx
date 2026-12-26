@@ -5,6 +5,7 @@ import { App } from "../App";
 import { setCsrfToken } from "../api/client";
 import i18n from "../i18n";
 import { fakeApi, user } from "../test/fakeApi";
+import { chooseInRow } from "../test/rowMenu";
 
 const VIEW = {
   config: { enabled: true, interval_minutes: 15 },
@@ -150,15 +151,26 @@ it("shows the delay, the problems and changes the settings", async () => {
   const put = calls.find((c) => c.url === "/api/standby/settings");
   expect(put?.body).toEqual({ enabled: true, interval_minutes: 30 });
   expect(screen.queryByRole("button", { name: "Make standby" })).toBeNull();
+  // The role is not changed by a stray click.
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  fireEvent.click(screen.getByRole("button", { name: "Make primary" }));
+  expect(confirm).toHaveBeenLastCalledWith(
+    expect.stringMatching(/^Give secours the primary role\? .*not a switch/),
+  );
+  expect(calls.some((c) => c.url.endsWith("/role"))).toBe(false);
+  confirm.mockReturnValue(true);
   fireEvent.click(screen.getByRole("button", { name: "Make primary" }));
   expect(await screen.findByText("secours: role primary.")).toBeInTheDocument();
   expect(screen.getByText("never enrolled")).toBeInTheDocument();
-  fireEvent.click(
-    within(screen.getByText("old1").closest("tr") as HTMLElement).getByRole(
-      "button",
-      { name: "Remove" },
-    ),
-  );
+  // Removing is apart, in the menu of the row; the primary agent has none.
+  const row = (name: string) =>
+    screen
+      .getAllByText(name)
+      .map((e) => e.closest("tr") as HTMLElement)[0] as HTMLElement;
+  expect(
+    within(row("mx1")).queryByRole("button", { name: /^More/ }),
+  ).toBeNull();
+  chooseInRow("Remove agent old1", row("old1"));
   expect(
     await screen.findByText("Agent old1 removed (revoked)."),
   ).toBeInTheDocument();

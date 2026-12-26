@@ -40,6 +40,6 @@ Entre deux numéros, chaque commit installé est un **build** différent :
   - « à jour » si elle est celle du paquet proposé par le serveur ;
   - « mise à jour en attente » sinon ;
   - « mise à jour en échec », avec l'erreur, si la dernière tentative a échoué.
-- **Configuration → Serveur de secours** : mise à jour des agents (automatique ou à la demande).
+- **Paramètres → Serveur de secours** : mise à jour des agents (automatique ou à la demande).
 - API : `GET /api/dashboard` (`server_version`, `agent_package`, `agent_versions`),
   `GET /healthz` (`version`).

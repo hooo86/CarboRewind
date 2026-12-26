@@ -1,6 +1,6 @@
 # Reconstruction du serveur Carbonio (menu Reconstruction)
 
-Après la perte du serveur Carbonio, le menu **Reconstruction** reconstruit tout depuis
+Après la perte du serveur Carbonio, **Paramètres → Reconstruction** reconstruit tout depuis
 l'interface web, sur une VM Ubuntu neuve. Il faut seulement :
 
 - l'adresse IP de la VM, un compte SSH (root, ou un compte qui peut devenir root avec sudo) et

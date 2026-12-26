@@ -45,10 +45,10 @@ Un même compte peut recevoir le rôle sur plusieurs structures.
 | **Quota** | nouvelle taille en Go, ou illimité. |
 | **Archivage** | ajouter ou retirer la boîte d'une politique d'archivage existante. |
 
-Dans la liste des comptes, chaque ligne a ses actions en icônes : **Modifier** (crayon),
-**Désactiver** (statut Carbonio `closed` : plus de connexion ni de réception), **Verrouiller**
-(`locked` : plus de connexion, le courrier arrive toujours), **Réactiver** (cadenas ouvert, sur
-un compte verrouillé ou désactivé) et **Supprimer** (corbeille). Désactiver, verrouiller et
+Dans la liste des comptes, chaque ligne a le bouton **Modifier** (crayon) ; les autres actions sont
+dans le menu « ⋮ » : **Désactiver** (statut Carbonio `closed` : plus de connexion ni de réception), **Verrouiller**
+(`locked` : plus de connexion, le courrier arrive toujours), **Supprimer**. **Réactiver** (cadenas
+ouvert) apparaît sur la ligne d'un compte verrouillé ou désactivé. Désactiver, verrouiller et
 réactiver existent aussi pour une sélection, dans la barre qui apparaît en cochant des comptes
 (Désactiver et Verrouiller demandent une confirmation). Ces actions et la **suppression**
 restent réservées aux super-administrateurs ; la suppression demande de retaper l'adresse, et

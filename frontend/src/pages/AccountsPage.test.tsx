@@ -333,6 +333,20 @@ describe("bulk restore", () => {
 });
 
 describe("account list", () => {
+  it("names each cell, for the cards of a phone", async () => {
+    open();
+    const title = (
+      await screen.findByRole("link", { name: "ana@example.org" })
+    ).closest("td");
+    expect(title).toHaveClass("card-title");
+    const cells = [...(title?.closest("tr")?.querySelectorAll("td") ?? [])];
+    const labels = cells.map((c) => c.getAttribute("data-label"));
+    expect(labels).toContain("Status");
+    expect(cells.filter((c) => c.classList.contains("card-title"))).toEqual([
+      title,
+    ]);
+  });
+
   it("shows the default columns with formatted values", async () => {
     open();
     expect(

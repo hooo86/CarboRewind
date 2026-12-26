@@ -301,7 +301,7 @@ utilisation, dernière connexion…) et de sauvegarde, colonnes au choix, filtre
 sélection multiple pour lancer une sauvegarde ou créer une politique.</li>
 <li>✅ <strong>Notifications par e-mail</strong> (SMTP) : voir <code>docs/notifications.md</code>.</li>
 <li>✅ <strong>Dépôt sur un partage réseau SMB/CIFS</strong> (NAS) avec identifiant et mot de passe : voir <code>docs/storage.md</code>.</li>
-<li>✅ <strong>Planification et rétention</strong> : menu <strong>Politiques</strong> (sauvegarde quotidienne / hebdomadaire / cron, fuseau
+<li>✅ <strong>Planification et rétention</strong> : menu <strong>Sauvegardes</strong> (sauvegarde quotidienne / hebdomadaire / cron, fuseau
 horaire, rétention jours / semaines / mois), service <code>scheduler</code>, purge automatique du dépôt
 (voir <code>docs/scheduling.md</code>). <strong>Créez au moins une politique</strong> : sans elle, rien n&#39;est planifié.</li>
 <li>🔎 Exécutez <code>carbonio probe</code> (§ 4.3) avant toute sauvegarde de données de production.</li>
@@ -967,10 +967,10 @@ d&#39;aucun gestionnaire d&#39;entité.</p>
 <td>ajouter ou retirer la boîte d&#39;une politique d&#39;archivage existante.</td>
 </tr>
 </tbody></table>
-<p>Dans la liste des comptes, chaque ligne a ses actions en icônes : <strong>Modifier</strong> (crayon),
-<strong>Désactiver</strong> (statut Carbonio <code>closed</code> : plus de connexion ni de réception), <strong>Verrouiller</strong>
-(<code>locked</code> : plus de connexion, le courrier arrive toujours), <strong>Réactiver</strong> (cadenas ouvert, sur
-un compte verrouillé ou désactivé) et <strong>Supprimer</strong> (corbeille). Désactiver, verrouiller et
+<p>Dans la liste des comptes, chaque ligne a le bouton <strong>Modifier</strong> (crayon) ; les autres actions sont
+dans le menu « ⋮ » : <strong>Désactiver</strong> (statut Carbonio <code>closed</code> : plus de connexion ni de réception), <strong>Verrouiller</strong>
+(<code>locked</code> : plus de connexion, le courrier arrive toujours), <strong>Supprimer</strong>. <strong>Réactiver</strong> (cadenas
+ouvert) apparaît sur la ligne d&#39;un compte verrouillé ou désactivé. Désactiver, verrouiller et
 réactiver existent aussi pour une sélection, dans la barre qui apparaît en cochant des comptes
 (Désactiver et Verrouiller demandent une confirmation). Ces actions et la <strong>suppression</strong>
 restent réservées aux super-administrateurs ; la suppression demande de retaper l&#39;adresse, et
@@ -1270,7 +1270,8 @@ tout ce qui est en dessous (<code>org:under:&lt;id&gt;</code>).</li>
 <code>org:under:&lt;id&gt;</code>, <code>org:not_under:&lt;id&gt;</code>, <code>org:in:&lt;id&gt;[,&lt;id&gt;]</code> (la structure seule),
 <code>org:set</code>, <code>org:not_set</code>.</li>
 <li>Colonne <strong>Structure</strong> (chemin complet en infobulle), regroupement par structure.</li>
-<li>Le groupe <strong>Comptes</strong> du menu se replie et se déplie avec la flèche. Son état est mémorisé.</li>
+<li>Le groupe <strong>Comptes</strong> du menu se replie et se déplie avec la flèche. Son état est mémorisé ;
+au départ, il n&#39;est ouvert que sur la page des comptes.</li>
 </ul>
 <h3 id="org-units--api">API</h3>
 <table>
@@ -2156,7 +2157,7 @@ l&#39;autre sens à une heure creuse.</p>
 </article>
 <article class="doc-page" id="page-rebuild">
 <h2 id="rebuild">Reconstruction du serveur Carbonio (menu Reconstruction)</h2>
-<p>Après la perte du serveur Carbonio, le menu <strong>Reconstruction</strong> reconstruit tout depuis
+<p>Après la perte du serveur Carbonio, <strong>Paramètres → Reconstruction</strong> reconstruit tout depuis
 l&#39;interface web, sur une VM Ubuntu neuve. Il faut seulement :</p>
 <ul>
 <li>l&#39;adresse IP de la VM, un compte SSH (root, ou un compte qui peut devenir root avec sudo) et
@@ -3515,8 +3516,8 @@ lire : il ne lance jamais <code>apt update</code> ni aucune installation. Les li
 qu&#39;Ubuntu rafraîchit lui-même deux fois par jour (<code>apt-daily.timer</code>). Pour forcer une vérification
 tout de suite, lancer <code>sudo apt update</code> sur le serveur ; le bandeau se met à jour dans l&#39;heure.</p>
 <h3 id="carbonio-update--mise-a-jour-automatique-depuis-carborewind">Mise à jour automatique depuis CarboRewind</h3>
-<p>CarboRewind peut dérouler toute cette procédure lui-même, par SSH : menu <strong>Configuration →
-Mise à jour Carbonio</strong>, ou le lien « Lancer la mise à jour » du widget du tableau de bord.</p>
+<p>CarboRewind peut dérouler toute cette procédure lui-même, par SSH : <strong>Paramètres → Mise à
+jour Carbonio</strong>, ou le lien « Lancer la mise à jour » du widget du tableau de bord.</p>
 <ol start="0">
 <li><strong>Accès root par clé SSH (une fois par serveur, facultatif)</strong>. Ubuntu refuse la connexion root par
 mot de passe (<code>PermitRootLogin without-password</code>). <code>install-server.sh</code> crée une clé SSH
@@ -4383,7 +4384,7 @@ date d&#39;installation) et, pour les super-administrateurs, chaque agent :<ul>
 <li>« mise à jour en échec », avec l&#39;erreur, si la dernière tentative a échoué.</li>
 </ul>
 </li>
-<li><strong>Configuration → Serveur de secours</strong> : mise à jour des agents (automatique ou à la demande).</li>
+<li><strong>Paramètres → Serveur de secours</strong> : mise à jour des agents (automatique ou à la demande).</li>
 <li>API : <code>GET /api/dashboard</code> (<code>server_version</code>, <code>agent_package</code>, <code>agent_versions</code>),
 <code>GET /healthz</code> (<code>version</code>).</li>
 </ul>

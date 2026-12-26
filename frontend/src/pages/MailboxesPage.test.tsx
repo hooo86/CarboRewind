@@ -12,6 +12,7 @@ import type { Mailbox, MailboxOptions, User } from "../api/types";
 import i18n from "../i18n";
 import { fakeApi, page, user } from "../test/fakeApi";
 import { suggestLocalPart } from "./MailboxesPage";
+import { chooseInRow } from "../test/rowMenu";
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");
@@ -209,7 +210,7 @@ describe("mailboxes of an entity manager", () => {
     window.history.pushState({}, "", "/accounts");
     render(<App />);
     await screen.findByText("ana@lnhc.dz");
-    fireEvent.click(screen.getByRole("button", { name: "Password" }));
+    chooseInRow(/^Password/);
     fireEvent.click(screen.getByRole("button", { name: /Generate/ }));
     fireEvent.click(screen.getByRole("button", { name: "Reset the password" }));
     await waitFor(() =>
@@ -217,7 +218,7 @@ describe("mailboxes of an entity manager", () => {
         true,
       ),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Archiving" }));
+    chooseInRow(/^Archiving/);
     fireEvent.click(
       await screen.findByRole("checkbox", { name: /Plus d'un an/ }),
     );
@@ -332,17 +333,22 @@ describe("mailboxes of an entity manager", () => {
     });
     window.history.pushState({}, "", "/accounts");
     render(<App />);
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "Deactivate account ana@lnhc.dz",
-      }),
-    );
+    await screen.findByRole("button", { name: /^More actions: / });
+    chooseInRow("Deactivate account ana@lnhc.dz");
     expect(
       await screen.findByText(/Deactivation of ana@lnhc.dz requested/),
     ).toBeInTheDocument();
+    // One button for the frequent action, the others in the menu.
+    const more = screen.getByRole("button", { name: /^More actions: / });
+    fireEvent.click(more);
     expect(
-      screen.getByRole("button", { name: "Lock account ana@lnhc.dz" }),
-    ).toBeInTheDocument();
+      screen.getAllByRole("menuitem").map((i) => i.getAttribute("title")),
+    ).toEqual([
+      "Deactivate account ana@lnhc.dz",
+      "Lock account ana@lnhc.dz",
+      "Delete mailbox ana@lnhc.dz",
+    ]);
+    fireEvent.click(more);
     expect(
       screen.queryByRole("button", { name: "Reactivate account ana@lnhc.dz" }),
     ).toBeNull();
@@ -372,13 +378,11 @@ describe("mailboxes of an entity manager", () => {
     );
     const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(
-      within(crumbs).getByRole("link", { name: "Administration" }),
+      within(crumbs).getByRole("link", { name: "Organisation" }),
     ).toHaveAttribute("href", "/");
     // The forms of a row open in a window over the page: visible wherever the list is
     // scrolled; Escape closes it.
-    fireEvent.click(
-      screen.getByRole("button", { name: "Delete mailbox ana@lnhc.dz" }),
-    );
+    chooseInRow("Delete mailbox ana@lnhc.dz");
     const dialog = await screen.findByRole("dialog", {
       name: "Delete mailbox ana@lnhc.dz",
     });
@@ -387,9 +391,7 @@ describe("mailboxes of an entity manager", () => {
     ).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    fireEvent.click(
-      screen.getByRole("button", { name: "Delete mailbox ana@lnhc.dz" }),
-    );
+    chooseInRow("Delete mailbox ana@lnhc.dz");
     const form = await screen.findByRole("form", {
       name: "Delete mailbox ana@lnhc.dz",
     });

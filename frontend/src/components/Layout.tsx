@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
@@ -172,31 +173,40 @@ function UserMenu() {
   );
 }
 
-const SECTIONS: Record<string, { label: string; config?: boolean }> = {
-  accounts: { label: "nav.accounts" },
-  "contacts-export": { label: "nav.accounts" },
-  structures: { label: "nav.structures" },
-  lists: { label: "nav.lists" },
-  signatures: { label: "nav.signatures" },
-  jobs: { label: "nav.jobs" },
-  policies: { label: "nav.policies" },
-  monitoring: { label: "nav.monitoring" },
-  mail: { label: "nav.mail" },
-  mailboxes: { label: "nav.mailboxes" },
-  blocking: { label: "nav.blocking" },
-  archives: { label: "nav.archives" },
-  migrations: { label: "nav.migrations" },
-  users: { label: "nav.users", config: true },
-  standby: { label: "nav.standby", config: true },
-  rebuild: { label: "nav.rebuild", config: true },
-  "carbonio-upgrade": { label: "nav.carbonioUpgrade", config: true },
-  logs: { label: "nav.logs", config: true },
-  settings: { label: "nav.settings", config: true },
-  me: { label: "nav.me", config: true },
+/** Headings of the menu; each closes and opens. */
+type Section = "organisation" | "backup" | "watch" | "configuration";
+
+const SECTIONS: Record<string, { label: string; section?: Section }> = {
+  accounts: { label: "nav.accounts", section: "organisation" },
+  "contacts-export": { label: "nav.accounts", section: "organisation" },
+  structures: { label: "nav.structures", section: "organisation" },
+  lists: { label: "nav.lists", section: "organisation" },
+  signatures: { label: "nav.signatures", section: "organisation" },
+  mailboxes: { label: "nav.mailboxes", section: "organisation" },
+  jobs: { label: "nav.jobs", section: "backup" },
+  policies: { label: "nav.policies", section: "backup" },
+  archives: { label: "nav.archives", section: "backup" },
+  migrations: { label: "nav.migrations", section: "backup" },
+  monitoring: { label: "nav.monitoring", section: "watch" },
+  mail: { label: "nav.mail", section: "watch" },
+  blocking: { label: "nav.blocking", section: "watch" },
+  users: { label: "nav.users", section: "configuration" },
+  standby: { label: "nav.standby", section: "configuration" },
+  rebuild: { label: "nav.rebuild", section: "configuration" },
+  "carbonio-upgrade": {
+    label: "nav.carbonioUpgrade",
+    section: "configuration",
+  },
+  logs: { label: "nav.logs", section: "configuration" },
+  settings: { label: "nav.settings", section: "configuration" },
+  me: { label: "nav.me", section: "configuration" },
   documentation: { label: "nav.documentation" },
 };
 
-/** Administration › Comptes › Direction Générale: where the page sits in the menu. */
+/** Pages of their own that are also tabs of the settings: « Paramètres » is lit for them. */
+const SETTINGS_PAGES = /^\/(settings|standby|rebuild|carbonio-upgrade)(\/|$)/;
+
+/** Organisation › Comptes › Direction Générale: where the page sits in the menu. */
 function Breadcrumb({ tree }: { tree: OrgTree | null }) {
   const { t } = useTranslation();
   const location = useLocation();
@@ -205,7 +215,7 @@ function Breadcrumb({ tree }: { tree: OrgTree | null }) {
   // Each level is a link, except the page itself (aria-current).
   const parts: { label: string; to: string }[] = [
     {
-      label: t(section?.config ? "nav.configuration" : "nav.administration"),
+      label: t(section?.section ? `nav.${section.section}` : "nav.home"),
       to: "/",
     },
     {
@@ -253,27 +263,79 @@ function Breadcrumb({ tree }: { tree: OrgTree | null }) {
 /** Comptes, and below it one entry per DG / DR: the accounts of that direction and below it. */
 const NAV_ACCOUNTS_KEY = "carborewind.nav.accounts";
 
-function loadOpen(): boolean {
+/** As the user left it; null: never touched. */
+function loadOpen(): boolean | null {
   try {
-    return localStorage.getItem(NAV_ACCOUNTS_KEY) !== "closed";
+    const saved = localStorage.getItem(NAV_ACCOUNTS_KEY);
+    return saved === null ? null : saved !== "closed";
   } catch {
-    return true;
+    return null;
   }
+}
+
+const NAV_CLOSED_KEY = "carborewind.nav.closed";
+
+function loadClosed(): string[] {
+  try {
+    const saved: unknown = JSON.parse(
+      localStorage.getItem(NAV_CLOSED_KEY) ?? "[]",
+    );
+    return Array.isArray(saved) ? saved.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A heading of the menu and its pages. Closed, it stays lit on one of its pages. */
+function NavSection({
+  id,
+  closed,
+  current,
+  onToggle,
+  children,
+}: {
+  id: Section;
+  closed: boolean;
+  current: boolean;
+  onToggle: (id: Section) => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="nav-block">
+      <button
+        type="button"
+        className={`nav-section${closed && current ? " current" : ""}`}
+        aria-expanded={!closed}
+        aria-controls={`nav-${id}`}
+        onClick={() => onToggle(id)}
+      >
+        <span className="grow">{t(`nav.${id}`)}</span>
+        <Icon name="expand" size={18} className={closed ? undefined : "flip-y"} />
+      </button>
+      {!closed && (
+        <div id={`nav-${id}`} className="nav-items">
+          {children}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function AccountsGroup({ tree }: { tree: OrgTree | null }) {
   const { t } = useTranslation();
   const location = useLocation();
-  const [open, setOpen] = useState(loadOpen);
-  const toggle = () =>
-    setOpen((was) => {
-      try {
-        localStorage.setItem(NAV_ACCOUNTS_KEY, was ? "closed" : "open");
-      } catch {
-        /* not remembered */
-      }
-      return !was;
-    });
+  const [choice, setChoice] = useState(loadOpen);
+  // Until the user chooses: open on the accounts only, the menu is long enough.
+  const open = choice ?? location.pathname === "/accounts";
+  const toggle = () => {
+    try {
+      localStorage.setItem(NAV_ACCOUNTS_KEY, open ? "closed" : "open");
+    } catch {
+      /* not remembered */
+    }
+    setChoice(!open);
+  };
   const tops = tree
     ? orderTree(tree.units)
         .map(({ unit }) => unit)
@@ -354,8 +416,41 @@ export function Layout() {
   const canReadArchives = (user?.roles ?? []).some(
     (r) => r.role !== "viewer" && r.role !== "entity_admin",
   );
+  const [closed, setClosed] = useState(loadClosed);
+  const toggleSection = (id: Section) => {
+    const next = closed.includes(id)
+      ? closed.filter((c) => c !== id)
+      : [...closed, id];
+    setClosed(next);
+    try {
+      localStorage.setItem(NAV_CLOSED_KEY, JSON.stringify(next));
+    } catch {
+      /* not remembered */
+    }
+  };
+  const currentSection =
+    SECTIONS[location.pathname.split("/")[1] ?? ""]?.section;
+  const section = (id: Section, children: ReactNode) => (
+    <NavSection
+      id={id}
+      closed={closed.includes(id)}
+      current={currentSection === id}
+      onToggle={toggleSection}
+    >
+      {children}
+    </NavSection>
+  );
   const item = (to: string, icon: IconName, label: string, end = false) => (
-    <NavLink to={to} end={end}>
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        isActive ||
+        (to === "/settings" && SETTINGS_PAGES.test(location.pathname))
+          ? "active"
+          : undefined
+      }
+    >
       <Icon name={icon} />
       <span>{label}</span>
     </NavLink>
@@ -375,45 +470,53 @@ export function Layout() {
           <span className="edition">Carbonio CE</span>
         </div>
         <nav aria-label="main">
-          <p className="nav-section" aria-hidden="true">
-            {t("nav.administration")}
-          </p>
           {entityOnly ? (
             item("/accounts", "mail", t("nav.accounts"))
           ) : (
             <>
               {item("/", "dashboard", t("nav.dashboard"), true)}
-              <AccountsGroup tree={tree} />
+              {section(
+                "organisation",
+                <>
+                  <AccountsGroup tree={tree} />
+                  {item("/structures", "tree", t("nav.structures"))}
+                  {item("/lists", "lists", t("nav.lists"))}
+                  {canManageSettings &&
+                    item("/signatures", "edit", t("nav.signatures"))}
+                </>,
+              )}
+              {section(
+                "backup",
+                <>
+                  {item("/policies", "policy", t("nav.policies"))}
+                  {item("/jobs", "jobs", t("nav.jobs"))}
+                  {canReadArchives &&
+                    item("/archives", "archive", t("nav.archives"))}
+                  {canManageMigrations &&
+                    item("/migrations", "migration", t("nav.migrations"))}
+                </>,
+              )}
             </>
           )}
-          {!entityOnly && (
-            <>
-              {item("/structures", "tree", t("nav.structures"))}
-              {item("/lists", "lists", t("nav.lists"))}
-              {item("/jobs", "jobs", t("nav.jobs"))}
-              {item("/policies", "policy", t("nav.policies"))}
-            </>
-          )}
           {canManageSettings &&
-            item("/monitoring", "monitoring", t("nav.monitoring"))}
-          {canManageSettings && item("/mail", "traffic", t("nav.mail"))}
-          {canManageSettings &&
-            item("/signatures", "edit", t("nav.signatures"))}
-          {canManageSettings && item("/blocking", "block", t("nav.blocking"))}
-          {canReadArchives && item("/archives", "archive", t("nav.archives"))}
-          {canManageMigrations &&
-            item("/migrations", "migration", t("nav.migrations"))}
-          {(canManageUsers || canManageSettings) && (
-            <p className="nav-section" aria-hidden="true">
-              {t("nav.configuration")}
-            </p>
-          )}
-          {canManageUsers && item("/users", "user", t("nav.users"))}
-          {canManageSettings &&
-            item("/carbonio-upgrade", "server", t("nav.carbonioUpgrade"))}
-          {canManageSettings && item("/logs", "logs", t("nav.logs"))}
-          {canManageSettings &&
-            item("/settings", "settings", t("nav.settings"))}
+            section(
+              "watch",
+              <>
+                {item("/monitoring", "monitoring", t("nav.monitoring"))}
+                {item("/mail", "traffic", t("nav.mail"))}
+                {item("/blocking", "block", t("nav.blocking"))}
+              </>,
+            )}
+          {(canManageUsers || canManageSettings) &&
+            section(
+              "configuration",
+              <>
+                {canManageUsers && item("/users", "user", t("nav.users"))}
+                {canManageSettings && item("/logs", "logs", t("nav.logs"))}
+                {canManageSettings &&
+                  item("/settings", "settings", t("nav.settings"))}
+              </>,
+            )}
           {item("/documentation", "book", t("nav.documentation"))}
         </nav>
       </aside>

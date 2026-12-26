@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+### Changed
+
+- **Menu** : les pages sont rangées en quatre rubriques (*Organisation*, *Sauvegarde*, *Surveillance*, *Configuration*) qui se replient, et le menu tient sur un écran de 768 px. Les directions sous *Comptes* sont repliées hors de cette page, sauf choix contraire. *Mise à jour Carbonio* n'est plus que dans *Paramètres*.
+- **Tableaux** : les en-têtes et la barre de défilement restent visibles.
+- **Boutons des lignes** : les comptes, les boîtes, les politiques de sauvegarde et d'archivage gardent les actions courantes ; les autres sont dans le menu « ⋮ », *Supprimer* en dernier.
+- **Téléphone** : la liste des comptes s'affiche en fiches.
+- **Recherche des comptes** : le champ ne se réduit plus à quelques lettres sur un écran moyen.
+
+### Fixed
+
+- **Serveur de secours** : *Rendre principal* et *Rendre secours* demandent une confirmation. Un clic suffisait, à côté de *Supprimer*, qui est maintenant dans le menu « ⋮ ».
+- **Téléphone** : la page des comptes ne déborde plus en largeur.
+
 ## [2.6.0] - 2026-12-26
 
 ### Added
