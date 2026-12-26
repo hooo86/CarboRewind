@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "carborewind-api"
-version = "2.6.0"
+version = "2.7.0"
 description = "CarboRewind control-plane REST API"
 readme = "README.md"
 license = "AGPL-3.0-only"

@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) · Versionnage
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-26
+
 ### Added
 
 - **Sauvegardes perdues** : la vérification d'intégrité cherche le fichier de chaque sauvegarde et marque *perdu* celles qui ont disparu du dépôt (nettoyage du NAS, dépôt recréé). Elles ne sont plus proposées à la restauration ni comptées, une notification donne leur nombre et les comptes sans autre sauvegarde. Si les fichiers reviennent, la vérification suivante leur rend leur statut. Demande un agent 2.7.0.
