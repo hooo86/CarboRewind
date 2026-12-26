@@ -23,6 +23,7 @@ import {
   useLoad,
 } from "../components/common";
 import { formatBytes, formatDate } from "../utils/format";
+import { ErrorText } from "../components/ErrorText";
 
 type Scope = "account" | "folders" | "items";
 type Target = "same" | "other";
@@ -328,7 +329,11 @@ function JobFollow({ jobId }: { jobId: string }) {
         <StatusBadge status={job.status} />
       </p>
       {job.status === "succeeded" && <RestoreSummaryText job={job} />}
-      {job.error && <p className="alert error">{job.error}</p>}
+      {job.error && (
+        <div className="alert error">
+          <ErrorText error={job.error} />
+        </div>
+      )}
       {(job.status === "queued" || job.status === "running") && (
         <p className="muted">{t("restore.waiting")}</p>
       )}

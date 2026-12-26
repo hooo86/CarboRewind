@@ -1,9 +1,16 @@
 from datetime import timedelta
+from typing import Any
 
 import pytest
 
 from carborewind_api.audit import GENESIS, canonical, chain_hash
-from carborewind_api.auth.ldap import LdapAuthenticator, LdapConfigError, build_filter
+from carborewind_api.auth.ldap import (
+    DirectoryError,
+    LdapAuthenticator,
+    LdapConfigError,
+    LdapParams,
+    build_filter,
+)
 from carborewind_api.auth.service import _lock_duration, normalise_username
 from carborewind_api.config import Settings
 from carborewind_api.security.passwords import (
@@ -15,7 +22,16 @@ from carborewind_api.security.passwords import (
 )
 from carborewind_api.security.ratelimit import MemoryRateLimiter
 
-from .conftest import ALICE_DN, Factory, SettingsFactory
+from .conftest import (
+    AD_BASE,
+    AD_FILTER,
+    AD_SERVICE_DN,
+    ALICE_DN,
+    HSERIAK_DN,
+    SERVICE_DN,
+    Factory,
+    SettingsFactory,
+)
 
 # ----------------------------------------------------------------- passwords
 
@@ -120,7 +136,28 @@ def test_ldap_injection_does_not_match_everyone(
 
 def test_ldap_service_bind_failure(ldap_factory: Factory, ldap_settings: SettingsFactory) -> None:
     auth = LdapAuthenticator(ldap_settings(ldap_bind_password="wrong"), ldap_factory)
-    assert auth.authenticate("alice", "alice-password-123") is None
+    # Not « wrong password »: nobody could check it.
+    with pytest.raises(DirectoryError):
+        auth.authenticate("alice", "alice-password-123")
+
+
+def test_ldap_busy_is_not_a_wrong_password(
+    ldap_factory: Factory, ldap_settings: SettingsFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def busy(user: str | None, password: str | None) -> Any:
+        conn = ldap_factory(user, password)
+        if user == SERVICE_DN:
+            return conn
+
+        def bind() -> bool:
+            conn.result = {"result": 51, "description": "busy"}
+            return False
+
+        monkeypatch.setattr(conn, "bind", bind)
+        return conn
+
+    with pytest.raises(DirectoryError, match="busy"):
+        LdapAuthenticator(ldap_settings(), busy).authenticate("alice", "alice-password-123")
 
 
 def test_ldap_requires_tls(ldap_settings: SettingsFactory) -> None:
@@ -192,3 +229,52 @@ async def test_redis_rate_limiter_uses_atomic_pipeline() -> None:
     (key,) = counts
     assert key.startswith("carborewind:rl:ip:")
     assert expiries[key] == 60
+
+
+def _ad(**overrides: object) -> LdapParams:
+    values: dict[str, object] = {
+        "url": "ldaps://dc1.corp.test",
+        "user_base": AD_BASE,
+        "user_filter": AD_FILTER,
+        "bind_dn": AD_SERVICE_DN,
+        "bind_password": "svc-secret",
+        "kind": "ad",
+    }
+    values.update(overrides)
+    return LdapParams(**values)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    "login", ["hseriak", "HSeriak", "CORP\\hseriak", "hseriak@corp.test", "h.seriak@corp.test"]
+)
+def test_ad_authenticates_by_sam_upn_or_mail(ad_factory: Factory, login: str) -> None:
+    identity = LdapAuthenticator(_ad(), ad_factory).authenticate(login, "ad-password-123")
+    assert identity is not None
+    assert identity.dn == HSERIAK_DN
+    assert (identity.login, identity.upn) == ("hseriak", "hseriak@corp.test")
+    assert identity.email == "h.seriak@corp.test"
+    assert identity.display_name == "Hocine Seriak"
+
+
+def test_ad_rejects_bad_password_and_unknown(ad_factory: Factory) -> None:
+    auth = LdapAuthenticator(_ad(), ad_factory)
+    assert auth.authenticate("hseriak", "kbel-password-123") is None
+    assert auth.authenticate("nobody", "ad-password-123") is None
+    assert auth.authenticate("*", "ad-password-123") is None
+
+
+def test_ad_search_and_find(ad_factory: Factory) -> None:
+    auth = LdapAuthenticator(_ad(), ad_factory)
+    assert [i.login for i in auth.search("corp.test")] == ["hseriak", "kbel"]
+    assert [i.login for i in auth.search("Karim")] == ["kbel"]
+    assert auth.search("*") == []  # escaped: no wildcard injection
+    found = auth.find("CORP\\kbel")
+    assert found is not None and found.upn == "kbel@corp.test"
+    with pytest.raises(DirectoryError):
+        LdapAuthenticator(_ad(bind_password="wrong"), ad_factory).search("seriak")
+
+
+def test_ad_group_clause_is_escaped() -> None:
+    template = _ad(user_filter="", group_dn="cn=Admins (IT),dc=corp,dc=test").filter_template()
+    assert template.startswith("(&(&(objectCategory=person)")
+    assert "memberOf:1.2.840.113556.1.4.1941:=cn=Admins \\28IT\\29,dc=corp,dc=test" in template

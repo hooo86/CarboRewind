@@ -66,3 +66,47 @@ def ldap_factory() -> Factory:
 @pytest.fixture
 def ldap_settings() -> SettingsFactory:
     return _make_ldap_settings
+
+
+AD_BASE = "ou=staff,dc=corp,dc=test"
+AD_SERVICE_DN = "cn=svc-carborewind,ou=service,dc=corp,dc=test"
+AD_FILTER = (
+    "(&(objectClass=user)"
+    "(|(sAMAccountName={username})(userPrincipalName={username})(mail={username})))"
+)
+HSERIAK_DN = f"cn=Hocine Seriak,{AD_BASE}"
+
+
+@pytest.fixture
+def ad_factory() -> Factory:
+    """An Active Directory-like tree (the mock has no extensible match: custom filter)."""
+    server = Server("mock-ad")
+    seed = Connection(server, client_strategy=MOCK_SYNC)
+    seed.strategy.add_entry(AD_SERVICE_DN, {"userPassword": "svc-secret", "cn": "svc"})
+    seed.strategy.add_entry(
+        HSERIAK_DN,
+        {
+            "objectClass": ["top", "person", "user"],
+            "sAMAccountName": "hseriak",
+            "userPrincipalName": "hseriak@corp.test",
+            "mail": "h.seriak@corp.test",
+            "displayName": "Hocine Seriak",
+            "userPassword": "ad-password-123",
+        },
+    )
+    seed.strategy.add_entry(
+        f"cn=Karim Bel,{AD_BASE}",
+        {
+            "objectClass": ["top", "person", "user"],
+            "sAMAccountName": "kbel",
+            "userPrincipalName": "kbel@corp.test",
+            "mail": "k.bel@corp.test",
+            "displayName": "Karim Bel",
+            "userPassword": "kbel-password-123",
+        },
+    )
+
+    def factory(user: str | None, password: str | None) -> Connection:
+        return Connection(server, user=user, password=password, client_strategy=MOCK_SYNC)
+
+    return factory

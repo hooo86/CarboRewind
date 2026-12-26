@@ -6,6 +6,7 @@ import asyncio
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -221,7 +222,11 @@ def test_tick_queues_due_backups_once(migrated: str, engine: Engine) -> None:
     with Session(engine) as s:
         jobs = s.scalars(select(Job).where(Job.policy_id == pid)).all()
         assert [j.account_id for j in jobs] == [a]
-        assert jobs[0].params == {"backup_type": "full"} and jobs[0].priority == 70
+        assert jobs[0].params == {
+            "backup_type": "full",
+            "run": f"policy:{pid}:20261118T0000",  # one alert for the slot
+        }
+        assert jobs[0].priority == 70
         # 01:00 in Algiers is 00:00 UTC.
         assert jobs[0].idempotency_key == f"policy:{pid}:20261118T0000:{a}"
         policy = s.get(Policy, pid)
@@ -402,6 +407,40 @@ def test_retention_expires_prunes_and_plans_purge(migrated: str, engine: Engine)
     assert held not in result["blobs"]  # type: ignore[operator]
 
 
+def test_lost_snapshots_never_replace_usable_ones(migrated: str, engine: Engine) -> None:
+    _, (acc,) = _domain(engine, AccountStatus.ACTIVE)
+    snaps = _snapshots(engine, acc, 6)
+    with Session(engine) as s, s.begin():  # 1, 4 and 6 are no longer in the repository
+        s.execute(
+            update(Snapshot)
+            .where(Snapshot.id.in_([snaps[0], snaps[3], snaps[5]]))
+            .values(status=SnapshotStatus.LOST, lost_from=SnapshotStatus.COMPLETE)
+        )
+    _policy(
+        engine,
+        target_type=TargetType.ACCOUNT,
+        target_id=acc,
+        retention={"last": 3},
+        last_run_at=NOW,
+    )
+    run_tick(migrated)
+    with Session(engine) as s:
+        status = {
+            x.seq: x.status for x in s.scalars(select(Snapshot).where(Snapshot.account_id == acc))
+        }
+        # The three latest usable ones (2, 3, 5); the lost ones as long as they would be kept.
+        assert status == {
+            1: "expired",
+            2: "complete",
+            3: "complete",
+            4: "lost",
+            5: "complete",
+            6: "lost",
+        }
+        froms = s.scalars(select(ItemVersion.from_seq).where(ItemVersion.account_id == acc)).all()
+        assert sorted(froms) == [2, 3, 4, 5, 6]  # usable again if the files come back
+
+
 def test_cli_scheduler_once(
     migrated: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -416,7 +455,14 @@ def test_cli_scheduler_once(
         get_settings.cache_clear()
 
 
-def test_run_forever_stops_and_survives_errors(migrated: str) -> None:
+def test_run_forever_stops_and_survives_errors(
+    migrated: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from carborewind_api import scheduler
+
+    alive = tmp_path / "alive"
+    monkeypatch.setattr(scheduler, "ALIVE", alive)
+
     async def go() -> None:
         engine = make_engine(migrated)
         factory = async_sessionmaker(engine)
@@ -439,3 +485,5 @@ def test_run_forever_stops_and_survives_errors(migrated: str) -> None:
         assert calls["n"] >= 2
 
     asyncio.run(go())
+    # The container healthcheck reads this file's age.
+    assert alive.exists()

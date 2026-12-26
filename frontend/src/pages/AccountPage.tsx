@@ -6,6 +6,9 @@ import { api } from "../api/endpoints";
 import type { AccountDetail, Job, Page, Snapshot } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { BackupButtons } from "../components/BackupButtons";
+import { MailboxActions } from "../components/MailboxActions";
+import { AccountArchiving } from "./MailboxesPage";
+import { PasswordExpiry } from "../components/PasswordExpiry";
 import { JobTable } from "../components/JobTable";
 import { LoadView, StatusBadge, useLoad } from "../components/common";
 import { formatBytes, formatDate } from "../utils/format";
@@ -45,14 +48,18 @@ function SnapshotTable({
               <td>{formatDate(s.taken_at)}</td>
               <td>{t(`backupType.${s.backup_type}`)}</td>
               <td>
-                <StatusBadge status={s.status} />
+                <span
+                  title={s.status === "lost" ? t("account.lostTitle") : undefined}
+                >
+                  <StatusBadge status={s.status} />
+                </span>
               </td>
               <td className="num">{s.item_count.toLocaleString()}</td>
               <td className="num">{formatBytes(s.size_bytes)}</td>
               <td className="num">{formatBytes(s.new_bytes)}</td>
               {restorable && (
                 <td>
-                  {s.status !== "expired" && (
+                  {s.status !== "expired" && s.status !== "lost" && (
                     <Link
                       className="button-link"
                       to={`/accounts/${accountId}/snapshots/${s.id}/restore`}
@@ -74,7 +81,8 @@ function SnapshotTable({
 export function AccountPage() {
   const { id = "" } = useParams();
   const { t } = useTranslation();
-  const { canRunBackup, canRestore } = useAuth();
+  const { canRunBackup, canRestore, canManageSettings, canManageMailboxes } =
+    useAuth();
   const [account, reloadAccount] = useLoad<AccountDetail>(
     () => api.account(id),
     [id],
@@ -144,10 +152,27 @@ export function AccountPage() {
                 <dt>{t("account.snapshotCount")}</dt>
                 <dd>{a.snapshot_count}</dd>
               </div>
+              <div>
+                <dt>{t("password.expires")}</dt>
+                <dd>
+                  <PasswordExpiry
+                    at={a.password_expires_at ?? null}
+                    mustChange={a.password_must_change ?? false}
+                  />
+                </dd>
+              </div>
             </dl>
+            {canManageSettings && a.status !== "deleted" && (
+              <MailboxActions account={a} onChange={reloadAccount} />
+            )}
           </>
         )}
       </LoadView>
+      {canManageMailboxes &&
+        account.state === "ready" &&
+        account.data.status !== "deleted" && (
+          <AccountArchiving accountId={id} />
+        )}
       <h2>{t("account.snapshots")}</h2>
       <LoadView load={snapshots} reload={reloadSnapshots}>
         {(page) => (

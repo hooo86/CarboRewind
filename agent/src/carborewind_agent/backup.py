@@ -32,7 +32,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 
 from .carbonio import MUST_RESYNC, CarbonioClient, FolderInfo, SoapFaultError
-from .repository import Repository
+from .repository import Repository, RepositoryError
 from .throttle import Throttle
 
 log = logging.getLogger(__name__)
@@ -135,6 +135,7 @@ class _Base:
 
     items: dict[int, ItemEntry] = field(default_factory=dict)
     folders: list[dict[str, Any]] = field(default_factory=list)
+    failed: list[int] = field(default_factory=list)  # items that backup could not read
 
 
 @dataclass
@@ -184,11 +185,18 @@ class AccountBackup:
             base = _Base()
             token: str | None = None
             backup_type = "full"
+            manifest = None
             if previous is not None:
-                manifest = self._repo.get_manifest(account_id, previous[0])
+                try:
+                    manifest = self._repo.get_manifest(account_id, previous[0])
+                except RepositoryError as exc:
+                    # The previous snapshot is gone (new repository): start a full one.
+                    log.warning("%s: %s, full backup instead", account_name, exc)
+            if previous is not None and manifest is not None:
                 base = _Base(
                     {int(k): ItemEntry.from_json(v) for k, v in manifest["items"].items()},
                     list(manifest.get("folders", [])),
+                    [int(k) for k in manifest.get("errors", {})],
                 )
                 token = previous[1]
                 backup_type = "incremental"
@@ -206,6 +214,27 @@ class AccountBackup:
                 return self._run(ctx, None, "full", {})
 
     # ------------------------------------------------------------------ internals
+
+    def _still_valid(
+        self, account_id: str, done: dict[int, ItemEntry], token: str | None
+    ) -> dict[int, ItemEntry]:
+        """What a checkpoint read and that did not change since; the rest is read again."""
+        if not done or not token:  # no token: checkpoint of an agent before 2.5.1
+            return {}
+        valid = dict(done)
+        cursor = token
+        while True:
+            try:
+                delta = self._client.sync(account_id, cursor, change_limit=self._page_size)
+            except SoapFaultError as exc:
+                if exc.code != MUST_RESYNC:
+                    raise
+                return {}
+            for _, item_id, _, _ in delta.changed:
+                valid.pop(item_id, None)
+            cursor = delta.token
+            if not delta.more:
+                return valid
 
     def _run(
         self, ctx: _Context, token: str | None, backup_type: str, resume: dict[str, Any]
@@ -237,14 +266,34 @@ class AccountBackup:
             if not delta.more:
                 break
         new_token = cursor or ""
+        # After the listing above: what is kept is at least as recent as ``new_token``.
+        done = self._still_valid(account_id, done, resume.get("token"))
 
         # 2. Start from the previous state (incremental) or from nothing (full).
         items: dict[int, ItemEntry] = dict(base) if backup_type == "incremental" else {}
         for item_id in deleted:
             items.pop(item_id, None)
+        # Items the previous backup could not read: Carbonio does not list them again.
+        if backup_type == "incremental":
+            for item_id in ctx.base.failed:
+                if item_id in to_fetch or item_id in deleted:
+                    continue
+                try:
+                    kind, attrs = self._client.get_item(account_id, item_id)
+                except SoapFaultError as exc:
+                    if exc.code == "mail.NO_SUCH_ITEM":
+                        items.pop(item_id, None)
+                    else:
+                        errors[item_id] = exc.code  # tried again next time
+                    continue
+                to_fetch[item_id] = (kind, int(attrs.get("l", 0)), attrs)
+
+        # 2b. Metadata of messages by batches (a full backup otherwise asks once per message).
+        self._prefetch_meta(account_id, to_fetch, done)
 
         # 3. Read and store changed items, checkpointing as we go.
         processed = 0
+        read_bytes = sum(e.size for e in done.values())  # shown as the job's throughput
         for item_id, (kind, folder_id, attrs) in sorted(to_fetch.items()):
             if item_id in done:
                 items[item_id] = done[item_id]
@@ -266,14 +315,22 @@ class AccountBackup:
                     items[item_id] = base[item_id]
                 continue
             new_bytes += created
+            read_bytes += entry.size
             items[item_id] = entry
             done[item_id] = entry
             processed += 1
             if checkpoint and processed % self._checkpoint_every == 0:
+                self._repo.sync()  # a resumed job trusts the blobs the checkpoint lists
                 checkpoint(
                     {
                         "done": {str(k): v.to_json() for k, v in done.items()},
                         "backup_type": backup_type,
+                        "token": new_token,
+                        "progress": {
+                            "items": len(done),
+                            "total": len(to_fetch),
+                            "bytes": read_bytes,
+                        },
                     }
                 )
 
@@ -283,9 +340,12 @@ class AccountBackup:
             for f in sorted(folders.values(), key=lambda f: f.id)
         ]
         if backup_type == "incremental":
-            merged = {f["id"]: f for f in ctx.base.folders}
-            merged.update({f["id"]: f for f in folder_list})
-            folder_list = sorted(merged.values(), key=lambda f: int(f["id"]))
+            # A delta sync lists changed folders without their place in the tree, and no
+            # deleted folder: the current tree is read whole (one cheap request).
+            folder_list = [
+                {"id": f.id, "parent": f.parent_id, "path": f.path, "view": f.view}
+                for f in sorted(self._client.get_folders(account_id), key=lambda f: f.id)
+            ]
 
         manifest = {
             "version": MANIFEST_VERSION,
@@ -318,6 +378,32 @@ class AccountBackup:
             removed=removed,
             folders=folder_list,
         )
+
+    META_BATCH = 200
+
+    def _prefetch_meta(
+        self,
+        account_id: str,
+        to_fetch: dict[int, tuple[str, int, dict[str, Any]]],
+        done: dict[int, ItemEntry],
+    ) -> None:
+        wanted = [
+            i
+            for i, (kind, _, attrs) in sorted(to_fetch.items())
+            if kind == "message" and attrs.get("l") is None and i not in done
+        ]
+        for start in range(0, len(wanted), self.META_BATCH):
+            batch = wanted[start : start + self.META_BATCH]
+            try:
+                metas = self._client.messages_meta(account_id, batch)
+            except SoapFaultError as exc:
+                # Older server or refused: the items are read one by one, as before.
+                log.info("batched metadata unavailable (%s), reading one by one", exc.code)
+                return
+            for item_id, meta in metas.items():
+                if item_id in to_fetch and meta.get("l") is not None:
+                    kind, folder_id, _ = to_fetch[item_id]
+                    to_fetch[item_id] = (kind, folder_id, meta)
 
     def _store_item(
         self,
